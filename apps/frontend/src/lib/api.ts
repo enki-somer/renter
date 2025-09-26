@@ -1,0 +1,294 @@
+import axios from 'axios';
+import {
+  Building,
+  BuildingWithFloors,
+  Floor,
+  Unit,
+  Renter,
+  Lease,
+  CreateBuildingRequest,
+  UpdateBuildingRequest,
+  CreateFloorRequest,
+  UpdateFloorRequest,
+  CreateUnitRequest,
+  UpdateUnitRequest,
+  CreateRenterRequest,
+  UpdateRenterRequest,
+  CreateLeaseRequest,
+  UpdateLeaseRequest,
+  ApiResponse,
+} from '../types';
+
+// Create axios instance with base configuration
+const api = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Request interceptor for debugging
+api.interceptors.request.use((config) => {
+  console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`);
+  return config;
+});
+
+// Response interceptor for error handling
+api.interceptors.response.use(
+  (response) => {
+    console.log(`✅ API Response: ${response.status} ${response.config.url}`);
+    return response;
+  },
+  (error) => {
+    console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, error.response?.data);
+    return Promise.reject(error);
+  }
+);
+
+// Building API
+export const buildingApi = {
+  // Get all buildings
+  getAll: async (): Promise<Building[]> => {
+    const response = await api.get<ApiResponse<Building[]>>('/buildings');
+    return response.data.data || [];
+  },
+
+  // Get building by ID
+  getById: async (id: string): Promise<Building> => {
+    const response = await api.get<ApiResponse<Building>>(`/buildings/${id}`);
+    if (!response.data.data) {
+      throw new Error('Building not found');
+    }
+    return response.data.data;
+  },
+
+  // Get building with floors and units
+  getWithDetails: async (id: string): Promise<BuildingWithFloors> => {
+    const response = await api.get<ApiResponse<BuildingWithFloors>>(`/buildings/${id}/details`);
+    if (!response.data.data) {
+      throw new Error('Building not found');
+    }
+    return response.data.data;
+  },
+
+  // Create new building
+  create: async (data: CreateBuildingRequest): Promise<Building> => {
+    const response = await api.post<ApiResponse<Building>>('/buildings', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create building');
+    }
+    return response.data.data;
+  },
+
+  // Update building
+  update: async (id: string, data: UpdateBuildingRequest): Promise<Building> => {
+    const response = await api.put<ApiResponse<Building>>(`/buildings/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update building');
+    }
+    return response.data.data;
+  },
+
+  // Delete building
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/buildings/${id}`);
+  },
+};
+
+// Floor API
+export const floorApi = {
+  // Get floors by building ID
+  getByBuildingId: async (buildingId: string): Promise<Floor[]> => {
+    const response = await api.get<ApiResponse<Floor[]>>(`/buildings/${buildingId}/floors`);
+    return response.data.data || [];
+  },
+
+  // Create new floor
+  create: async (data: CreateFloorRequest): Promise<Floor> => {
+    const response = await api.post<ApiResponse<Floor>>('/floors', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create floor');
+    }
+    return response.data.data;
+  },
+
+  // Update floor
+  update: async (id: string, data: UpdateFloorRequest): Promise<Floor> => {
+    const response = await api.put<ApiResponse<Floor>>(`/floors/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update floor');
+    }
+    return response.data.data;
+  },
+
+  // Delete floor
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/floors/${id}`);
+  },
+};
+
+// Unit API
+export const unitApi = {
+  // Get units by floor ID
+  getByFloorId: async (floorId: string): Promise<Unit[]> => {
+    const response = await api.get<ApiResponse<Unit[]>>(`/floors/${floorId}/units`);
+    return response.data.data || [];
+  },
+
+  // Create new unit
+  create: async (data: CreateUnitRequest): Promise<Unit> => {
+    const response = await api.post<ApiResponse<Unit>>('/units', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create unit');
+    }
+    return response.data.data;
+  },
+
+  // Update unit
+  update: async (id: string, data: UpdateUnitRequest): Promise<Unit> => {
+    const response = await api.put<ApiResponse<Unit>>(`/units/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update unit');
+    }
+    return response.data.data;
+  },
+
+  // Delete unit
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/units/${id}`);
+  },
+};
+
+// Renter API
+export const renterApi = {
+  // Get all renters
+  getAll: async (): Promise<Renter[]> => {
+    const response = await api.get<ApiResponse<Renter[]>>('/renters');
+    if (!response.data.data) {
+      throw new Error('Failed to fetch renters');
+    }
+    return response.data.data;
+  },
+
+  // Get renter by ID
+  getById: async (id: string): Promise<Renter> => {
+    const response = await api.get<ApiResponse<Renter>>(`/renters/${id}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch renter');
+    }
+    return response.data.data;
+  },
+
+  // Create renter
+  create: async (data: CreateRenterRequest): Promise<Renter> => {
+    const response = await api.post<ApiResponse<Renter>>('/renters', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create renter');
+    }
+    return response.data.data;
+  },
+
+  // Update renter
+  update: async (id: string, data: UpdateRenterRequest): Promise<Renter> => {
+    const response = await api.put<ApiResponse<Renter>>(`/renters/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update renter');
+    }
+    return response.data.data;
+  },
+
+  // Delete renter
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/renters/${id}`);
+  },
+};
+
+// Lease API
+export const leaseApi = {
+  // Get all leases
+  getAll: async (): Promise<Lease[]> => {
+    const response = await api.get<ApiResponse<Lease[]>>('/leases');
+    if (!response.data.data) {
+      throw new Error('Failed to fetch leases');
+    }
+    return response.data.data;
+  },
+
+  // Get lease by ID
+  getById: async (id: string): Promise<Lease> => {
+    const response = await api.get<ApiResponse<Lease>>(`/leases/${id}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch lease');
+    }
+    return response.data.data;
+  },
+
+  // Get leases by unit ID
+  getByUnitId: async (unitId: string): Promise<Lease[]> => {
+    const response = await api.get<ApiResponse<Lease[]>>(`/units/${unitId}/leases`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch unit leases');
+    }
+    return response.data.data;
+  },
+
+  // Get leases by renter ID
+  getByRenterId: async (renterId: string): Promise<Lease[]> => {
+    const response = await api.get<ApiResponse<Lease[]>>(`/renters/${renterId}/leases`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch renter leases');
+    }
+    return response.data.data;
+  },
+
+  // Create lease
+  create: async (data: CreateLeaseRequest): Promise<Lease> => {
+    const response = await api.post<ApiResponse<Lease>>('/leases', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create lease');
+    }
+    return response.data.data;
+  },
+
+  // Update lease
+  update: async (id: string, data: UpdateLeaseRequest): Promise<Lease> => {
+    const response = await api.put<ApiResponse<Lease>>(`/leases/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update lease');
+    }
+    return response.data.data;
+  },
+
+  // Delete lease
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/leases/${id}`);
+  },
+
+  // Get available units
+  getAvailableUnits: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/units/available');
+    if (!response.data.data) {
+      throw new Error('Failed to fetch available units');
+    }
+    return response.data.data;
+  },
+
+  // Get occupied units
+  getOccupiedUnits: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/units/occupied');
+    if (!response.data.data) {
+      throw new Error('Failed to fetch occupied units');
+    }
+    return response.data.data;
+  },
+};
+
+// Health check
+export const healthApi = {
+  check: async () => {
+    const response = await api.get('/health');
+    return response.data;
+  },
+};
+
+export default api;

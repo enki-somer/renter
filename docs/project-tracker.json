@@ -1,0 +1,167 @@
+{
+  "project": "Renting Management App",
+  "version": "1.0.0",
+  "lastUpdated": "2025-09-26",
+  "currentPhase": "Phase 2 - Rent Tracking Core",
+  "phases": {
+    "phase0": {
+      "name": "Project Setup",
+      "status": "completed",
+      "startDate": "2025-09-25",
+      "completionDate": "2025-09-25",
+      "progress": 100,
+      "steps": {
+        "create_tracker": {
+          "name": "Create project tracker",
+          "status": "completed",
+          "description": "Setup docs/project-tracker.json to track development progress"
+        },
+        "init_structure": {
+          "name": "Initialize folder structure",
+          "status": "completed",
+          "description": "Create monorepo structure with apps/ and packages/ directories"
+        },
+        "setup_nextjs": {
+          "name": "Setup Next.js frontend",
+          "status": "completed",
+          "description": "Initialize Next.js with RTL Arabic support and PWA capabilities"
+        },
+        "setup_backend": {
+          "name": "Setup Express backend",
+          "status": "completed",
+          "description": "Create Node.js Express server with PostgreSQL connection"
+        },
+        "setup_tooling": {
+          "name": "Setup development tooling",
+          "status": "completed",
+          "description": "Configure linting, formatting, testing frameworks"
+        }
+      }
+    },
+    "phase1": {
+      "name": "Desktop Building/Unit Creator",
+      "status": "completed",
+      "startDate": "2025-09-25",
+      "completionDate": "2025-09-26",
+      "progress": 100,
+      "steps": {
+        "building_crud": {
+          "name": "Building CRUD operations",
+          "status": "completed",
+          "description": "Create, read, update, delete buildings"
+        },
+        "visual_editor": {
+          "name": "Visual floor/unit editor",
+          "status": "completed",
+          "description": "Interactive UI for creating floors and units"
+        },
+        "renter_assignment": {
+          "name": "Integrated renter & lease management",
+          "status": "completed",
+          "description": "Complete integrated system for managing renters and leases within building interface"
+        }
+      }
+    },
+    "phase2": {
+      "name": "Rent Tracking Core",
+      "status": "pending",
+      "startDate": null,
+      "completionDate": null,
+      "progress": 0,
+      "steps": {
+        "payment_management": {
+          "name": "Payment management system",
+          "status": "pending",
+          "description": "Handle partial, advance, and full payments"
+        },
+        "carryover_system": {
+          "name": "Carryover system",
+          "status": "pending",
+          "description": "Handle unpaid amounts across periods"
+        },
+        "receipt_generation": {
+          "name": "Receipt generation",
+          "status": "pending",
+          "description": "Generate 3-copy receipts (renter, collector, admin)"
+        }
+      }
+    },
+    "phase3": {
+      "name": "Mobile/Tablet Collector App",
+      "status": "pending",
+      "startDate": null,
+      "completionDate": null,
+      "progress": 0,
+      "steps": {
+        "mobile_dashboard": {
+          "name": "Mobile payment dashboard",
+          "status": "pending",
+          "description": "Dashboard showing due payments for collectors"
+        },
+        "field_collection": {
+          "name": "Field rent collection",
+          "status": "pending",
+          "description": "Mobile interface for collecting rent"
+        },
+        "offline_sync": {
+          "name": "Offline synchronization",
+          "status": "pending",
+          "description": "Offline-first sync with backend"
+        }
+      }
+    },
+    "phase4": {
+      "name": "Notifications & Smart Logic",
+      "status": "pending",
+      "startDate": null,
+      "completionDate": null,
+      "progress": 0,
+      "steps": {
+        "status_indicators": {
+          "name": "Payment status indicators",
+          "status": "pending",
+          "description": "Color-coded status (paid, due soon, overdue)"
+        },
+        "whatsapp_integration": {
+          "name": "WhatsApp notifications",
+          "status": "pending",
+          "description": "Automated rent reminders via WhatsApp"
+        },
+        "push_notifications": {
+          "name": "Push notifications",
+          "status": "pending",
+          "description": "Optional push notification system"
+        }
+      }
+    },
+    "phase5": {
+      "name": "Analytics & Bonus Features",
+      "status": "pending",
+      "startDate": null,
+      "completionDate": null,
+      "progress": 0,
+      "steps": {
+        "kpi_dashboard": {
+          "name": "KPI dashboards",
+          "status": "pending",
+          "description": "Analytics and performance indicators"
+        },
+        "export_reports": {
+          "name": "Export functionality",
+          "status": "pending",
+          "description": "Export reports and data"
+        },
+        "expense_tracking": {
+          "name": "Expense tracking",
+          "status": "pending",
+          "description": "Track property-related expenses"
+        },
+        "role_based_access": {
+          "name": "Role-based access control",
+          "status": "pending",
+          "description": "Different user roles and permissions"
+        }
+      }
+    }
+  }
+}

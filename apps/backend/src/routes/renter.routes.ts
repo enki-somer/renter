@@ -1,0 +1,291 @@
+import { Router } from 'express';
+import { RenterController } from '../controllers/renter.controller';
+import { body, param } from 'express-validator';
+import { validateRequest } from '../middleware/validation.middleware';
+
+const router = Router();
+
+// Renter routes
+router.post(
+  '/renters',
+  [
+    body('name')
+      .trim()
+      .isLength({ min: 1 })
+      .withMessage('Name is required'),
+    body('name_ar')
+      .optional()
+      .trim(),
+    body('phone')
+      .optional()
+      .isMobilePhone('any')
+      .withMessage('Invalid phone number'),
+    body('email')
+      .optional()
+      .isEmail()
+      .withMessage('Invalid email address'),
+    body('national_id')
+      .optional()
+      .trim(),
+    body('address')
+      .optional()
+      .trim(),
+    body('address_ar')
+      .optional()
+      .trim(),
+    body('emergency_contact_name')
+      .optional()
+      .trim(),
+    body('emergency_contact_phone')
+      .optional()
+      .isMobilePhone('any')
+      .withMessage('Invalid emergency contact phone number'),
+    body('notes')
+      .optional()
+      .trim(),
+    body('notes_ar')
+      .optional()
+      .trim(),
+  ],
+  validateRequest,
+  RenterController.createRenter
+);
+
+router.get('/renters', RenterController.getAllRenters);
+
+router.get(
+  '/renters/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+  ],
+  validateRequest,
+  RenterController.getRenterById
+);
+
+router.put(
+  '/renters/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+    body('name')
+      .optional()
+      .trim()
+      .isLength({ min: 1 })
+      .withMessage('Name cannot be empty'),
+    body('name_ar')
+      .optional()
+      .trim(),
+    body('phone')
+      .optional()
+      .isMobilePhone('any')
+      .withMessage('Invalid phone number'),
+    body('email')
+      .optional()
+      .isEmail()
+      .withMessage('Invalid email address'),
+    body('national_id')
+      .optional()
+      .trim(),
+    body('address')
+      .optional()
+      .trim(),
+    body('address_ar')
+      .optional()
+      .trim(),
+    body('emergency_contact_name')
+      .optional()
+      .trim(),
+    body('emergency_contact_phone')
+      .optional()
+      .isMobilePhone('any')
+      .withMessage('Invalid emergency contact phone number'),
+    body('notes')
+      .optional()
+      .trim(),
+    body('notes_ar')
+      .optional()
+      .trim(),
+  ],
+  validateRequest,
+  RenterController.updateRenter
+);
+
+router.delete(
+  '/renters/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+  ],
+  validateRequest,
+  RenterController.deleteRenter
+);
+
+// Lease routes
+router.post(
+  '/leases',
+  [
+    body('unit_id')
+      .isUUID()
+      .withMessage('Invalid unit ID format'),
+    body('renter_id')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+    body('rent_amount')
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Rent amount must be a positive number'),
+    body('rent_type')
+      .optional()
+      .isIn(['monthly', 'annual'])
+      .withMessage('Rent type must be monthly or annual'),
+    body('rent_type_ar')
+      .optional()
+      .trim(),
+    body('security_deposit')
+      .optional()
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Security deposit must be a positive number'),
+    body('lease_start_date')
+      .isISO8601()
+      .withMessage('Invalid lease start date format'),
+    body('lease_end_date')
+      .optional()
+      .isISO8601()
+      .withMessage('Invalid lease end date format'),
+    body('payment_day')
+      .optional()
+      .isInt({ min: 1, max: 31 })
+      .withMessage('Payment day must be between 1 and 31'),
+    body('status')
+      .optional()
+      .isIn(['active', 'expired', 'terminated'])
+      .withMessage('Status must be active, expired, or terminated'),
+    body('status_ar')
+      .optional()
+      .trim(),
+    body('contract_file')
+      .optional()
+      .trim(),
+    body('notes')
+      .optional()
+      .trim(),
+    body('notes_ar')
+      .optional()
+      .trim(),
+  ],
+  validateRequest,
+  RenterController.createLease
+);
+
+router.get('/leases', RenterController.getAllLeases);
+
+router.get(
+  '/leases/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+  ],
+  validateRequest,
+  RenterController.getLeaseById
+);
+
+router.get(
+  '/units/:unitId/leases',
+  [
+    param('unitId')
+      .isUUID()
+      .withMessage('Invalid unit ID format'),
+  ],
+  validateRequest,
+  RenterController.getLeasesByUnitId
+);
+
+router.get(
+  '/renters/:renterId/leases',
+  [
+    param('renterId')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+  ],
+  validateRequest,
+  RenterController.getLeasesByRenterId
+);
+
+router.put(
+  '/leases/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+    body('rent_amount')
+      .optional()
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Rent amount must be a positive number'),
+    body('rent_type')
+      .optional()
+      .isIn(['monthly', 'annual'])
+      .withMessage('Rent type must be monthly or annual'),
+    body('rent_type_ar')
+      .optional()
+      .trim(),
+    body('security_deposit')
+      .optional()
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Security deposit must be a positive number'),
+    body('lease_start_date')
+      .optional()
+      .isISO8601()
+      .withMessage('Invalid lease start date format'),
+    body('lease_end_date')
+      .optional()
+      .isISO8601()
+      .withMessage('Invalid lease end date format'),
+    body('payment_day')
+      .optional()
+      .isInt({ min: 1, max: 31 })
+      .withMessage('Payment day must be between 1 and 31'),
+    body('status')
+      .optional()
+      .isIn(['active', 'expired', 'terminated'])
+      .withMessage('Status must be active, expired, or terminated'),
+    body('status_ar')
+      .optional()
+      .trim(),
+    body('contract_file')
+      .optional()
+      .trim(),
+    body('notes')
+      .optional()
+      .trim(),
+    body('notes_ar')
+      .optional()
+      .trim(),
+  ],
+  validateRequest,
+  RenterController.updateLease
+);
+
+router.delete(
+  '/leases/:id',
+  [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+  ],
+  validateRequest,
+  RenterController.deleteLease
+);
+
+// Utility routes
+router.get('/units/available', RenterController.getAvailableUnits);
+router.get('/units/occupied', RenterController.getOccupiedUnits);
+
+export default router;

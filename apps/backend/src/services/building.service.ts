@@ -1,0 +1,370 @@
+import { DatabaseService } from './database.service';
+import {
+  Building,
+  Floor,
+  Unit,
+  BuildingWithFloors,
+  CreateBuildingRequest,
+  UpdateBuildingRequest,
+  CreateFloorRequest,
+  UpdateFloorRequest,
+  CreateUnitRequest,
+  UpdateUnitRequest,
+} from '../types';
+
+export class BuildingService {
+  // Building CRUD operations
+  static async createBuilding(data: CreateBuildingRequest): Promise<Building> {
+    const query = `
+      INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, description, description_ar)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING *
+    `;
+    
+    const values = [
+      data.name,
+      data.name_ar,
+      data.address || null,
+      data.address_ar || null,
+      data.total_floors,
+      data.description || null,
+      data.description_ar || null,
+    ];
+
+    const result = await DatabaseService.query<Building>(query, values);
+    return result.rows[0];
+  }
+
+  static async getAllBuildings(): Promise<Building[]> {
+    const query = `
+      SELECT * FROM buildings 
+      ORDER BY name ASC
+    `;
+    
+    const result = await DatabaseService.query<Building>(query);
+    return result.rows;
+  }
+
+  static async getBuildingById(id: string): Promise<Building | null> {
+    const query = `
+      SELECT * FROM buildings 
+      WHERE id = $1
+    `;
+    
+    const result = await DatabaseService.query<Building>(query, [id]);
+    return result.rows[0] || null;
+  }
+
+  static async getBuildingWithFloors(id: string): Promise<BuildingWithFloors | null> {
+    const buildingQuery = `
+      SELECT * FROM buildings 
+      WHERE id = $1
+    `;
+    
+    const floorsQuery = `
+      SELECT f.*, 
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'id', u.id,
+              'floor_id', u.floor_id,
+              'building_id', u.building_id,
+              'unit_number', u.unit_number,
+              'unit_type', u.unit_type,
+              'unit_type_ar', u.unit_type_ar,
+              'area_sqm', u.area_sqm,
+              'bedrooms', u.bedrooms,
+              'bathrooms', u.bathrooms,
+              'description', u.description,
+              'description_ar', u.description_ar,
+              'position_x', u.position_x,
+              'position_y', u.position_y,
+              'width', u.width,
+              'height', u.height,
+              'created_at', u.created_at,
+              'updated_at', u.updated_at,
+              'lease', CASE WHEN l.id IS NOT NULL THEN
+                json_build_object(
+                  'id', l.id,
+                  'rent_amount', l.rent_amount,
+                  'rent_type', l.rent_type,
+                  'rent_type_ar', l.rent_type_ar,
+                  'status', l.status,
+                  'status_ar', l.status_ar,
+                  'lease_start_date', l.lease_start_date,
+                  'lease_end_date', l.lease_end_date,
+                  'payment_day', l.payment_day,
+                  'renter', json_build_object(
+                    'id', r.id,
+                    'name', r.name,
+                    'name_ar', r.name_ar,
+                    'phone', r.phone,
+                    'email', r.email
+                  )
+                ) ELSE NULL END
+            )
+          ) FILTER (WHERE u.id IS NOT NULL), '[]'
+        ) as units
+      FROM floors f
+      LEFT JOIN units u ON f.id = u.floor_id
+      LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
+      LEFT JOIN renters r ON l.renter_id = r.id
+      WHERE f.building_id = $1
+      GROUP BY f.id, f.building_id, f.floor_number, f.name, f.name_ar, f.total_units, f.floor_plan_image, f.created_at, f.updated_at
+      ORDER BY f.floor_number ASC
+    `;
+
+    const [buildingResult, floorsResult] = await Promise.all([
+      DatabaseService.query<Building>(buildingQuery, [id]),
+      DatabaseService.query<Floor & { units: Unit[] }>(floorsQuery, [id]),
+    ]);
+
+    const building = buildingResult.rows[0];
+    if (!building) return null;
+
+    return {
+      ...building,
+      floors: floorsResult.rows,
+    };
+  }
+
+  static async updateBuilding(id: string, data: UpdateBuildingRequest): Promise<Building | null> {
+    const fields = [];
+    const values = [];
+    let paramCount = 1;
+
+    if (data.name !== undefined) {
+      fields.push(`name = $${paramCount++}`);
+      values.push(data.name);
+    }
+    if (data.name_ar !== undefined) {
+      fields.push(`name_ar = $${paramCount++}`);
+      values.push(data.name_ar);
+    }
+    if (data.address !== undefined) {
+      fields.push(`address = $${paramCount++}`);
+      values.push(data.address);
+    }
+    if (data.address_ar !== undefined) {
+      fields.push(`address_ar = $${paramCount++}`);
+      values.push(data.address_ar);
+    }
+    if (data.total_floors !== undefined) {
+      fields.push(`total_floors = $${paramCount++}`);
+      values.push(data.total_floors);
+    }
+    if (data.description !== undefined) {
+      fields.push(`description = $${paramCount++}`);
+      values.push(data.description);
+    }
+    if (data.description_ar !== undefined) {
+      fields.push(`description_ar = $${paramCount++}`);
+      values.push(data.description_ar);
+    }
+
+    if (fields.length === 0) {
+      return this.getBuildingById(id);
+    }
+
+    fields.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id);
+
+    const query = `
+      UPDATE buildings 
+      SET ${fields.join(', ')}
+      WHERE id = $${paramCount}
+      RETURNING *
+    `;
+
+    const result = await DatabaseService.query<Building>(query, values);
+    return result.rows[0] || null;
+  }
+
+  static async deleteBuilding(id: string): Promise<boolean> {
+    const query = `
+      DELETE FROM buildings 
+      WHERE id = $1
+    `;
+    
+    const result = await DatabaseService.query(query, [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Floor CRUD operations
+  static async createFloor(data: CreateFloorRequest): Promise<Floor> {
+    const query = `
+      INSERT INTO floors (building_id, floor_number, name, name_ar, total_units, floor_plan_image)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING *
+    `;
+    
+    const values = [
+      data.building_id,
+      data.floor_number,
+      data.name || null,
+      data.name_ar || null,
+      data.total_units,
+      data.floor_plan_image || null,
+    ];
+
+    const result = await DatabaseService.query<Floor>(query, values);
+    return result.rows[0];
+  }
+
+  static async getFloorsByBuildingId(buildingId: string): Promise<Floor[]> {
+    const query = `
+      SELECT * FROM floors 
+      WHERE building_id = $1
+      ORDER BY floor_number ASC
+    `;
+    
+    const result = await DatabaseService.query<Floor>(query, [buildingId]);
+    return result.rows;
+  }
+
+  static async updateFloor(id: string, data: UpdateFloorRequest): Promise<Floor | null> {
+    const fields = [];
+    const values = [];
+    let paramCount = 1;
+
+    if (data.floor_number !== undefined) {
+      fields.push(`floor_number = $${paramCount++}`);
+      values.push(data.floor_number);
+    }
+    if (data.name !== undefined) {
+      fields.push(`name = $${paramCount++}`);
+      values.push(data.name);
+    }
+    if (data.name_ar !== undefined) {
+      fields.push(`name_ar = $${paramCount++}`);
+      values.push(data.name_ar);
+    }
+    if (data.total_units !== undefined) {
+      fields.push(`total_units = $${paramCount++}`);
+      values.push(data.total_units);
+    }
+    if (data.floor_plan_image !== undefined) {
+      fields.push(`floor_plan_image = $${paramCount++}`);
+      values.push(data.floor_plan_image);
+    }
+
+    if (fields.length === 0) {
+      const result = await DatabaseService.query<Floor>('SELECT * FROM floors WHERE id = $1', [id]);
+      return result.rows[0] || null;
+    }
+
+    fields.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id);
+
+    const query = `
+      UPDATE floors 
+      SET ${fields.join(', ')}
+      WHERE id = $${paramCount}
+      RETURNING *
+    `;
+
+    const result = await DatabaseService.query<Floor>(query, values);
+    return result.rows[0] || null;
+  }
+
+  static async deleteFloor(id: string): Promise<boolean> {
+    const query = `
+      DELETE FROM floors 
+      WHERE id = $1
+    `;
+    
+    const result = await DatabaseService.query(query, [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Unit CRUD operations
+  static async createUnit(data: CreateUnitRequest): Promise<Unit> {
+    const query = `
+      INSERT INTO units (
+        floor_id, building_id, unit_number, unit_type, unit_type_ar, 
+        area_sqm, bedrooms, bathrooms, description, description_ar,
+        position_x, position_y, width, height
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      RETURNING *
+    `;
+    
+    const values = [
+      data.floor_id,
+      data.building_id,
+      data.unit_number,
+      data.unit_type,
+      data.unit_type_ar,
+      data.area_sqm || null,
+      data.bedrooms || null,
+      data.bathrooms || null,
+      data.description || null,
+      data.description_ar || null,
+      data.position_x ? Math.round(data.position_x) : null,
+      data.position_y ? Math.round(data.position_y) : null,
+      data.width ? Math.round(data.width) : 100,
+      data.height ? Math.round(data.height) : 80,
+    ];
+
+    const result = await DatabaseService.query<Unit>(query, values);
+    return result.rows[0];
+  }
+
+  static async getUnitsByFloorId(floorId: string): Promise<Unit[]> {
+    const query = `
+      SELECT * FROM units 
+      WHERE floor_id = $1
+      ORDER BY unit_number ASC
+    `;
+    
+    const result = await DatabaseService.query<Unit>(query, [floorId]);
+    return result.rows;
+  }
+
+  static async updateUnit(id: string, data: UpdateUnitRequest): Promise<Unit | null> {
+    const fields = [];
+    const values = [];
+    let paramCount = 1;
+
+    // Build dynamic update query
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined) {
+        fields.push(`${key} = $${paramCount++}`);
+        // Round position and size values to integers
+        if (key === 'position_x' || key === 'position_y' || key === 'width' || key === 'height') {
+          values.push(typeof value === 'number' ? Math.round(value) : value);
+        } else {
+          values.push(value);
+        }
+      }
+    });
+
+    if (fields.length === 0) {
+      const result = await DatabaseService.query<Unit>('SELECT * FROM units WHERE id = $1', [id]);
+      return result.rows[0] || null;
+    }
+
+    fields.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id);
+
+    const query = `
+      UPDATE units 
+      SET ${fields.join(', ')}
+      WHERE id = $${paramCount}
+      RETURNING *
+    `;
+
+    const result = await DatabaseService.query<Unit>(query, values);
+    return result.rows[0] || null;
+  }
+
+  static async deleteUnit(id: string): Promise<boolean> {
+    const query = `
+      DELETE FROM units 
+      WHERE id = $1
+    `;
+    
+    const result = await DatabaseService.query(query, [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
+}
