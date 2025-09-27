@@ -98,7 +98,7 @@ async function testFrontendRequest() {
       } else {
         console.log('❌ Validation failed:');
         errors.array().forEach(error => {
-          console.log(`   • ${error.path}: ${error.msg}`);
+          console.log(`   • ${(error as any).path}: ${error.msg}`);
         });
         console.log('');
       }

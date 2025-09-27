@@ -266,3 +266,120 @@ export const LEASE_STATUS = [
   { value: 'expired', label: 'Expired', label_ar: 'منتهي' },
   { value: 'terminated', label: 'Terminated', label_ar: 'مفسوخ' },
 ] as const;
+
+// Payment-related types
+export interface Payment {
+  id: string;
+  lease_id: string;
+  amount: number;
+  payment_type: 'rent' | 'deposit' | 'penalty';
+  payment_type_ar: string;
+  payment_method: 'cash' | 'bank_transfer' | 'check';
+  payment_method_ar: string;
+  payment_date: string;
+  due_date: string;
+  period_start: string;
+  period_end: string;
+  status: 'pending' | 'paid' | 'partial' | 'overdue';
+  status_ar: string;
+  paid_amount: number;
+  balance: number;
+  receipt_number?: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaymentTransaction {
+  id: string;
+  payment_id: string;
+  receipt_id?: string;
+  amount: number;
+  transaction_date: string;
+  payment_method: 'cash' | 'bank_transfer' | 'check';
+  payment_method_ar: string;
+  collector_name?: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: string;
+}
+
+export interface Receipt {
+  id: string;
+  payment_id: string;
+  receipt_number: string;
+  receipt_type: 'payment' | 'refund';
+  amount: number;
+  collector_name?: string;
+  collector_name_ar?: string;
+  issued_date: string;
+  printed_copies: number;
+  receipt_data: any;
+  created_at: string;
+}
+
+export interface PaymentWithDetails extends Payment {
+  lease: {
+    renter: {
+      name: string;
+      name_ar?: string;
+      phone?: string;
+    };
+    unit: {
+      unit_number: string;
+      unit_type_ar: string;
+    };
+    rent_amount: number;
+    rent_type: string;
+    rent_type_ar: string;
+  };
+  renter_name: string;
+  renter_name_ar?: string;
+  renter_phone?: string;
+  unit_number: string;
+  unit_type_ar: string;
+  building_name: string;
+  building_name_ar?: string;
+  floor_number: number;
+  transactions: PaymentTransaction[];
+  receipts: Receipt[];
+}
+
+// Payment request types
+export interface CollectPaymentRequest {
+  payment_id: string;
+  amount_paid: number;
+  collector_name: string;
+  notes?: string;
+}
+
+export interface GeneratePaymentsRequest {
+  month?: number;
+  year?: number;
+}
+
+// Payment statistics
+export interface PaymentStats {
+  totalDue: number;
+  totalCollected: number;
+  totalOverdue: number;
+  totalPending: number;
+  collectionRate: number;
+}
+
+// Payment status options
+export const PAYMENT_STATUS = [
+  { value: 'pending', label: 'Pending', label_ar: 'معلق', color: 'yellow' },
+  { value: 'paid', label: 'Paid', label_ar: 'مدفوع', color: 'green' },
+  { value: 'partial', label: 'Partial', label_ar: 'جزئي', color: 'blue' },
+  { value: 'partial_overdue', label: 'Partial Overdue', label_ar: 'جزئي متأخر', color: 'orange' },
+  { value: 'overdue', label: 'Overdue', label_ar: 'متأخر', color: 'red' },
+] as const;
+
+// Payment method options
+export const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Cash', label_ar: 'نقدي' },
+  { value: 'bank_transfer', label: 'Bank Transfer', label_ar: 'حوالة بنكية' },
+  { value: 'check', label: 'Check', label_ar: 'شيك' },
+] as const;

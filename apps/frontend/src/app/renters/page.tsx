@@ -10,6 +10,7 @@ import { Input } from '../../components/ui/input';
 import { Card } from '../../components/ui/card';
 import RenterForm from '../../components/forms/RenterForm';
 import LeaseForm from '../../components/forms/LeaseForm';
+import AdminLayout from '../../components/layout/AdminLayout';
 
 export default function RentersPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,7 +77,8 @@ export default function RentersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <AdminLayout>
+      <div>
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-6 py-4">
@@ -245,6 +247,7 @@ export default function RentersPage() {
           }}
         />
       )}
-    </div>
+      </div>
+    </AdminLayout>
   );
 }

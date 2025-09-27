@@ -10,6 +10,7 @@ import pool from './config/database';
 import { DatabaseService } from './services/database.service';
 import buildingRoutes from './routes/building.routes';
 import renterRoutes from './routes/renter.routes';
+import paymentRoutes from './routes/payment.routes';
 
 // Load environment variables
 dotenv.config();
@@ -78,6 +79,7 @@ app.get('/api/health', async (req, res) => {
 // API routes
 app.use('/api', buildingRoutes);
 app.use('/api', renterRoutes);
+app.use('/api', paymentRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

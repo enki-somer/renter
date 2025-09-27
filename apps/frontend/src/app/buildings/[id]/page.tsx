@@ -9,6 +9,7 @@ import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import BuildingOverview from '../../../components/building/BuildingOverview';
+import AdminLayout from '../../../components/layout/AdminLayout';
 import { 
   ArrowLeft, 
   Plus, 
@@ -232,7 +233,8 @@ export default function BuildingDetailPage() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <AdminLayout>
+      <div className="container mx-auto px-4 py-2 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -615,6 +617,7 @@ export default function BuildingDetailPage() {
       )}
         </>
       )}
-    </div>
+      </div>
+    </AdminLayout>
   );
 }

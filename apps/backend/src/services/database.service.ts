@@ -96,4 +96,11 @@ export class DatabaseService {
       return null;
     }
   }
+
+  /**
+   * Get a client from the pool (for transactions)
+   */
+  static async getClient() {
+    return await pool.connect();
+  }
 }

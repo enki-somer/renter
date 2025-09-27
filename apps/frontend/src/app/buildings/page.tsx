@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Plus, Building2, MapPin, Layers, Edit, Trash2, Eye } from 'lucide-react';
+import AdminLayout from '../../components/layout/AdminLayout';
 
 export default function BuildingsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -134,7 +135,8 @@ export default function BuildingsPage() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <AdminLayout>
+      <div className="container mx-auto px-4 py-2 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -309,6 +311,7 @@ export default function BuildingsPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+      </div>
+    </AdminLayout>
   );
 }

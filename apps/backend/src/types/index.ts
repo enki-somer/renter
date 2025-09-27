@@ -211,6 +211,28 @@ export interface CreateLeaseRequest {
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}
 
+// Payment request types
+export interface CreatePaymentRequest {
+  lease_id: string;
+  amount: number;
+  payment_type?: 'rent' | 'deposit' | 'penalty';
+  payment_type_ar?: string;
+  due_date: string; // ISO date string
+  period_start: string; // ISO date string
+  period_end: string; // ISO date string
+  notes?: string;
+  notes_ar?: string;
+}
+
+export interface UpdatePaymentRequest extends Partial<Omit<CreatePaymentRequest, 'lease_id'>> {}
+
+export interface CollectPaymentRequest {
+  payment_id: string;
+  amount_paid: number;
+  collector_name: string;
+  notes?: string;
+}
+
 // API Response types
 export interface ApiResponse<T = any> {
   success: boolean;

@@ -3,7 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { healthApi } from '../lib/api';
 import Link from 'next/link';
-import { Building2, Users, Receipt, BarChart3, UserPlus } from 'lucide-react';
+import { Building2, Users, Receipt, BarChart3 } from 'lucide-react';
+import AdminLayout from '../components/layout/AdminLayout';
 
 export default function Home() {
   // Check API health
@@ -17,7 +18,8 @@ export default function Home() {
   const isDatabaseConnected = health?.database?.connected;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-8">
+    <AdminLayout>
+      <div className="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-8 min-h-screen -mt-6">
       <div className="max-w-4xl mx-auto">
         <header className="text-center mb-12">
           <h1 className="text-4xl md:text-6xl font-bold text-gray-900 dark:text-white mb-4">
@@ -64,12 +66,15 @@ export default function Home() {
               <span className="text-xs text-green-600 dark:text-green-400 font-medium">✓ مدمج</span>
             </div>
 
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg opacity-50">
-              <Receipt className="h-12 w-12 text-purple-600 dark:text-purple-400 mx-auto mb-3" />
+            <Link 
+              href="/payments" 
+              className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg hover:shadow-xl transition-shadow group"
+            >
+              <Receipt className="h-12 w-12 text-purple-600 dark:text-purple-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">المدفوعات</h3>
-              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">تتبع الإيجارات والمدفوعات</p>
-              <span className="text-xs text-yellow-600 dark:text-yellow-400">قريباً</span>
-            </div>
+              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">تحصيل الإيجارات النقدية</p>
+              <span className="text-xs text-green-600 dark:text-green-400 font-medium">✓ جاهز</span>
+            </Link>
 
             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg opacity-50">
               <BarChart3 className="h-12 w-12 text-orange-600 dark:text-orange-400 mx-auto mb-3" />
@@ -142,6 +147,7 @@ export default function Home() {
           <p>تم إنشاؤه بـ ❤️ لمديري العقارات الناطقين بالعربية</p>
         </footer>
       </div>
-    </div>
+      </div>
+    </AdminLayout>
   );
 }

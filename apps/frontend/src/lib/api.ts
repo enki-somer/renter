@@ -17,6 +17,11 @@ import {
   CreateLeaseRequest,
   UpdateLeaseRequest,
   ApiResponse,
+  PaymentWithDetails,
+  CollectPaymentRequest,
+  GeneratePaymentsRequest,
+  PaymentStats,
+  Receipt,
 } from '../types';
 
 // Create axios instance with base configuration
@@ -278,6 +283,98 @@ export const leaseApi = {
     const response = await api.get<ApiResponse<any[]>>('/units/occupied');
     if (!response.data.data) {
       throw new Error('Failed to fetch occupied units');
+    }
+    return response.data.data;
+  },
+};
+
+// Payment API
+export const paymentApi = {
+  // Generate monthly payments
+  generatePayments: async (data: GeneratePaymentsRequest): Promise<PaymentWithDetails[]> => {
+    const response = await api.post<ApiResponse<PaymentWithDetails[]>>('/payments/generate', data);
+    if (!response.data.data) {
+      throw new Error('Failed to generate payments');
+    }
+    return response.data.data;
+  },
+
+  // Collect cash payment
+  collectPayment: async (data: CollectPaymentRequest): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>('/payments/collect', data);
+    if (!response.data.data) {
+      throw new Error('Failed to collect payment');
+    }
+    return response.data.data;
+  },
+
+  // Get all payments with filters
+  getAll: async (filters?: {
+    status?: string;
+    month?: number;
+    year?: number;
+    building_id?: string;
+  }): Promise<PaymentWithDetails[]> => {
+    const params = new URLSearchParams();
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.month) params.append('month', filters.month.toString());
+    if (filters?.year) params.append('year', filters.year.toString());
+    if (filters?.building_id) params.append('building_id', filters.building_id);
+
+    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments?${params.toString()}`);
+    return response.data.data || [];
+  },
+
+  // Get payments due
+  getPaymentsDue: async (month?: number, year?: number): Promise<PaymentWithDetails[]> => {
+    const params = new URLSearchParams();
+    if (month) params.append('month', month.toString());
+    if (year) params.append('year', year.toString());
+
+    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments/due?${params.toString()}`);
+    return response.data.data || [];
+  },
+
+  // Get overdue payments
+  getOverduePayments: async (): Promise<PaymentWithDetails[]> => {
+    const response = await api.get<ApiResponse<PaymentWithDetails[]>>('/payments/overdue');
+    return response.data.data || [];
+  },
+
+  // Get payment statistics
+  getStats: async (month?: number, year?: number): Promise<PaymentStats> => {
+    const params = new URLSearchParams();
+    if (month) params.append('month', month.toString());
+    if (year) params.append('year', year.toString());
+
+    const response = await api.get<ApiResponse<PaymentStats>>(`/payments/stats?${params.toString()}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch payment statistics');
+    }
+    return response.data.data;
+  },
+
+  // Get payment dashboard data
+  getDashboard: async (month?: number, year?: number): Promise<any> => {
+    const params = new URLSearchParams();
+    if (month) params.append('month', month.toString());
+    if (year) params.append('year', year.toString());
+
+    const response = await api.get<ApiResponse<any>>(`/payments/dashboard?${params.toString()}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch dashboard data');
+    }
+    return response.data.data;
+  },
+};
+
+// Receipt API
+export const receiptApi = {
+  // Get receipt by ID
+  getById: async (id: string): Promise<Receipt> => {
+    const response = await api.get<ApiResponse<Receipt>>(`/receipts/${id}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch receipt');
     }
     return response.data.data;
   },
