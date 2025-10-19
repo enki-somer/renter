@@ -58,7 +58,10 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
 
   // Filter units based on search and status
   const filteredUnits = units.filter(unit => {
-    const matchesSearch = unit.unit_number.toLowerCase().includes(searchTerm.toLowerCase());
+    const searchLower = searchTerm.toLowerCase();
+    const matchesSearch = 
+      unit.unit_number.toLowerCase().includes(searchLower) ||
+      (unit.unit_display_name && unit.unit_display_name.toLowerCase().includes(searchLower));
     const isOccupied = occupiedUnits.some(ou => ou.id === unit.id);
     
     const matchesStatus = filterStatus === 'all' || 
@@ -66,7 +69,9 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
       (filterStatus === 'vacant' && !isOccupied);
     
     return matchesSearch && matchesStatus;
-  });
+  }).filter((unit, index, self) => 
+    index === self.findIndex(u => u.id === unit.id)
+  );
 
   // Group units by floor
   const unitsByFloor = floors.map(floor => ({
@@ -75,9 +80,9 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
   }));
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('ar-EG', {
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'EGP',
+      currency: 'IQD',
     }).format(amount);
   };
 
@@ -87,14 +92,14 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         <Card className="lg:col-span-1 p-6">
           <div className="flex items-center">
-            <Building2 className="w-8 h-8 text-blue-600 ml-3" />
+            <Building2 className="w-8 h-8 text-red-400 ml-3" />
             <div>
-              <h2 className="text-xl font-bold text-gray-900">{building.name}</h2>
-              <p className="text-gray-600">{building.name_ar}</p>
+              <h2 className="text-xl font-bold text-white">{building.name}</h2>
+              <p className="text-gray-300">{building.name_ar}</p>
             </div>
           </div>
           {building.address && (
-            <p className="text-sm text-gray-600 mt-2">
+            <p className="text-sm text-gray-400 mt-2">
               {building.address_ar || building.address}
             </p>
           )}
@@ -103,22 +108,22 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600">إجمالي الوحدات</p>
-              <p className="text-2xl font-bold text-gray-900">{totalUnits}</p>
+              <p className="text-sm text-gray-400">إجمالي الوحدات</p>
+              <p className="text-2xl font-bold text-white">{totalUnits}</p>
             </div>
-            <Home className="w-8 h-8 text-gray-400" />
+            <Home className="w-8 h-8 text-gray-500" />
           </div>
         </Card>
 
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600">معدل الإشغال</p>
-              <p className="text-2xl font-bold text-green-600">{occupancyRate.toFixed(1)}%</p>
+              <p className="text-sm text-gray-400">معدل الإشغال</p>
+              <p className="text-2xl font-bold text-green-400">{occupancyRate.toFixed(1)}%</p>
               <div className="flex items-center text-sm text-gray-500">
-                <CheckCircle className="w-4 h-4 text-green-500 ml-1" />
+                <CheckCircle className="w-4 h-4 text-green-400 ml-1" />
                 <span>{occupiedCount} مؤجرة</span>
-                <AlertCircle className="w-4 h-4 text-gray-400 ml-2" />
+                <AlertCircle className="w-4 h-4 text-gray-500 ml-2" />
                 <span>{vacantCount} فارغة</span>
               </div>
             </div>
@@ -129,13 +134,13 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600">الإيراد الشهري</p>
-              <p className="text-2xl font-bold text-blue-600">
+              <p className="text-sm text-gray-400">الإيراد الشهري</p>
+              <p className="text-2xl font-bold text-red-400">
                 {formatCurrency(monthlyRevenue)}
               </p>
               <p className="text-sm text-gray-500">من {occupiedCount} وحدة مؤجرة</p>
             </div>
-            <DollarSign className="w-8 h-8 text-blue-400" />
+            <DollarSign className="w-8 h-8 text-red-400" />
           </div>
         </Card>
       </div>
@@ -143,14 +148,14 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
       {/* Search and Filter */}
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="flex-1 relative">
-          <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-          <Input
-            type="text"
-            placeholder="البحث في الوحدات..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pr-10 text-right"
-          />
+          <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 w-5 h-5" />
+              <Input
+                type="text"
+                placeholder="البحث في الوحدات (رقم أو اسم مخصص)..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pr-10 text-right"
+              />
         </div>
         <div className="flex space-x-2 space-x-reverse">
           <Button
@@ -204,7 +209,7 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {floor.units.map(unit => (
+                {floor.units.map((unit: any) => (
                   <UnitCard 
                     key={unit.id} 
                     unit={unit}

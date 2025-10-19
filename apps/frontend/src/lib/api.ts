@@ -22,6 +22,8 @@ import {
   GeneratePaymentsRequest,
   PaymentStats,
   Receipt,
+  CarryoverHistory,
+  Payment,
 } from '../types';
 
 // Create axios instance with base configuration
@@ -97,6 +99,37 @@ export const buildingApi = {
   // Delete building
   delete: async (id: string): Promise<void> => {
     await api.delete(`/buildings/${id}`);
+  },
+
+  // Create complete building with floors and units (wizard)
+  createComplete: async (data: {
+    building: CreateBuildingRequest;
+    floors: Array<{
+      floor_number: number;
+      name?: string;
+      name_ar?: string;
+      total_units: number;
+      units: Array<{
+        unit_number: string;
+        unit_type: 'apartment' | 'shop' | 'office';
+        unit_type_ar: string;
+        area_sqm?: number;
+        bedrooms?: number;
+        bathrooms?: number;
+        description?: string;
+        description_ar?: string;
+        position_x?: number;
+        position_y?: number;
+        width?: number;
+        height?: number;
+      }>;
+    }>;
+  }): Promise<BuildingWithFloors> => {
+    const response = await api.post<ApiResponse<BuildingWithFloors>>('/buildings/create-complete', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create complete building');
+    }
+    return response.data.data;
   },
 };
 
@@ -308,7 +341,24 @@ export const paymentApi = {
     return response.data.data;
   },
 
-  // Get all payments with filters
+  // Get all payments with filters (grouped by lease)
+  getAllGrouped: async (filters?: {
+    status?: string;
+    month?: number;
+    year?: number;
+    building_id?: string;
+  }): Promise<PaymentWithDetails[]> => {
+    const params = new URLSearchParams();
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.month) params.append('month', filters.month.toString());
+    if (filters?.year) params.append('year', filters.year.toString());
+    if (filters?.building_id) params.append('building_id', filters.building_id);
+
+    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments/grouped?${params.toString()}`);
+    return response.data.data || [];
+  },
+
+  // Get all payments with filters (individual payments)
   getAll: async (filters?: {
     status?: string;
     month?: number;
@@ -363,6 +413,67 @@ export const paymentApi = {
     const response = await api.get<ApiResponse<any>>(`/payments/dashboard?${params.toString()}`);
     if (!response.data.data) {
       throw new Error('Failed to fetch dashboard data');
+    }
+    return response.data.data;
+  },
+
+  // ===========================================
+  // CARRYOVER SYSTEM API
+  // ===========================================
+
+  // Collect carryover payment using FIFO logic
+  collectCarryoverPayment: async (data: {
+    leaseId: string;
+    amountPaid: number;
+    collectorName: string;
+    notes?: string;
+  }): Promise<{
+    appliedPayments: Array<{paymentId: string, appliedAmount: number, isFullyPaid: boolean}>;
+    remainingAmount: number;
+    receipts: Receipt[];
+  }> => {
+    const response = await api.post<ApiResponse<any>>('/payments/collect-carryover', data);
+    if (!response.data.data) {
+      throw new Error('Failed to collect carryover payment');
+    }
+    return response.data.data;
+  },
+
+  // Get carryover history for a payment
+  getCarryoverHistory: async (paymentId: string): Promise<CarryoverHistory[]> => {
+    const response = await api.get<ApiResponse<CarryoverHistory[]>>(`/payments/${paymentId}/carryover-history`);
+    return response.data.data || [];
+  },
+
+  // Get lease summary with carryover information
+  getLeaseSummary: async (leaseId: string): Promise<{
+    lease_id: string;
+    renter_info: {
+      name: string;
+      name_ar: string;
+      unit_number: string;
+      building_name: string;
+      building_name_ar: string;
+    };
+    financial_summary: {
+      total_due: number;
+      total_paid: number;
+      total_balance: number;
+      total_carryover: number;
+      total_penalty: number;
+      collection_rate: number;
+    };
+    payment_counts: {
+      total_payments: number;
+      paid_payments: number;
+      overdue_payments: number;
+      partial_payments: number;
+    };
+    payments: Payment[];
+  }> => {
+    const response = await api.get<ApiResponse<any>>(`/payments/lease/${leaseId}/summary`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch lease summary');
     }
     return response.data.data;
   },

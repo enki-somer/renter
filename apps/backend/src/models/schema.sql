@@ -68,6 +68,8 @@ CREATE TABLE renters (
     emergency_contact_phone VARCHAR(20),
     notes TEXT,
     notes_ar TEXT,
+    profile_picture BYTEA,
+    profile_picture_mime_type VARCHAR(50),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -106,10 +108,15 @@ CREATE TABLE payments (
     due_date DATE NOT NULL,
     period_start DATE NOT NULL,
     period_end DATE NOT NULL,
-    status VARCHAR(20) DEFAULT 'pending', -- pending, paid, partial, overdue
+    status VARCHAR(20) DEFAULT 'pending', -- pending, paid, partial, overdue, partial_overdue
     status_ar VARCHAR(20) DEFAULT 'معلق',
     paid_amount DECIMAL(10,2) DEFAULT 0,
     balance DECIMAL(10,2) GENERATED ALWAYS AS (amount - paid_amount) STORED,
+    -- Carryover fields for overdue rental management
+    carryover_amount DECIMAL(10,2) DEFAULT 0, -- Amount carried over from previous unpaid periods
+    carryover_from_payment_id UUID REFERENCES payments(id), -- Reference to the payment this carryover came from
+    penalty_amount DECIMAL(10,2) DEFAULT 0, -- Late payment penalty
+    total_amount DECIMAL(10,2) GENERATED ALWAYS AS (amount + carryover_amount + penalty_amount) STORED,
     receipt_number VARCHAR(100),
     notes TEXT,
     notes_ar TEXT,
@@ -147,6 +154,21 @@ CREATE TABLE payment_transactions (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Carryover history table (tracks carryover transactions for audit trail)
+CREATE TABLE carryover_history (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    from_payment_id UUID NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    to_payment_id UUID NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    carryover_amount DECIMAL(10,2) NOT NULL,
+    penalty_amount DECIMAL(10,2) DEFAULT 0,
+    carryover_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    reason VARCHAR(100) DEFAULT 'overdue_carryover',
+    reason_ar VARCHAR(100) DEFAULT 'ترحيل متأخرات',
+    notes TEXT,
+    notes_ar TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Indexes for performance
 CREATE INDEX idx_buildings_name ON buildings(name);
 CREATE INDEX idx_buildings_name_ar ON buildings(name_ar);
@@ -164,8 +186,13 @@ CREATE INDEX idx_payments_lease_id ON payments(lease_id);
 CREATE INDEX idx_payments_due_date ON payments(due_date);
 CREATE INDEX idx_payments_status ON payments(status);
 CREATE INDEX idx_payments_payment_date ON payments(payment_date);
+CREATE INDEX idx_payments_carryover_from ON payments(carryover_from_payment_id);
+CREATE INDEX idx_payments_carryover_amount ON payments(carryover_amount);
 CREATE INDEX idx_receipts_receipt_number ON receipts(receipt_number);
 CREATE INDEX idx_receipts_issued_date ON receipts(issued_date);
+CREATE INDEX idx_carryover_history_from_payment ON carryover_history(from_payment_id);
+CREATE INDEX idx_carryover_history_to_payment ON carryover_history(to_payment_id);
+CREATE INDEX idx_carryover_history_date ON carryover_history(carryover_date);
 
 -- Triggers to update updated_at timestamps
 CREATE OR REPLACE FUNCTION update_updated_at_column()

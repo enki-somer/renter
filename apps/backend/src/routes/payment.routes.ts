@@ -66,6 +66,34 @@ router.post(
 // ===========================================
 
 /**
+ * Get payments grouped by lease (for cleaner table display)
+ * GET /api/payments/grouped
+ */
+router.get(
+  '/payments/grouped',
+  [
+    query('status')
+      .optional()
+      .isIn(['pending', 'paid', 'partial', 'overdue'])
+      .withMessage('Status must be pending, paid, partial, or overdue'),
+    query('month')
+      .optional()
+      .isInt({ min: 1, max: 12 })
+      .withMessage('Month must be between 1 and 12'),
+    query('year')
+      .optional()
+      .isInt({ min: 2020, max: 2030 })
+      .withMessage('Year must be between 2020 and 2030'),
+    query('building_id')
+      .optional()
+      .isUUID()
+      .withMessage('Invalid building ID format'),
+  ],
+  validateRequest,
+  PaymentController.getGroupedPayments
+);
+
+/**
  * Get all payments with filtering
  * GET /api/payments
  */
@@ -176,6 +204,67 @@ router.get(
   ],
   validateRequest,
   PaymentController.getReceiptById
+);
+
+// ===========================================
+// CARRYOVER SYSTEM ROUTES
+// ===========================================
+
+/**
+ * Collect carryover payment using FIFO logic
+ * POST /api/payments/collect-carryover
+ */
+router.post(
+  '/payments/collect-carryover',
+  [
+    body('leaseId')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+    body('amountPaid')
+      .isFloat({ min: 0.01 })
+      .withMessage('Payment amount must be greater than 0'),
+    body('collectorName')
+      .isString()
+      .isLength({ min: 1, max: 255 })
+      .withMessage('Collector name is required and must be less than 255 characters'),
+    body('notes')
+      .optional()
+      .isString()
+      .isLength({ max: 1000 })
+      .withMessage('Notes must be less than 1000 characters'),
+  ],
+  validateRequest,
+  PaymentController.collectCarryoverPayment
+);
+
+/**
+ * Get carryover history for a payment
+ * GET /api/payments/:paymentId/carryover-history
+ */
+router.get(
+  '/payments/:paymentId/carryover-history',
+  [
+    param('paymentId')
+      .isUUID()
+      .withMessage('Invalid payment ID format'),
+  ],
+  validateRequest,
+  PaymentController.getCarryoverHistory
+);
+
+/**
+ * Get lease summary with carryover information
+ * GET /api/payments/lease/:leaseId/summary
+ */
+router.get(
+  '/payments/lease/:leaseId/summary',
+  [
+    param('leaseId')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+  ],
+  validateRequest,
+  PaymentController.getLeaseSummary
 );
 
 export default router;

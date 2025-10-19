@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "../providers/query-provider";
+import { Toaster } from "sonner";
 
 const cairo = Cairo({
   variable: "--font-cairo",
@@ -10,12 +11,12 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "نظام إدارة الإيجارات",
-  description: "نظام شامل لإدارة العقارات والإيجارات",
+  title: "الملكية - AL-MALAKYA | نظام إدارة الإيجارات",
+  description: "نظام شامل لإدارة العقارات والإيجارات - للأستشارات والخدمات القانونية / Legal Consulting and Services Co",
   manifest: "/manifest.json",
   icons: {
-    icon: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    icon: "/logo/queen.svg",
+    apple: "/logo/queen.svg",
   },
 };
 
@@ -30,6 +31,19 @@ export default function RootLayout({
         <QueryProvider>
           {children}
         </QueryProvider>
+        <Toaster 
+          position="top-center"
+          dir="rtl"
+          theme="system"
+          toastOptions={{
+            style: {
+              fontFamily: 'var(--font-cairo), system-ui, sans-serif',
+            },
+            className: 'rtl:text-right',
+          }}
+          richColors
+          closeButton
+        />
       </body>
     </html>
   );

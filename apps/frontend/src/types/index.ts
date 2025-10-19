@@ -30,6 +30,7 @@ export interface Unit {
   floor_id: string;
   building_id: string;
   unit_number: string;
+  unit_display_name?: string; // Custom display name for the unit
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
   area_sqm?: number;
@@ -43,6 +44,31 @@ export interface Unit {
   height?: number;
   created_at: string;
   updated_at: string;
+  // Lease information (when unit is occupied)
+  lease?: {
+    id: string;
+    rent_amount: number;
+    rent_type: 'monthly' | 'annual';
+    rent_type_ar: string;
+    status: 'active' | 'expired' | 'terminated';
+    status_ar: string;
+    lease_start_date: string;
+    lease_end_date?: string;
+    payment_day: number;
+    security_deposit?: number;
+    notes?: string;
+    notes_ar?: string;
+    contract_file?: string;
+    renter_id?: string; // For compatibility with Lease type
+    renter?: {
+      id: string;
+      name: string;
+      name_ar?: string;
+      phone?: string;
+      email?: string;
+      national_id?: string;
+    };
+  };
 }
 
 export interface Renter {
@@ -58,8 +84,30 @@ export interface Renter {
   emergency_contact_phone?: string;
   notes?: string;
   notes_ar?: string;
+  profile_picture?: string; // base64 data URL
+  profile_picture_mime_type?: string;
   created_at: string;
   updated_at: string;
+  // Active lease information (if renter has an active lease)
+  active_lease?: {
+    id: string;
+    rent_amount: number;
+    rent_type: 'monthly' | 'annual';
+    rent_type_ar: string;
+    lease_start_date: string;
+    lease_end_date?: string;
+    status: 'active' | 'expired' | 'terminated';
+    status_ar: string;
+    unit: {
+      unit_number: string;
+      unit_display_name?: string;
+      unit_type: 'apartment' | 'shop' | 'office';
+      unit_type_ar: string;
+      floor_number: number;
+      building_name: string;
+      building_name_ar: string;
+    };
+  } | null;
 }
 
 export interface Lease {
@@ -111,6 +159,7 @@ export interface CreateUnitRequest {
   floor_id: string;
   building_id: string;
   unit_number: string;
+  unit_display_name?: string; // Custom display name for the unit
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
   area_sqm?: number;
@@ -169,6 +218,7 @@ export interface FloorFormData {
 
 export interface UnitFormData {
   unit_number: string;
+  unit_display_name: string; // Custom display name for the unit
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
   area_sqm: number | '';
@@ -191,6 +241,8 @@ export interface CreateRenterRequest {
   emergency_contact_phone?: string;
   notes?: string;
   notes_ar?: string;
+  profile_picture?: string; // base64 data URL
+  profile_picture_mime_type?: string;
 }
 
 export interface UpdateRenterRequest extends Partial<CreateRenterRequest> {}
@@ -228,6 +280,8 @@ export interface RenterFormData {
   emergency_contact_phone: string;
   notes: string;
   notes_ar: string;
+  profile_picture: string; // base64 data URL
+  profile_picture_mime_type: string;
 }
 
 export interface LeaseFormData {
@@ -280,10 +334,15 @@ export interface Payment {
   due_date: string;
   period_start: string;
   period_end: string;
-  status: 'pending' | 'paid' | 'partial' | 'overdue';
+  status: 'pending' | 'paid' | 'partial' | 'overdue' | 'partial_overdue';
   status_ar: string;
   paid_amount: number;
   balance: number;
+  // Carryover fields for overdue rental management
+  carryover_amount: number;
+  carryover_from_payment_id?: string;
+  penalty_amount: number;
+  total_amount: number;
   receipt_number?: string;
   notes?: string;
   notes_ar?: string;
@@ -300,6 +359,24 @@ export interface PaymentTransaction {
   payment_method: 'cash' | 'bank_transfer' | 'check';
   payment_method_ar: string;
   collector_name?: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: string;
+}
+
+export interface CarryoverHistory {
+  to_period_start: any;
+  to_period_end: any;
+  from_period_end: any;
+  from_period_start: any;
+  id: string;
+  from_payment_id: string;
+  to_payment_id: string;
+  carryover_amount: number;
+  penalty_amount: number;
+  carryover_date: string;
+  reason: string;
+  reason_ar: string;
   notes?: string;
   notes_ar?: string;
   created_at: string;
@@ -329,6 +406,10 @@ export interface PaymentWithDetails extends Payment {
     unit: {
       unit_number: string;
       unit_type_ar: string;
+    };
+    building: {
+      name: string;
+      name_ar: string;
     };
     rent_amount: number;
     rent_type: string;

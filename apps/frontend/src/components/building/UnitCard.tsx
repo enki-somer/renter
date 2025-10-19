@@ -1,27 +1,24 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { 
   Home, 
   User, 
-  Plus, 
-  Edit, 
-  Trash2, 
   Phone, 
   Mail, 
   DollarSign,
   Calendar,
   AlertCircle,
   CheckCircle,
-  Clock
+  Clock,
+  RefreshCw
 } from 'lucide-react';
 import { Unit, Renter, Lease } from '../../types';
 import { leaseApi, renterApi } from '../../lib/api';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import RenterForm from '../forms/RenterForm';
-import LeaseForm from '../forms/LeaseForm';
+import { useUnitLease } from '../../hooks/useUnitLease';
 
 interface UnitCardProps {
   unit: Unit;
@@ -29,85 +26,142 @@ interface UnitCardProps {
 }
 
 export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
-  const [showRenterForm, setShowRenterForm] = useState(false);
-  const [showLeaseForm, setShowLeaseForm] = useState(false);
   const [showLeaseDetails, setShowLeaseDetails] = useState(false);
-  const queryClient = useQueryClient();
 
-  // Get lease information for this unit
-  const { data: leases = [] } = useQuery({
-    queryKey: ['leases', 'unit', unit.id],
-    queryFn: () => leaseApi.getByUnitId(unit.id),
+  // Check if unit already has lease data (most reliable)
+  // Make status check case-insensitive and more lenient
+  const unitHasLease = unit.lease && (
+    unit.lease.status?.toLowerCase() === 'active' || 
+    !unit.lease.status // If status is missing, assume active if lease exists
+  );
+  
+  // Use custom hook for unit lease data (fallback)
+  const { leases, activeLease, isOccupied, isLoading: leasesLoading, refetch } = useUnitLease(unit.id);
+
+  // Fallback: Also check occupied units data
+  const { data: occupiedUnits = [], refetch: refetchOccupiedUnits } = useQuery({
+    queryKey: ['units', 'occupied'],
+    queryFn: leaseApi.getOccupiedUnits,
+    staleTime: 0,
   });
 
-  const activeLease = leases.find(lease => lease.status === 'active');
-  const isOccupied = !!activeLease;
+  // Check if this unit is in the occupied units list
+  // Handle both unit.id and unit.unit_id (in case the API returns different field names)
+  const isOccupiedFromOccupiedUnits = occupiedUnits.some(ou => 
+    ou.id === unit.id || 
+    ou.unit_id === unit.id ||
+    ou.unit_number === unit.unit_number
+  );
+  
+  // Use unit.lease first, then occupiedUnits, then useUnitLease hook
+  const finalIsOccupied = unitHasLease || isOccupiedFromOccupiedUnits || isOccupied;
+  
+  // Find the occupied unit data and map it to lease format
+  // Handle multiple possible field names for unit identification
+  const occupiedUnitData = occupiedUnits.find(ou => 
+    ou.id === unit.id || 
+    ou.unit_id === unit.id ||
+    ou.unit_number === unit.unit_number
+  );
+  
+  const finalActiveLease = unit.lease || activeLease || (occupiedUnitData ? {
+    id: occupiedUnitData.lease_id,
+    renter_id: occupiedUnitData.renter_id,
+    rent_amount: occupiedUnitData.rent_amount,
+    rent_type: occupiedUnitData.rent_type,
+    rent_type_ar: occupiedUnitData.rent_type_ar,
+    security_deposit: occupiedUnitData.security_deposit,
+    lease_start_date: occupiedUnitData.lease_start_date,
+    lease_end_date: occupiedUnitData.lease_end_date,
+    payment_day: occupiedUnitData.payment_day,
+    status: occupiedUnitData.status,
+    status_ar: occupiedUnitData.status_ar,
+    notes: occupiedUnitData.notes,
+    notes_ar: occupiedUnitData.notes_ar,
+    contract_file: occupiedUnitData.contract_file,
+    created_at: occupiedUnitData.lease_created_at,
+    updated_at: occupiedUnitData.lease_updated_at,
+  } : null);
+
+
+  // Manual refresh function
+  const handleRefresh = () => {
+    refetch();
+    refetchOccupiedUnits();
+    onUnitUpdate?.();
+  };
 
   // Get renter info if unit is occupied
   const { data: renter } = useQuery({
-    queryKey: ['renters', activeLease?.renter_id],
-    queryFn: () => renterApi.getById(activeLease!.renter_id),
-    enabled: !!activeLease?.renter_id,
+    queryKey: ['renters', finalActiveLease?.renter_id || unit.lease?.renter_id],
+    queryFn: () => renterApi.getById((finalActiveLease?.renter_id || unit.lease?.renter_id)!),
+    enabled: !!(finalActiveLease?.renter_id || unit.lease?.renter_id),
   });
 
-  // Terminate lease mutation
-  const terminateLeaseMutation = useMutation({
-    mutationFn: (leaseId: string) => 
-      leaseApi.update(leaseId, { status: 'terminated', status_ar: 'مفسوخ' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leases'] });
-      queryClient.invalidateQueries({ queryKey: ['units', 'available'] });
-      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
-      onUnitUpdate?.();
-    },
-  });
+  // Use renter data from unit.lease.renter first (most reliable), then from occupiedUnits, then API call
+  const renterFromUnitLease = unit.lease?.renter;
+  const renterFromOccupiedUnits = occupiedUnitData ? {
+    id: occupiedUnitData.renter_id,
+    name: occupiedUnitData.renter_name,
+    name_ar: occupiedUnitData.renter_name_ar,
+    phone: occupiedUnitData.renter_phone,
+  } : null;
 
-  const handleTerminateLease = () => {
-    if (activeLease && window.confirm('هل أنت متأكد من إنهاء عقد الإيجار؟')) {
-      terminateLeaseMutation.mutate(activeLease.id);
-    }
-  };
+  const finalRenter = renterFromUnitLease || renter || renterFromOccupiedUnits;
 
   const getStatusColor = () => {
-    if (isOccupied) {
-      return 'border-green-500 bg-green-50';
+    if (finalIsOccupied) {
+      return 'border-green-500/50 bg-green-900/20';
     }
-    return 'border-gray-300 bg-white';
+    return 'border-gray-600/50 bg-gray-800/40';
   };
 
   const getStatusIcon = () => {
-    if (isOccupied) {
-      return <CheckCircle className="w-5 h-5 text-green-600" />;
+    if (finalIsOccupied) {
+      return <CheckCircle className="w-5 h-5 text-green-400" />;
     }
-    return <AlertCircle className="w-5 h-5 text-gray-400" />;
+    return <AlertCircle className="w-5 h-5 text-gray-500" />;
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('ar-EG', {
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'EGP',
+      currency: 'IQD',
     }).format(amount);
   };
 
   return (
     <>
-      <Card className={`p-4 ${getStatusColor()} transition-all hover:shadow-md`}>
+      
+      <Card className={`p-4 ${getStatusColor()} transition-all hover:shadow-md hover-lift`}>
         {/* Unit Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center">
-            <Home className="w-4 h-4 text-gray-600 ml-2" />
-            <span className="font-medium text-gray-900">
-              وحدة {unit.unit_number}
+            <Home className="w-4 h-4 text-gray-400 ml-2" />
+            <span className="font-medium text-white">
+              {unit.unit_display_name || `وحدة ${unit.unit_number}`}
             </span>
             {getStatusIcon()}
           </div>
-          <span className="text-sm text-gray-600 bg-gray-100 px-2 py-1 rounded">
-            {unit.unit_type_ar}
-          </span>
+          <div className="flex items-center space-x-2 space-x-reverse">
+            <span className="text-sm text-gray-300 bg-gray-700/50 px-2 py-1 rounded">
+              {unit.unit_type_ar}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={leasesLoading}
+              className="h-6 w-6 p-0 border-gray-500 text-gray-400 hover:text-white"
+              title="تحديث البيانات"
+            >
+              <RefreshCw className={`w-3 h-3 ${leasesLoading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
         </div>
 
         {/* Unit Details */}
-        <div className="space-y-2 text-sm text-gray-600">
+        <div className="space-y-2 text-sm text-gray-400">
           {unit.area_sqm && (
             <div>المساحة: {unit.area_sqm} م²</div>
           )}
@@ -116,112 +170,76 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
           )}
         </div>
 
+
         {/* Occupancy Status */}
-        {isOccupied && activeLease && renter ? (
-          <div className="mt-4 pt-4 border-t border-green-200">
+        {(finalIsOccupied || finalActiveLease) ? (
+          <div className="mt-4 pt-4 border-t border-green-500/30">
             <div className="flex items-center mb-2">
-              <User className="w-4 h-4 text-green-600 ml-2" />
-              <span className="font-medium text-green-800">مؤجرة</span>
+              <User className="w-4 h-4 text-green-400 ml-2" />
+              <span className="font-medium text-green-400">مؤجرة</span>
             </div>
             
             {/* Renter Info */}
-            <div className="space-y-1 text-sm">
-              <div className="font-medium text-gray-900">{renter.name}</div>
-              {renter.phone && (
-                <div className="flex items-center text-gray-600">
-                  <Phone className="w-3 h-3 ml-1" />
-                  <span dir="ltr">{renter.phone}</span>
-                </div>
-              )}
-            </div>
+            {finalRenter ? (
+              <div className="space-y-1 text-sm">
+                <div className="font-medium text-white">{finalRenter.name}</div>
+                {finalRenter.phone && (
+                  <div className="flex items-center text-gray-400">
+                    <Phone className="w-3 h-3 ml-1" />
+                    <span dir="ltr">{finalRenter.phone}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm text-gray-400">جاري تحميل بيانات المستأجر...</div>
+            )}
 
             {/* Lease Info */}
-            <div className="mt-3 space-y-1 text-sm">
-              <div className="flex items-center text-gray-700">
-                <DollarSign className="w-3 h-3 ml-1" />
-                <span>{formatCurrency(activeLease.rent_amount)} {activeLease.rent_type_ar}</span>
+            {finalActiveLease && (
+              <div className="mt-3 space-y-1 text-sm">
+                <div className="flex items-center text-gray-300">
+                  <DollarSign className="w-3 h-3 ml-1" />
+                  <span>{formatCurrency(finalActiveLease.rent_amount)} {finalActiveLease.rent_type_ar}</span>
+                </div>
+                <div className="flex items-center text-gray-300">
+                  <Calendar className="w-3 h-3 ml-1" />
+                  <span>يوم {finalActiveLease.payment_day} من كل شهر</span>
+                </div>
               </div>
-              <div className="flex items-center text-gray-700">
-                <Calendar className="w-3 h-3 ml-1" />
-                <span>يوم {activeLease.payment_day} من كل شهر</span>
-              </div>
-            </div>
+            )}
 
-            {/* Actions */}
-            <div className="mt-4 flex space-x-2 space-x-reverse">
+            {/* View Details Only */}
+            <div className="mt-4">
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setShowLeaseDetails(true)}
-                className="text-xs"
+                className="text-xs w-full"
+                disabled={!finalRenter}
               >
-                التفاصيل
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleTerminateLease}
-                className="text-xs text-red-600 hover:text-red-700"
-                disabled={terminateLeaseMutation.isPending}
-              >
-                إنهاء العقد
+                عرض التفاصيل
               </Button>
             </div>
           </div>
         ) : (
-          <div className="mt-4 pt-4 border-t border-gray-200">
+          <div className="mt-4 pt-4 border-t border-gray-600/30">
             <div className="flex items-center mb-3">
-              <AlertCircle className="w-4 h-4 text-gray-400 ml-2" />
-              <span className="text-gray-600">وحدة فارغة</span>
+              <AlertCircle className="w-4 h-4 text-gray-500 ml-2" />
+              <span className="text-gray-400">وحدة فارغة</span>
             </div>
             
-            {/* Quick Actions */}
-            <div className="space-y-2">
-              <Button
-                size="sm"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs"
-                onClick={() => setShowLeaseForm(true)}
-              >
-                <Plus className="w-3 h-3 ml-1" />
-                تأجير لمستأجر موجود
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-xs"
-                onClick={() => setShowRenterForm(true)}
-              >
-                <User className="w-3 h-3 ml-1" />
-                إضافة مستأجر جديد
-              </Button>
+            {/* Unit Status Info */}
+            <div className="text-center">
+              <p className="text-sm text-gray-500">
+                الوحدة متاحة للإيجار
+              </p>
             </div>
           </div>
         )}
       </Card>
 
       {/* Modals */}
-      {showRenterForm && (
-        <RenterForm
-          onClose={() => setShowRenterForm(false)}
-          onSuccess={() => {
-            setShowRenterForm(false);
-            setShowLeaseForm(true); // Auto-open lease form after creating renter
-          }}
-        />
-      )}
-
-      {showLeaseForm && (
-        <LeaseForm
-          unitId={unit.id}
-          onClose={() => setShowLeaseForm(false)}
-          onSuccess={() => {
-            setShowLeaseForm(false);
-            onUnitUpdate?.();
-          }}
-        />
-      )}
-
-      {showLeaseDetails && activeLease && renter && (
+      {showLeaseDetails && finalActiveLease && finalRenter && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <Card className="max-w-md w-full max-h-[80vh] overflow-y-auto">
             <div className="p-6">
@@ -241,10 +259,10 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
                 <div>
                   <h4 className="font-medium text-gray-900 mb-2">بيانات المستأجر</h4>
                   <div className="space-y-1 text-sm text-gray-600">
-                    <div><strong>الاسم:</strong> {renter.name}</div>
-                    {renter.phone && <div><strong>الهاتف:</strong> {renter.phone}</div>}
-                    {renter.email && <div><strong>البريد:</strong> {renter.email}</div>}
-                    {renter.national_id && <div><strong>الهوية:</strong> {renter.national_id}</div>}
+                    <div><strong>الاسم:</strong> {finalRenter.name}</div>
+                    {finalRenter.phone && <div><strong>الهاتف:</strong> {finalRenter.phone}</div>}
+                    {'email' in finalRenter && finalRenter.email && <div><strong>البريد:</strong> {finalRenter.email}</div>}
+                    {'national_id' in finalRenter && finalRenter.national_id && <div><strong>الهوية:</strong> {finalRenter.national_id}</div>}
                   </div>
                 </div>
 
@@ -252,23 +270,23 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
                 <div>
                   <h4 className="font-medium text-gray-900 mb-2">تفاصيل العقد</h4>
                   <div className="space-y-1 text-sm text-gray-600">
-                    <div><strong>الإيجار:</strong> {formatCurrency(activeLease.rent_amount)} {activeLease.rent_type_ar}</div>
-                    <div><strong>التأمين:</strong> {activeLease.security_deposit ? formatCurrency(activeLease.security_deposit) : 'غير محدد'}</div>
-                    <div><strong>تاريخ البداية:</strong> {new Date(activeLease.lease_start_date).toLocaleDateString('ar-EG')}</div>
-                    {activeLease.lease_end_date && (
-                      <div><strong>تاريخ النهاية:</strong> {new Date(activeLease.lease_end_date).toLocaleDateString('ar-EG')}</div>
+                    <div><strong>الإيجار:</strong> {formatCurrency(finalActiveLease.rent_amount)} {finalActiveLease.rent_type_ar}</div>
+                    <div><strong>التأمين:</strong> {finalActiveLease.security_deposit ? formatCurrency(finalActiveLease.security_deposit) : 'غير محدد'}</div>
+                    <div><strong>تاريخ البداية:</strong> {new Date(finalActiveLease.lease_start_date).toLocaleDateString('ar-EG')}</div>
+                    {finalActiveLease.lease_end_date && (
+                      <div><strong>تاريخ النهاية:</strong> {new Date(finalActiveLease.lease_end_date).toLocaleDateString('ar-EG')}</div>
                     )}
-                    <div><strong>يوم الدفع:</strong> {activeLease.payment_day} من كل شهر</div>
-                    <div><strong>الحالة:</strong> {activeLease.status_ar}</div>
+                    <div><strong>يوم الدفع:</strong> {finalActiveLease.payment_day} من كل شهر</div>
+                    <div><strong>الحالة:</strong> {finalActiveLease.status_ar}</div>
                   </div>
                 </div>
 
                 {/* Notes */}
-                {(activeLease.notes || activeLease.notes_ar) && (
+                {(finalActiveLease.notes || finalActiveLease.notes_ar) && (
                   <div>
                     <h4 className="font-medium text-gray-900 mb-2">ملاحظات</h4>
                     <p className="text-sm text-gray-600">
-                      {activeLease.notes_ar || activeLease.notes}
+                      {finalActiveLease.notes_ar || finalActiveLease.notes}
                     </p>
                   </div>
                 )}

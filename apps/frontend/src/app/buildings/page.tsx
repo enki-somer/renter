@@ -9,9 +9,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Input } from '../../components/ui/input';
 import { Plus, Building2, MapPin, Layers, Edit, Trash2, Eye } from 'lucide-react';
 import AdminLayout from '../../components/layout/AdminLayout';
+import { FullPageLoading } from '../../components/ui/loading-spinner';
+import BuildingCreationWizard from '../../components/building/BuildingCreationWizard';
+import ConfirmationDialog from '../../components/ui/confirmation-dialog';
+import { useConfirm } from '../../hooks/useConfirm';
+import { toast } from 'sonner';
 
 export default function BuildingsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showWizard, setShowWizard] = useState(false);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
   const [formData, setFormData] = useState<BuildingFormData>({
     name: '',
@@ -24,6 +30,7 @@ export default function BuildingsPage() {
   });
 
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
 
   // Fetch buildings
   const { data: buildings, isLoading, error } = useQuery({
@@ -38,6 +45,14 @@ export default function BuildingsPage() {
       queryClient.invalidateQueries({ queryKey: ['buildings'] });
       setShowCreateForm(false);
       resetForm();
+      toast.success('تم إنشاء المبنى بنجاح', {
+        description: 'تم إضافة المبنى الجديد إلى النظام',
+      });
+    },
+    onError: (error: any) => {
+      toast.error('فشل في إنشاء المبنى', {
+        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
+      });
     },
   });
 
@@ -48,6 +63,14 @@ export default function BuildingsPage() {
       queryClient.invalidateQueries({ queryKey: ['buildings'] });
       setEditingBuilding(null);
       resetForm();
+      toast.success('تم تحديث المبنى بنجاح', {
+        description: 'تم حفظ التغييرات على بيانات المبنى',
+      });
+    },
+    onError: (error: any) => {
+      toast.error('فشل في تحديث المبنى', {
+        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
+      });
     },
   });
 
@@ -56,8 +79,26 @@ export default function BuildingsPage() {
     mutationFn: buildingApi.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      toast.success('تم حذف المبنى بنجاح', {
+        description: 'تم حذف المبنى وجميع البيانات المرتبطة به',
+      });
+    },
+    onError: (error: any) => {
+      toast.error('فشل في حذف المبنى', {
+        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
+      });
     },
   });
+
+  // Show loading spinner while fetching buildings
+  if (isLoading) {
+    return <FullPageLoading text="جاري تحميل المباني..." />;
+  }
+
+  // Show error state with loading spinner if API fails
+  if (error) {
+    return <FullPageLoading text="جاري إعادة المحاولة..." />;
+  }
 
   const resetForm = () => {
     setFormData({
@@ -100,8 +141,16 @@ export default function BuildingsPage() {
     setShowCreateForm(true);
   };
 
-  const handleDelete = (buildingId: string) => {
-    if (confirm('هل أنت متأكد من حذف هذا المبنى؟ سيتم حذف جميع الطوابق والوحدات المرتبطة به.')) {
+  const handleDelete = async (buildingId: string) => {
+    const confirmed = await confirm.confirm({
+      title: 'تأكيد حذف المبنى',
+      description: 'هل أنت متأكد من حذف هذا المبنى؟ سيتم حذف جميع الطوابق والوحدات المرتبطة به. لا يمكن التراجع عن هذا الإجراء.',
+      confirmText: 'حذف المبنى',
+      cancelText: 'إلغاء',
+      variant: 'destructive',
+    });
+
+    if (confirmed) {
       deleteMutation.mutate(buildingId);
     }
   };
@@ -145,14 +194,25 @@ export default function BuildingsPage() {
             إضافة وإدارة المباني والعقارات في النظام
           </p>
         </div>
-        <Button 
-          onClick={() => setShowCreateForm(true)} 
-          className="flex items-center gap-2"
-          disabled={showCreateForm}
-        >
-          <Plus className="h-4 w-4" />
-          إضافة مبنى جديد
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button 
+            onClick={() => setShowWizard(true)} 
+            className="flex items-center gap-2 bg-primary hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+             إنشاء المبنى
+          </Button>
+        {/*  <Button 
+            onClick={() => setShowCreateForm(true)} 
+            variant="outline"
+            className="flex items-center gap-2"
+            disabled={showCreateForm}
+          >
+            <Plus className="h-4 w-4" />
+            إضافة مبنى بسيط
+          </Button>
+          */}
+        </div>
       </div>
 
       {/* Create/Edit Form */}
@@ -311,6 +371,30 @@ export default function BuildingsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Building Creation Wizard */}
+      {showWizard && (
+        <BuildingCreationWizard
+          onClose={() => setShowWizard(false)}
+          onSuccess={() => {
+            setShowWizard(false);
+            // The wizard will automatically refresh the buildings list
+          }}
+        />
+      )}
+
+      {/* Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={confirm.isOpen}
+        onClose={confirm.onCancel}
+        onConfirm={confirm.onConfirm}
+        title={confirm.title}
+        description={confirm.description}
+        confirmText={confirm.confirmText}
+        cancelText={confirm.cancelText}
+        variant={confirm.variant}
+        isLoading={deleteMutation.isPending}
+      />
       </div>
     </AdminLayout>
   );

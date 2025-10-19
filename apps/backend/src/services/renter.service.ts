@@ -1,6 +1,7 @@
 import { DatabaseService } from './database.service';
 import {
   Renter,
+  RenterResponse,
   Lease,
   CreateRenterRequest,
   UpdateRenterRequest,
@@ -9,17 +10,40 @@ import {
 } from '../types';
 
 export class RenterService {
+  // Helper method to convert base64 to Buffer
+  private static base64ToBuffer(base64String: string): Buffer {
+    // Remove data URL prefix if present (e.g., "data:image/jpeg;base64,")
+    const base64Data = base64String.replace(/^data:image\/[a-z]+;base64,/, '');
+    return Buffer.from(base64Data, 'base64');
+  }
+
+  // Helper method to convert Buffer to base64 data URL
+  private static bufferToBase64(buffer: Buffer, mimeType: string): string {
+    if (!buffer || !mimeType) {
+      return '';
+    }
+    const base64 = buffer.toString('base64');
+    return `data:${mimeType};base64,${base64}`;
+  }
+
   // Renter CRUD operations
-  static async createRenter(data: CreateRenterRequest): Promise<Renter> {
+  static async createRenter(data: CreateRenterRequest): Promise<RenterResponse> {
     const query = `
       INSERT INTO renters (
         name, name_ar, phone, email, national_id, 
         address, address_ar, emergency_contact_name, 
-        emergency_contact_phone, notes, notes_ar
+        emergency_contact_phone, notes, notes_ar,
+        profile_picture, profile_picture_mime_type
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
     `;
+    
+    // Convert base64 to Buffer if profile picture is provided
+    let profilePictureBuffer = null;
+    if (data.profile_picture) {
+      profilePictureBuffer = this.base64ToBuffer(data.profile_picture);
+    }
     
     const values = [
       data.name,
@@ -33,29 +57,115 @@ export class RenterService {
       data.emergency_contact_phone || null,
       data.notes || null,
       data.notes_ar || null,
+      profilePictureBuffer,
+      data.profile_picture_mime_type || null,
     ];
 
     const result = await DatabaseService.query<Renter>(query, values);
-    return result.rows[0];
+    const renter = result.rows[0];
+    
+    // Convert Buffer to base64 for API response
+    return {
+      ...renter,
+      profile_picture: renter.profile_picture && renter.profile_picture_mime_type 
+        ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
+        : undefined,
+      profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+    };
   }
 
-  static async getAllRenters(): Promise<Renter[]> {
+  static async getAllRenters(): Promise<RenterResponse[]> {
     const query = `
-      SELECT * FROM renters 
-      ORDER BY created_at DESC
+      SELECT r.*,
+             l.id as active_lease_id,
+             l.rent_amount,
+             l.rent_type,
+             l.rent_type_ar,
+             l.lease_start_date,
+             l.lease_end_date,
+             l.status as lease_status,
+             l.status_ar as lease_status_ar,
+             u.unit_number,
+             u.unit_display_name,
+             u.unit_type,
+             u.unit_type_ar,
+             f.floor_number,
+             b.name as building_name,
+             b.name_ar as building_name_ar
+      FROM renters r
+      LEFT JOIN leases l ON r.id = l.renter_id AND l.status = 'active'
+      LEFT JOIN units u ON l.unit_id = u.id
+      LEFT JOIN floors f ON u.floor_id = f.id
+      LEFT JOIN buildings b ON u.building_id = b.id
+      ORDER BY r.created_at DESC
     `;
     
-    const result = await DatabaseService.query<Renter>(query);
-    return result.rows;
+    const result = await DatabaseService.query(query);
+    
+    // Convert Buffer to base64 for API responses and structure the data
+    return result.rows.map(row => ({
+      id: row.id,
+      name: row.name,
+      name_ar: row.name_ar,
+      phone: row.phone,
+      email: row.email,
+      national_id: row.national_id,
+      address: row.address,
+      address_ar: row.address_ar,
+      emergency_contact_name: row.emergency_contact_name,
+      emergency_contact_phone: row.emergency_contact_phone,
+      notes: row.notes,
+      notes_ar: row.notes_ar,
+      profile_picture: row.profile_picture && row.profile_picture_mime_type 
+        ? this.bufferToBase64(row.profile_picture, row.profile_picture_mime_type)
+        : undefined,
+      profile_picture_mime_type: row.profile_picture_mime_type || undefined,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      // Active lease information
+      active_lease: row.active_lease_id ? {
+        id: row.active_lease_id,
+        rent_amount: row.rent_amount,
+        rent_type: row.rent_type,
+        rent_type_ar: row.rent_type_ar,
+        lease_start_date: row.lease_start_date,
+        lease_end_date: row.lease_end_date,
+        status: row.lease_status,
+        status_ar: row.lease_status_ar,
+        unit: {
+          unit_number: row.unit_number,
+          unit_display_name: row.unit_display_name,
+          unit_type: row.unit_type,
+          unit_type_ar: row.unit_type_ar,
+          floor_number: row.floor_number,
+          building_name: row.building_name,
+          building_name_ar: row.building_name_ar,
+        }
+      } : null,
+    }));
   }
 
-  static async getRenterById(id: string): Promise<Renter | null> {
+  static async getRenterById(id: string): Promise<RenterResponse | null> {
     const query = `SELECT * FROM renters WHERE id = $1`;
     const result = await DatabaseService.query<Renter>(query, [id]);
-    return result.rows[0] || null;
+    
+    if (!result.rows[0]) {
+      return null;
+    }
+    
+    const renter = result.rows[0];
+    
+    // Convert Buffer to base64 for API response
+    return {
+      ...renter,
+      profile_picture: renter.profile_picture && renter.profile_picture_mime_type 
+        ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
+        : undefined,
+      profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+    };
   }
 
-  static async updateRenter(id: string, data: UpdateRenterRequest): Promise<Renter | null> {
+  static async updateRenter(id: string, data: UpdateRenterRequest): Promise<RenterResponse | null> {
     const fields = [];
     const values = [];
     let paramCount = 1;
@@ -63,14 +173,19 @@ export class RenterService {
     // Build dynamic update query
     Object.entries(data).forEach(([key, value]) => {
       if (value !== undefined) {
-        fields.push(`${key} = $${paramCount++}`);
-        values.push(value);
+        if (key === 'profile_picture' && value) {
+          // Convert base64 to Buffer for profile picture
+          fields.push(`profile_picture = $${paramCount++}`);
+          values.push(this.base64ToBuffer(value as string));
+        } else {
+          fields.push(`${key} = $${paramCount++}`);
+          values.push(value);
+        }
       }
     });
 
     if (fields.length === 0) {
-      const result = await DatabaseService.query<Renter>('SELECT * FROM renters WHERE id = $1', [id]);
-      return result.rows[0] || null;
+      return this.getRenterById(id);
     }
 
     fields.push(`updated_at = CURRENT_TIMESTAMP`);
@@ -84,7 +199,21 @@ export class RenterService {
     `;
 
     const result = await DatabaseService.query<Renter>(query, values);
-    return result.rows[0] || null;
+    
+    if (!result.rows[0]) {
+      return null;
+    }
+    
+    const renter = result.rows[0];
+    
+    // Convert Buffer to base64 for API response
+    return {
+      ...renter,
+      profile_picture: renter.profile_picture && renter.profile_picture_mime_type 
+        ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
+        : undefined,
+      profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+    };
   }
 
   static async deleteRenter(id: string): Promise<boolean> {
@@ -165,6 +294,8 @@ export class RenterService {
   }
 
   static async getLeasesByUnitId(unitId: string): Promise<Lease[]> {
+    console.log(`🔍 getLeasesByUnitId called for unitId: ${unitId}`);
+    
     const query = `
       SELECT l.*, 
              r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone
@@ -175,6 +306,8 @@ export class RenterService {
     `;
     
     const result = await DatabaseService.query(query, [unitId]);
+    console.log(`📊 Found ${result.rows.length} leases for unit ${unitId}:`, result.rows);
+    
     return result.rows;
   }
 
@@ -253,8 +386,25 @@ export class RenterService {
   static async getOccupiedUnits(): Promise<any[]> {
     const query = `
       SELECT u.*, f.floor_number, b.name as building_name, b.name_ar as building_name_ar,
-             l.rent_amount, l.rent_type, l.rent_type_ar,
-             r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone
+             l.id as lease_id,
+             l.renter_id,
+             l.rent_amount, 
+             l.rent_type, 
+             l.rent_type_ar,
+             l.security_deposit,
+             l.lease_start_date,
+             l.lease_end_date,
+             l.payment_day,
+             l.status,
+             l.status_ar,
+             l.notes,
+             l.notes_ar,
+             l.contract_file,
+             l.created_at as lease_created_at,
+             l.updated_at as lease_updated_at,
+             r.name as renter_name, 
+             r.name_ar as renter_name_ar, 
+             r.phone as renter_phone
       FROM units u
       JOIN floors f ON u.floor_id = f.id
       JOIN buildings b ON u.building_id = b.id

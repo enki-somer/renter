@@ -17,6 +17,18 @@ router.post(
   BuildingController.createBuilding
 );
 
+router.post(
+  '/buildings/create-complete',
+  [
+    body('building.name').notEmpty().withMessage('Building name is required'),
+    body('building.name_ar').notEmpty().withMessage('Arabic building name is required'),
+    body('building.total_floors').isInt({ min: 1 }).withMessage('Total floors must be at least 1'),
+    body('floors').isArray({ min: 1 }).withMessage('At least one floor is required'),
+  ],
+  validateRequest,
+  BuildingController.createCompleteBuilding
+);
+
 router.get('/buildings', BuildingController.getAllBuildings);
 
 router.get(

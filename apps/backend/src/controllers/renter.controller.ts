@@ -1,12 +1,12 @@
 import { Request, Response } from 'express';
 import { RenterService } from '../services/renter.service';
-import { ApiResponse } from '../types';
+import { ApiResponse, RenterResponse } from '../types';
 
 export class RenterController {
   // Renter endpoints
   static async createRenter(req: Request, res: Response) {
     try {
-      const renter = await RenterService.createRenter(req.body);
+      const renter: RenterResponse = await RenterService.createRenter(req.body);
       
       const response: ApiResponse = {
         success: true,
@@ -34,7 +34,7 @@ export class RenterController {
 
   static async getAllRenters(req: Request, res: Response) {
     try {
-      const renters = await RenterService.getAllRenters();
+      const renters: RenterResponse[] = await RenterService.getAllRenters();
       
       const response: ApiResponse = {
         success: true,
@@ -63,7 +63,7 @@ export class RenterController {
   static async getRenterById(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const renter = await RenterService.getRenterById(id);
+      const renter: RenterResponse | null = await RenterService.getRenterById(id);
       
       if (!renter) {
         const response: ApiResponse = {
@@ -103,7 +103,7 @@ export class RenterController {
   static async updateRenter(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const renter = await RenterService.updateRenter(id, req.body);
+      const renter: RenterResponse | null = await RenterService.updateRenter(id, req.body);
       
       if (!renter) {
         const response: ApiResponse = {

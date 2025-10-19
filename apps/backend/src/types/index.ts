@@ -30,6 +30,7 @@ export interface Unit {
   floor_id: string;
   building_id: string;
   unit_number: string;
+  unit_display_name?: string; // Custom display name for the unit
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
   area_sqm?: number;
@@ -45,6 +46,7 @@ export interface Unit {
   updated_at: Date;
 }
 
+// Database model interface (with Buffer for profile_picture)
 export interface Renter {
   id: string;
   name: string;
@@ -58,6 +60,28 @@ export interface Renter {
   emergency_contact_phone?: string;
   notes?: string;
   notes_ar?: string;
+  profile_picture?: Buffer;
+  profile_picture_mime_type?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+// API response interface (with string for profile_picture)
+export interface RenterResponse {
+  id: string;
+  name: string;
+  name_ar?: string;
+  phone?: string;
+  email?: string;
+  national_id?: string;
+  address?: string;
+  address_ar?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  notes?: string;
+  notes_ar?: string;
+  profile_picture?: string; // base64 data URL
+  profile_picture_mime_type?: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -94,10 +118,15 @@ export interface Payment {
   due_date: Date;
   period_start: Date;
   period_end: Date;
-  status: 'pending' | 'paid' | 'partial' | 'overdue';
+  status: 'pending' | 'paid' | 'partial' | 'overdue' | 'partial_overdue';
   status_ar: string;
   paid_amount: number;
   balance: number;
+  // Carryover fields for overdue rental management
+  carryover_amount: number;
+  carryover_from_payment_id?: string;
+  penalty_amount: number;
+  total_amount: number;
   receipt_number?: string;
   notes?: string;
   notes_ar?: string;
@@ -133,6 +162,20 @@ export interface PaymentTransaction {
   created_at: Date;
 }
 
+export interface CarryoverHistory {
+  id: string;
+  from_payment_id: string;
+  to_payment_id: string;
+  carryover_amount: number;
+  penalty_amount: number;
+  carryover_date: Date;
+  reason: string;
+  reason_ar: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: Date;
+}
+
 // Request/Response DTOs
 export interface CreateBuildingRequest {
   name: string;
@@ -161,6 +204,7 @@ export interface CreateUnitRequest {
   floor_id: string;
   building_id: string;
   unit_number: string;
+  unit_display_name?: string; // Custom display name for the unit
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
   area_sqm?: number;
@@ -188,6 +232,8 @@ export interface CreateRenterRequest {
   emergency_contact_phone?: string;
   notes?: string;
   notes_ar?: string;
+  profile_picture?: string; // base64 encoded image
+  profile_picture_mime_type?: string;
 }
 
 export interface UpdateRenterRequest extends Partial<CreateRenterRequest> {}

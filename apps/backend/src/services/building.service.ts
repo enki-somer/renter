@@ -70,6 +70,7 @@ export class BuildingService {
               'floor_id', u.floor_id,
               'building_id', u.building_id,
               'unit_number', u.unit_number,
+              'unit_display_name', u.unit_display_name,
               'unit_type', u.unit_type,
               'unit_type_ar', u.unit_type_ar,
               'area_sqm', u.area_sqm,
@@ -281,11 +282,11 @@ export class BuildingService {
   static async createUnit(data: CreateUnitRequest): Promise<Unit> {
     const query = `
       INSERT INTO units (
-        floor_id, building_id, unit_number, unit_type, unit_type_ar, 
+        floor_id, building_id, unit_number, unit_display_name, unit_type, unit_type_ar, 
         area_sqm, bedrooms, bathrooms, description, description_ar,
         position_x, position_y, width, height
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       RETURNING *
     `;
     
@@ -293,6 +294,7 @@ export class BuildingService {
       data.floor_id,
       data.building_id,
       data.unit_number,
+      data.unit_display_name || null,
       data.unit_type,
       data.unit_type_ar,
       data.area_sqm || null,
@@ -366,5 +368,113 @@ export class BuildingService {
     
     const result = await DatabaseService.query(query, [id]);
     return (result.rowCount ?? 0) > 0;
+  }
+
+  // Bulk creation method for wizard
+  static async createCompleteBuilding(buildingData: CreateBuildingRequest, floorsData: any[]): Promise<BuildingWithFloors> {
+    const client = await DatabaseService.getClient();
+    
+    try {
+      await client.query('BEGIN');
+      
+      // 1. Create building
+      const buildingQuery = `
+        INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, description, description_ar)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING *
+      `;
+      
+      const buildingValues = [
+        buildingData.name,
+        buildingData.name_ar,
+        buildingData.address || null,
+        buildingData.address_ar || null,
+        buildingData.total_floors,
+        buildingData.description || null,
+        buildingData.description_ar || null,
+      ];
+      
+      const buildingResult = await client.query(buildingQuery, buildingValues);
+      const building = buildingResult.rows[0];
+      
+      // 2. Create floors and units
+      const floors = [];
+      
+      for (const floorData of floorsData) {
+        // Create floor
+        const floorQuery = `
+          INSERT INTO floors (building_id, floor_number, name, name_ar, total_units, floor_plan_image)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          RETURNING *
+        `;
+        
+        const floorValues = [
+          building.id,
+          floorData.floor_number,
+          floorData.name || null,
+          floorData.name_ar || null,
+          floorData.total_units,
+          floorData.floor_plan_image || null,
+        ];
+        
+        const floorResult = await client.query(floorQuery, floorValues);
+        const floor = floorResult.rows[0];
+        
+        // Create units for this floor
+        const units = [];
+        if (floorData.units && Array.isArray(floorData.units)) {
+          for (const unitData of floorData.units) {
+            const unitQuery = `
+              INSERT INTO units (
+                floor_id, building_id, unit_number, unit_display_name, unit_type, unit_type_ar, 
+                area_sqm, bedrooms, bathrooms, description, description_ar,
+                position_x, position_y, width, height
+              )
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+              RETURNING *
+            `;
+            
+            const unitValues = [
+              floor.id,
+              building.id,
+              unitData.unit_number,
+              unitData.unit_display_name || null,
+              unitData.unit_type,
+              unitData.unit_type_ar,
+              unitData.area_sqm || null,
+              unitData.bedrooms || null,
+              unitData.bathrooms || null,
+              unitData.description || null,
+              unitData.description_ar || null,
+              unitData.position_x ? Math.round(unitData.position_x) : null,
+              unitData.position_y ? Math.round(unitData.position_y) : null,
+              unitData.width ? Math.round(unitData.width) : 100,
+              unitData.height ? Math.round(unitData.height) : 80,
+            ];
+            
+            const unitResult = await client.query(unitQuery, unitValues);
+            units.push(unitResult.rows[0]);
+          }
+        }
+        
+        floors.push({
+          ...floor,
+          units,
+        });
+      }
+      
+      await client.query('COMMIT');
+      
+      return {
+        ...building,
+        floors,
+      };
+      
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

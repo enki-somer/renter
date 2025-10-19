@@ -5,63 +5,64 @@
       "description": "A luxurious, cutting-edge theme for premium rental management systems",
       "brand": {
         "logo": {
-          "primary": "data:image/svg+xml;base64,<svg_logo_here>",
-          "favicon": "/assets/favicon.ico",
-          "watermark": "/assets/logo-watermark.png"
+          "primary": "/logo/queen.svg",
+          "favicon": "/favicon.ico",
+          "watermark": "/logo/queen.svg"
         },
         "company": {
-          "name": "Crown Properties",
-          "tagline": "Reign Over Your Rentals"
+          "name": "الملكية / AL-MALAKYA",
+          "tagline": "للأستشارات والخدمات القانونية / Legal Consulting and Services Co"
         }
       },
       "colors": {
         "primary": {
-          "50": "#fef7f0",
-          "100": "#fdebd6",
-          "200": "#fbd2ac",
-          "300": "#f7b177",
-          "400": "#f28a40",
-          "500": "#ee6b1a",
-          "600": "#df5510",
-          "700": "#b9420f",
-          "800": "#943617",
-          "900": "#772f16",
-          "950": "#40150a"
-        },
-        "secondary": {
           "50": "#fdf2f2",
           "100": "#fce7e7",
           "200": "#fbd4d4",
           "300": "#f7b5b5",
           "400": "#f08888",
-          "500": "#e65c5c",
-          "600": "#d23939",
-          "700": "#b12626",
-          "800": "#922222",
-          "900": "#7a2121",
-          "950": "#420d0d"
+          "500": "#6d1625",
+          "600": "#5a121e",
+          "700": "#4a0f19",
+          "800": "#3a0c14",
+          "900": "#2a090f",
+          "950": "#1a050a"
+        },
+        "secondary": {
+          "50": "#faf9f7",
+          "100": "#f5f2ed",
+          "200": "#ebe5d9",
+          "300": "#e8dcc8",
+          "400": "#d4c4a8",
+          "500": "#c0ac88",
+          "600": "#ac9468",
+          "700": "#987c48",
+          "800": "#846428",
+          "900": "#704c18",
+          "950": "#5c3408"
         },
         "accent": {
-          "gold": "#D4AF37",
-          "goldLight": "#F7E98E",
-          "goldDark": "#B8860B",
-          "bronze": "#CD7F32",
-          "copper": "#B87333"
+          "maroon": "#6d1625",
+          "maroonLight": "#8a1d2f",
+          "maroonDark": "#5a121e",
+          "beige": "#e8dcc8",
+          "beigeLight": "#f0e6d6",
+          "beigeDark": "#d4c4a8"
         },
         "background": {
-          "primary": "#0F0F23",
-          "secondary": "#1A1A2E",
-          "tertiary": "#16213E",
-          "surface": "#252547",
-          "glass": "rgba(255, 255, 255, 0.05)",
-          "gradient": "linear-gradient(135deg, #0F0F23 0%, #1A1A2E 50%, #16213E 100%)"
+          "primary": "#141414",
+          "secondary": "#1a1a1a",
+          "tertiary": "#1e1e1e",
+          "surface": "#2a2a2a",
+          "glass": "rgba(109, 22, 37, 0.05)",
+          "gradient": "linear-gradient(135deg, #141414 0%, #1a1a1a 50%, #1e1e1e 100%)"
         },
         "text": {
-          "primary": "#FFFFFF",
-          "secondary": "#E2E8F0",
-          "tertiary": "#94A3B8",
-          "muted": "#64748B",
-          "accent": "#D4AF37"
+          "primary": "#e8dcc8",
+          "secondary": "#d4c4a8",
+          "tertiary": "#a3a3a3",
+          "muted": "#737373",
+          "accent": "#6d1625"
         },
         "status": {
           "success": "#10B981",
@@ -74,9 +75,9 @@
           "reserved": "#8B5CF6"
         },
         "border": {
-          "default": "rgba(255, 255, 255, 0.1)",
-          "focus": "#D4AF37",
-          "hover": "rgba(255, 255, 255, 0.2)"
+          "default": "rgba(109, 22, 37, 0.2)",
+          "focus": "#6d1625",
+          "hover": "rgba(109, 22, 37, 0.3)"
         }
       },
       "typography": {
@@ -135,70 +136,70 @@
         "md": "0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06)",
         "lg": "0 10px 25px rgba(0, 0, 0, 0.15), 0 4px 6px rgba(0, 0, 0, 0.1)",
         "xl": "0 20px 40px rgba(0, 0, 0, 0.2), 0 8px 16px rgba(0, 0, 0, 0.15)",
-        "glow": "0 0 30px rgba(212, 175, 55, 0.3)",
-        "glowHover": "0 0 40px rgba(212, 175, 55, 0.5)"
+        "glow": "0 0 30px rgba(109, 22, 37, 0.3)",
+        "glowHover": "0 0 40px rgba(109, 22, 37, 0.5)"
       },
       "components": {
         "navbar": {
-          "background": "rgba(15, 15, 35, 0.95)",
+          "background": "rgba(20, 20, 20, 0.95)",
           "backdropFilter": "blur(20px)",
-          "border": "1px solid rgba(255, 255, 255, 0.1)",
+          "border": "1px solid rgba(109, 22, 37, 0.2)",
           "height": "80px",
           "logoSize": "40px"
         },
         "sidebar": {
           "width": "280px",
-          "background": "linear-gradient(180deg, rgba(26, 26, 46, 0.9) 0%, rgba(22, 33, 62, 0.9) 100%)",
+          "background": "linear-gradient(180deg, rgba(26, 26, 26, 0.9) 0%, rgba(30, 30, 30, 0.9) 100%)",
           "backdropFilter": "blur(20px)",
-          "border": "1px solid rgba(255, 255, 255, 0.05)"
+          "border": "1px solid rgba(109, 22, 37, 0.1)"
         },
         "card": {
-          "background": "rgba(37, 37, 71, 0.6)",
+          "background": "rgba(30, 30, 30, 0.6)",
           "backdropFilter": "blur(15px)",
-          "border": "1px solid rgba(255, 255, 255, 0.1)",
+          "border": "1px solid rgba(109, 22, 37, 0.2)",
           "borderRadius": "16px",
           "shadow": "0 8px 32px rgba(0, 0, 0, 0.3)"
         },
         "button": {
           "primary": {
-            "background": "linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)",
-            "color": "#000000",
-            "shadow": "0 4px 15px rgba(212, 175, 55, 0.4)",
-            "hoverShadow": "0 6px 20px rgba(212, 175, 55, 0.6)"
+            "background": "linear-gradient(135deg, #6d1625 0%, #5a121e 100%)",
+            "color": "#e8dcc8",
+            "shadow": "0 4px 15px rgba(109, 22, 37, 0.4)",
+            "hoverShadow": "0 6px 20px rgba(109, 22, 37, 0.6)"
           },
           "secondary": {
-            "background": "rgba(255, 255, 255, 0.1)",
-            "color": "#FFFFFF",
-            "border": "1px solid rgba(255, 255, 255, 0.2)"
+            "background": "rgba(109, 22, 37, 0.1)",
+            "color": "#e8dcc8",
+            "border": "1px solid rgba(109, 22, 37, 0.2)"
           },
           "ghost": {
             "background": "transparent",
-            "color": "#D4AF37",
-            "border": "1px solid #D4AF37"
+            "color": "#6d1625",
+            "border": "1px solid #6d1625"
           }
         },
         "input": {
-          "background": "rgba(255, 255, 255, 0.05)",
-          "border": "1px solid rgba(255, 255, 255, 0.1)",
+          "background": "rgba(26, 26, 26, 0.8)",
+          "border": "1px solid rgba(109, 22, 37, 0.2)",
           "borderRadius": "12px",
-          "focusBorder": "#D4AF37",
-          "focusGlow": "0 0 0 3px rgba(212, 175, 55, 0.3)"
+          "focusBorder": "#6d1625",
+          "focusGlow": "0 0 0 3px rgba(109, 22, 37, 0.3)"
         },
         "table": {
-          "headerBackground": "rgba(37, 37, 71, 0.8)",
-          "rowBackground": "rgba(255, 255, 255, 0.02)",
-          "rowHover": "rgba(212, 175, 55, 0.1)",
-          "border": "rgba(255, 255, 255, 0.05)"
+          "headerBackground": "rgba(30, 30, 30, 0.8)",
+          "rowBackground": "rgba(109, 22, 37, 0.02)",
+          "rowHover": "rgba(109, 22, 37, 0.1)",
+          "border": "rgba(109, 22, 37, 0.1)"
         },
         "modal": {
-          "background": "rgba(26, 26, 46, 0.95)",
+          "background": "rgba(20, 20, 20, 0.95)",
           "backdropFilter": "blur(25px)",
           "overlay": "rgba(0, 0, 0, 0.8)"
         },
         "toast": {
-          "background": "rgba(37, 37, 71, 0.9)",
+          "background": "rgba(30, 30, 30, 0.9)",
           "backdropFilter": "blur(20px)",
-          "border": "1px solid rgba(255, 255, 255, 0.1)"
+          "border": "1px solid rgba(109, 22, 37, 0.2)"
         }
       },
       "animations": {
@@ -257,10 +258,10 @@
           "dark": "-5px -5px 10px rgba(255, 255, 255, 0.03)"
         },
         "gradients": {
-          "primary": "linear-gradient(135deg, #D4AF37 0%, #B8860B 50%, #CD7F32 100%)",
-          "secondary": "linear-gradient(135deg, #0F0F23 0%, #1A1A2E 50%, #16213E 100%)",
-          "accent": "linear-gradient(90deg, #D4AF37 0%, #F7E98E 50%, #D4AF37 100%)",
-          "surface": "linear-gradient(145deg, rgba(37, 37, 71, 0.8) 0%, rgba(26, 26, 46, 0.6) 100%)"
+          "primary": "linear-gradient(135deg, #6d1625 0%, #5a121e 50%, #4a0f19 100%)",
+          "secondary": "linear-gradient(135deg, #141414 0%, #1a1a1a 50%, #1e1e1e 100%)",
+          "accent": "linear-gradient(90deg, #6d1625 0%, #e8dcc8 50%, #6d1625 100%)",
+          "surface": "linear-gradient(145deg, rgba(30, 30, 30, 0.8) 0%, rgba(26, 26, 26, 0.6) 100%)"
         }
       },
       "customProperties": {

@@ -8,6 +8,7 @@ import { Renter, CreateRenterRequest, UpdateRenterRequest, RenterFormData } from
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
+import ProfilePictureUpload from '../ui/profile-picture-upload';
 
 interface RenterFormProps {
   renter?: Renter;
@@ -31,6 +32,8 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     emergency_contact_phone: renter?.emergency_contact_phone || '',
     notes: renter?.notes || '',
     notes_ar: renter?.notes_ar || '',
+    profile_picture: renter?.profile_picture || '',
+    profile_picture_mime_type: renter?.profile_picture_mime_type || '',
   });
 
   const [errors, setErrors] = useState<Partial<RenterFormData>>({});
@@ -71,6 +74,22 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }));
     }
+  };
+
+  const handleProfilePictureChange = (value: string, mimeType: string) => {
+    setFormData(prev => ({ 
+      ...prev, 
+      profile_picture: value,
+      profile_picture_mime_type: mimeType
+    }));
+  };
+
+  const handleProfilePictureRemove = () => {
+    setFormData(prev => ({ 
+      ...prev, 
+      profile_picture: '',
+      profile_picture_mime_type: ''
+    }));
   };
 
   const validateForm = (): boolean => {
@@ -119,6 +138,8 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
       ...(formData.emergency_contact_phone.trim() && { emergency_contact_phone: formData.emergency_contact_phone.trim() }),
       ...(formData.notes.trim() && { notes: formData.notes.trim() }),
       ...(formData.notes_ar.trim() && { notes_ar: formData.notes_ar.trim() }),
+      ...(formData.profile_picture && { profile_picture: formData.profile_picture }),
+      ...(formData.profile_picture_mime_type && { profile_picture_mime_type: formData.profile_picture_mime_type }),
     };
 
     try {
@@ -135,120 +156,124 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
   const isLoading = createRenterMutation.isPending || updateRenterMutation.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <Card className="w-full max-w-4xl max-h-[95vh] overflow-y-auto">
+        <div className="p-8">
           {/* Header */}
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-8">
             <div className="flex items-center">
-              <User className="w-6 h-6 text-blue-600 ml-3" />
-              <h2 className="text-xl font-bold text-gray-900">
-                {isEditing ? 'تعديل المستأجر' : 'إضافة مستأجر جديد'}
-              </h2>
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center ml-4">
+                <User className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  {isEditing ? 'تعديل المستأجر' : 'إضافة مستأجر جديد'}
+                </h2>
+                <p className="text-gray-600 mt-1">
+                  {isEditing ? 'تحديث معلومات المستأجر' : 'إدخال معلومات المستأجر الجديد'}
+                </p>
+              </div>
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={onClose}
               disabled={isLoading}
+              className="border-2 border-gray-300 hover:border-gray-400"
             >
               <X className="w-4 h-4" />
             </Button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-8">
+            {/* Profile Picture Section */}
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center justify-center">
+                <User className="w-5 h-5 ml-2 text-primary" />
+                صورة المستأجر
+              </h3>
+              <ProfilePictureUpload
+                value={formData.profile_picture}
+                onChange={handleProfilePictureChange}
+                onRemove={handleProfilePictureRemove}
+                disabled={isLoading}
+              />
+            </div>
+
             {/* Basic Information */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                <User className="w-5 h-5 ml-2 text-gray-600" />
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center ml-3">
+                  <User className="w-4 h-4 text-white" />
+                </div>
                 المعلومات الأساسية
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     الاسم (مطلوب) *
                   </label>
                   <Input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleInputChange('name', e.target.value)}
-                    className={`text-right ${errors.name ? 'border-red-300' : ''}`}
                     placeholder="أدخل اسم المستأجر"
                     disabled={isLoading}
+                    error={errors.name}
                   />
-                  {errors.name && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
-                      {errors.name}
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     الاسم بالعربية
                   </label>
                   <Input
                     type="text"
                     value={formData.name_ar}
                     onChange={(e) => handleInputChange('name_ar', e.target.value)}
-                    className="text-right"
                     placeholder="الاسم بالعربية"
                     disabled={isLoading}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     رقم الهاتف
                   </label>
                   <Input
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => handleInputChange('phone', e.target.value)}
-                    className={`text-left ${errors.phone ? 'border-red-300' : ''}`}
                     placeholder="01234567890"
                     disabled={isLoading}
                     dir="ltr"
+                    error={errors.phone}
                   />
-                  {errors.phone && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
-                      {errors.phone}
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     البريد الإلكتروني
                   </label>
                   <Input
                     type="email"
                     value={formData.email}
                     onChange={(e) => handleInputChange('email', e.target.value)}
-                    className={`text-left ${errors.email ? 'border-red-300' : ''}`}
                     placeholder="example@email.com"
                     disabled={isLoading}
                     dir="ltr"
+                    error={errors.email}
                   />
-                  {errors.email && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
-                      {errors.email}
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     رقم الهوية الوطنية
                   </label>
                   <Input
                     type="text"
                     value={formData.national_id}
                     onChange={(e) => handleInputChange('national_id', e.target.value)}
-                    className="text-left"
                     placeholder="1234567890123"
                     disabled={isLoading}
                     dir="ltr"
@@ -258,35 +283,35 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
             </div>
 
             {/* Address Information */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                <MapPin className="w-5 h-5 ml-2 text-gray-600" />
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center ml-3">
+                  <MapPin className="w-4 h-4 text-white" />
+                </div>
                 معلومات العنوان
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     العنوان
                   </label>
                   <Input
                     type="text"
                     value={formData.address}
                     onChange={(e) => handleInputChange('address', e.target.value)}
-                    className="text-right"
                     placeholder="العنوان الكامل"
                     disabled={isLoading}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     العنوان بالعربية
                   </label>
                   <Input
                     type="text"
                     value={formData.address_ar}
                     onChange={(e) => handleInputChange('address_ar', e.target.value)}
-                    className="text-right"
                     placeholder="العنوان بالعربية"
                     disabled={isLoading}
                   />
@@ -295,64 +320,61 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
             </div>
 
             {/* Emergency Contact */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                <Phone className="w-5 h-5 ml-2 text-gray-600" />
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center ml-3">
+                  <Phone className="w-4 h-4 text-white" />
+                </div>
                 جهة الاتصال في الطوارئ
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     اسم جهة الاتصال
                   </label>
                   <Input
                     type="text"
                     value={formData.emergency_contact_name}
                     onChange={(e) => handleInputChange('emergency_contact_name', e.target.value)}
-                    className="text-right"
                     placeholder="اسم الشخص المسؤول"
                     disabled={isLoading}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     رقم هاتف الطوارئ
                   </label>
                   <Input
                     type="tel"
                     value={formData.emergency_contact_phone}
                     onChange={(e) => handleInputChange('emergency_contact_phone', e.target.value)}
-                    className={`text-left ${errors.emergency_contact_phone ? 'border-red-300' : ''}`}
                     placeholder="01234567890"
                     disabled={isLoading}
                     dir="ltr"
+                    error={errors.emergency_contact_phone}
                   />
-                  {errors.emergency_contact_phone && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
-                      {errors.emergency_contact_phone}
-                    </p>
-                  )}
                 </div>
               </div>
             </div>
 
             {/* Notes */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                <FileText className="w-5 h-5 ml-2 text-gray-600" />
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center ml-3">
+                  <FileText className="w-4 h-4 text-white" />
+                </div>
                 ملاحظات
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     ملاحظات
                   </label>
                   <textarea
                     value={formData.notes}
                     onChange={(e) => handleInputChange('notes', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-right resize-none"
+                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg text-right resize-none font-medium text-gray-900 placeholder:text-gray-500 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200"
                     rows={3}
                     placeholder="ملاحظات إضافية"
                     disabled={isLoading}
@@ -360,13 +382,13 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     ملاحظات بالعربية
                   </label>
                   <textarea
                     value={formData.notes_ar}
                     onChange={(e) => handleInputChange('notes_ar', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-right resize-none"
+                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg text-right resize-none font-medium text-gray-900 placeholder:text-gray-500 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200"
                     rows={3}
                     placeholder="ملاحظات بالعربية"
                     disabled={isLoading}
@@ -376,25 +398,24 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
             </div>
 
             {/* Form Actions */}
-            <div className="flex justify-end space-x-4 space-x-reverse pt-6 border-t">
+            <div className="flex justify-end space-x-4 space-x-reverse pt-8 border-t-2 border-gray-200">
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
                 disabled={isLoading}
+                className="px-8"
               >
                 إلغاء
               </Button>
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="px-8"
+                loading={isLoading}
               >
                 {isLoading ? (
-                  <div className="flex items-center">
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin ml-2" />
-                    جاري الحفظ...
-                  </div>
+                  'جاري الحفظ...'
                 ) : (
                   <div className="flex items-center">
                     <Save className="w-4 h-4 ml-2" />

@@ -484,4 +484,46 @@ export class BuildingController {
       res.status(500).json(response);
     }
   }
+
+  // Bulk creation endpoint for wizard
+  static async createCompleteBuilding(req: Request, res: Response) {
+    try {
+      const { building, floors } = req.body;
+      
+      // Validate required fields
+      if (!building || !floors || !Array.isArray(floors)) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Invalid request data',
+          message_ar: 'بيانات الطلب غير صحيحة',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      const result = await BuildingService.createCompleteBuilding(building, floors);
+      
+      const response: ApiResponse = {
+        success: true,
+        data: result,
+        message: 'Building with floors and units created successfully',
+        message_ar: 'تم إنشاء المبنى مع الطوابق والوحدات بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(201).json(response);
+    } catch (error: any) {
+      console.error('Error creating complete building:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to create complete building',
+        message_ar: 'فشل في إنشاء المبنى الكامل',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
 }

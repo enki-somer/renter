@@ -38,7 +38,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     notes_ar: lease?.notes_ar || '',
   });
 
-  const [errors, setErrors] = useState<Partial<LeaseFormData>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Fetch available units
   const { data: availableUnits = [] } = useQuery({
@@ -55,10 +55,25 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
   // Create lease mutation
   const createLeaseMutation = useMutation({
     mutationFn: leaseApi.create,
-    onSuccess: () => {
+    onSuccess: async (newLease) => {
+      // Add a small delay to ensure backend transaction is complete
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Invalidate all relevant queries
       queryClient.invalidateQueries({ queryKey: ['leases'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'available'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['renters'] });
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['building'] }); // Invalidate all building detail pages
+      queryClient.invalidateQueries({ queryKey: ['floors'] });
+      queryClient.invalidateQueries({ queryKey: ['units'] });
+      
+      // Invalidate specific unit lease queries
+      queryClient.invalidateQueries({ queryKey: ['leases', 'unit', newLease.unit_id] });
+      queryClient.invalidateQueries({ queryKey: ['renters', newLease.renter_id] });
+      
+      console.log('Lease created successfully, invalidated queries for unit:', newLease.unit_id);
       onSuccess?.();
       onClose();
     },
@@ -71,13 +86,26 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
   const updateLeaseMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateLeaseRequest }) =>
       leaseApi.update(id, data),
-    onSuccess: () => {
+    onSuccess: (updatedLease) => {
+      // Invalidate all relevant queries
       queryClient.invalidateQueries({ queryKey: ['leases'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'available'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['renters'] });
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['building'] }); // Invalidate all building detail pages
+      queryClient.invalidateQueries({ queryKey: ['floors'] });
+      queryClient.invalidateQueries({ queryKey: ['units'] });
+      
+      // Invalidate specific unit lease queries
+      queryClient.invalidateQueries({ queryKey: ['leases', 'unit', updatedLease.unit_id] });
+      queryClient.invalidateQueries({ queryKey: ['renters', updatedLease.renter_id] });
+      
       if (lease) {
         queryClient.invalidateQueries({ queryKey: ['leases', lease.id] });
       }
+      
+      console.log('Lease updated successfully, invalidated queries for unit:', updatedLease.unit_id);
       onSuccess?.();
       onClose();
     },
@@ -105,12 +133,16 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear error when user starts typing
     if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }));
+      setErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors[field];
+        return newErrors;
+      });
     }
   };
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<LeaseFormData> = {};
+    const newErrors: Record<string, string> = {};
 
     // Required fields
     if (!formData.unit_id) {
@@ -119,13 +151,13 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     if (!formData.renter_id) {
       newErrors.renter_id = 'يجب اختيار مستأجر';
     }
-    if (!formData.rent_amount || formData.rent_amount <= 0) {
+    if (!formData.rent_amount || Number(formData.rent_amount) <= 0) {
       newErrors.rent_amount = 'يجب إدخال مبلغ الإيجار';
     }
     if (!formData.lease_start_date) {
       newErrors.lease_start_date = 'يجب تحديد تاريخ بداية العقد';
     }
-    if (!formData.payment_day || formData.payment_day < 1 || formData.payment_day > 31) {
+    if (!formData.payment_day || Number(formData.payment_day) < 1 || Number(formData.payment_day) > 31) {
       newErrors.payment_day = 'يوم الدفع يجب أن يكون بين 1 و 31';
     }
 
@@ -184,44 +216,54 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
   const selectedUnit = availableUnits.find(u => u.id === formData.unit_id);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <Card className="w-full max-w-4xl max-h-[95vh] overflow-y-auto">
+        <div className="p-8">
           {/* Header */}
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-8">
             <div className="flex items-center">
-              <Home className="w-6 h-6 text-blue-600 ml-3" />
-              <h2 className="text-xl font-bold text-gray-900">
-                {isEditing ? 'تعديل عقد الإيجار' : 'إنشاء عقد إيجار جديد'}
-              </h2>
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center ml-4">
+                <Home className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  {isEditing ? 'تعديل عقد الإيجار' : 'إنشاء عقد إيجار جديد'}
+                </h2>
+                <p className="text-gray-600 mt-1">
+                  {isEditing ? 'تحديث تفاصيل عقد الإيجار' : 'إدخال تفاصيل عقد الإيجار الجديد'}
+                </p>
+              </div>
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={onClose}
               disabled={isLoading}
+              className="border-2 border-gray-300 hover:border-gray-400"
             >
               <X className="w-4 h-4" />
             </Button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-8">
             {/* Unit and Renter Selection */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                <User className="w-5 h-5 ml-2 text-gray-600" />
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center ml-3">
+                  <User className="w-4 h-4 text-white" />
+                </div>
                 اختيار الوحدة والمستأجر
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     الوحدة (مطلوب) *
                   </label>
                   <select
                     value={formData.unit_id}
                     onChange={(e) => handleInputChange('unit_id', e.target.value)}
-                    className={`w-full px-3 py-2 border rounded-md text-right ${
-                      errors.unit_id ? 'border-red-300' : 'border-gray-300'
+                    className={`w-full px-4 py-3 border-2 rounded-lg text-right font-medium text-gray-900 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200 ${
+                      errors.unit_id ? 'border-red-500' : 'border-gray-300'
                     }`}
                     disabled={isLoading || !!unitId}
                   >
@@ -233,22 +275,24 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                     ))}
                   </select>
                   {errors.unit_id && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
+                    <p className="mt-2 text-sm text-red-600 font-medium flex items-center">
+                      <svg className="w-4 h-4 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
                       {errors.unit_id}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     المستأجر (مطلوب) *
                   </label>
                   <select
                     value={formData.renter_id}
                     onChange={(e) => handleInputChange('renter_id', e.target.value)}
-                    className={`w-full px-3 py-2 border rounded-md text-right ${
-                      errors.renter_id ? 'border-red-300' : 'border-gray-300'
+                    className={`w-full px-4 py-3 border-2 rounded-lg text-right font-medium text-gray-900 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200 ${
+                      errors.renter_id ? 'border-red-500' : 'border-gray-300'
                     }`}
                     disabled={isLoading || !!renterId}
                   >
@@ -260,8 +304,10 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                     ))}
                   </select>
                   {errors.renter_id && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
+                    <p className="mt-2 text-sm text-red-600 font-medium flex items-center">
+                      <svg className="w-4 h-4 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
                       {errors.renter_id}
                     </p>
                   )}
@@ -496,25 +542,24 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
             </div>
 
             {/* Form Actions */}
-            <div className="flex justify-end space-x-4 space-x-reverse pt-6 border-t">
+            <div className="flex justify-end space-x-4 space-x-reverse pt-8 border-t-2 border-gray-200">
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
                 disabled={isLoading}
+                className="px-8"
               >
                 إلغاء
               </Button>
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="px-8"
+                loading={isLoading}
               >
                 {isLoading ? (
-                  <div className="flex items-center">
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin ml-2" />
-                    جاري الحفظ...
-                  </div>
+                  'جاري الحفظ...'
                 ) : (
                   <div className="flex items-center">
                     <Save className="w-4 h-4 ml-2" />

@@ -1,0 +1,93 @@
+// Wizard-specific types for building creation
+
+export interface WizardFloor {
+  floor_number: number;
+  name: string;
+  name_ar: string;
+  total_units: number;
+  units: WizardUnit[];
+}
+
+export interface WizardUnit {
+  unit_number: string;
+  unit_type: 'apartment' | 'shop' | 'office';
+  unit_type_ar: string;
+  area_sqm?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  description?: string;
+  description_ar?: string;
+  position_x?: number;
+  position_y?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface WizardBuilding {
+  name: string;
+  name_ar: string;
+  address: string;
+  address_ar: string;
+  total_floors: number;
+  description: string;
+  description_ar: string;
+}
+
+export interface WizardState {
+  currentStep: number;
+  building: WizardBuilding;
+  floors: WizardFloor[];
+  errors: Record<string, string>;
+  isLoading: boolean;
+}
+
+export interface UnitNumberingPattern {
+  type: 'floor-unit' | 'sequential' | 'custom';
+  template?: string; // e.g., "{floor}{unit:2}" or "A{unit}"
+  startNumber?: number;
+  prefix?: string;
+  suffix?: string;
+}
+
+export interface FloorTemplate {
+  name: string;
+  name_ar: string;
+  unitCount: number;
+  unitType: 'apartment' | 'shop' | 'office';
+  unitTypeAr: string;
+  defaultArea?: number;
+  defaultBedrooms?: number;
+  defaultBathrooms?: number;
+}
+
+export interface BulkAction {
+  type: 'apply-template' | 'copy-floor' | 'clear-floor' | 'duplicate-floor';
+  template?: FloorTemplate;
+  sourceFloorIndex?: number;
+  targetFloorIndices?: number[];
+}
+
+export interface WizardValidation {
+  isValid: boolean;
+  errors: Record<string, string>;
+  warnings: Record<string, string>;
+}
+
+export interface WizardStepProps {
+  state: WizardState;
+  updateBuilding: (data: Partial<WizardBuilding>) => void;
+  updateFloors: (floors: WizardFloor[]) => void;
+  updateFloor: (index: number, data: Partial<WizardFloor>) => void;
+  addFloor: () => void;
+  removeFloor: (index: number) => void;
+  addUnit: (floorIndex: number, unit: WizardUnit) => void;
+  removeUnit: (floorIndex: number, unitIndex: number) => void;
+  updateUnit: (floorIndex: number, unitIndex: number, data: Partial<WizardUnit>) => void;
+  applyBulkAction: (action: BulkAction) => void;
+  validateStep: (step: number) => WizardValidation;
+  setErrors: (errors: Record<string, string>) => void;
+  nextStep: () => void;
+  prevStep: () => void;
+  goToStep: (step: number) => void;
+  submitBuilding: () => Promise<void>;
+}

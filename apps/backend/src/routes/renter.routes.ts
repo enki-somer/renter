@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { RenterController } from '../controllers/renter.controller';
+import { RenterService } from '../services/renter.service';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation.middleware';
 
@@ -46,6 +47,15 @@ router.post(
     body('notes_ar')
       .optional()
       .trim(),
+    body('profile_picture')
+      .optional()
+      .isString()
+      .withMessage('Profile picture must be a valid base64 string'),
+    body('profile_picture_mime_type')
+      .optional()
+      .isString()
+      .isIn(['image/jpeg', 'image/jpg', 'image/png'])
+      .withMessage('Profile picture must be JPEG or PNG format'),
   ],
   validateRequest,
   RenterController.createRenter
@@ -108,6 +118,15 @@ router.put(
     body('notes_ar')
       .optional()
       .trim(),
+    body('profile_picture')
+      .optional()
+      .isString()
+      .withMessage('Profile picture must be a valid base64 string'),
+    body('profile_picture_mime_type')
+      .optional()
+      .isString()
+      .isIn(['image/jpeg', 'image/jpg', 'image/png'])
+      .withMessage('Profile picture must be JPEG or PNG format'),
   ],
   validateRequest,
   RenterController.updateRenter
@@ -283,6 +302,33 @@ router.delete(
   validateRequest,
   RenterController.deleteLease
 );
+
+// Debug route for testing unit leases
+router.get('/debug/unit/:unitId/leases', async (req, res) => {
+  try {
+    const { unitId } = req.params;
+    console.log(`🔍 Debug API: Getting leases for unit ${unitId}`);
+    
+    const leases = await RenterService.getLeasesByUnitId(unitId);
+    console.log(`📊 Debug API: Found ${leases.length} leases for unit ${unitId}`);
+    
+    res.json({
+      success: true,
+      data: leases,
+      unitId,
+      message: `Found ${leases.length} leases for unit ${unitId}`,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('Debug API Error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message,
+      message: 'Debug API failed',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
 
 // Utility routes
 router.get('/units/available', RenterController.getAvailableUnits);

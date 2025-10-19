@@ -52,10 +52,11 @@ This document serves as the **base knowledge** for the AI agent when building th
 
 ### **Phase 3 – Mobile/Tablet Collector App**
 
-* Dashboard of due payments.
-* Collect rent in field.
-* Print receipts.
-* Offline-first sync with backend.
+* **Mobile-optimized payment dashboard** with touch-friendly interface, swipe gestures, and voice search.
+* **Field rent collection interface** with camera integration, GPS tracking, and instant receipt generation.
+* **Full offline CRUD with background sync** using IndexedDB, conflict resolution, and service workers.
+* **Progressive Web App features** including push notifications, offline caching, and app-like installation.
+* **Cross-platform optimization** for iOS/Android with responsive design and accessibility features.
 
 ### **Phase 4 – Notifications & Smart Logic**
 
@@ -94,6 +95,9 @@ This document serves as the **base knowledge** for the AI agent when building th
   * Pagination + lazy loading.
   * Service workers for caching + offline sync.
   * Optimize React rendering (memoization, virtualization).
+  * Mobile-first performance optimization (<2s load time, <100ms interaction).
+  * IndexedDB for offline storage with background sync.
+  * PWA features for app-like experience.
 
 ---
 
@@ -107,3 +111,6 @@ This document serves as the **base knowledge** for the AI agent when building th
 * Frontend: break down UI into small, reusable components.
 * Always include RTL & Arabic support.
 * After each phase → update `docs/project-tracker.json` with step status.
+* Mobile-first design with touch-optimized interfaces (min 44px touch targets).
+* Offline-first architecture with robust sync capabilities.
+* Cross-platform compatibility for iOS/Android devices.
