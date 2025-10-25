@@ -94,13 +94,12 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
           <div className="flex items-center">
             <Building2 className="w-8 h-8 text-red-400 ml-3" />
             <div>
-              <h2 className="text-xl font-bold text-white">{building.name}</h2>
-              <p className="text-gray-300">{building.name_ar}</p>
+              <h2 className="text-xl font-bold text-white">{building.name_ar}</h2>
             </div>
           </div>
-          {building.address && (
+          {building.address_ar && (
             <p className="text-sm text-gray-400 mt-2">
-              {building.address_ar || building.address}
+              {building.address_ar}
             </p>
           )}
         </Card>

@@ -55,30 +55,10 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
           
           <div>
             <Input
-              label="Building Name (English) *"
-              value={state.building.name}
-              onChange={(e) => handleInputChange('name', e.target.value)}
-              placeholder="Enter building name in English"
-              error={state.errors.building_name}
-              required
-            />
-          </div>
-          
-          <div>
-            <Input
               label="العنوان (عربي)"
               value={state.building.address_ar}
               onChange={(e) => handleInputChange('address_ar', e.target.value)}
               placeholder="أدخل عنوان المبنى بالعربية"
-            />
-          </div>
-          
-          <div>
-            <Input
-              label="Address (English)"
-              value={state.building.address}
-              onChange={(e) => handleInputChange('address', e.target.value)}
-              placeholder="Enter building address in English"
             />
           </div>
           
@@ -119,19 +99,6 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
               placeholder="وصف المبنى بالعربية (اختياري)"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-bold text-gray-900 mb-3">
-              Description (English)
-            </label>
-            <textarea
-              value={state.building.description}
-              onChange={(e) => handleInputChange('description', e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg text-right resize-none font-medium text-gray-900 placeholder:text-gray-500 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200"
-              rows={4}
-              placeholder="Building description in English (optional)"
-            />
-          </div>
         </div>
       </div>
 
@@ -152,9 +119,6 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
             </span>
           </div>
           
-          {state.building.name && (
-            <p className="text-sm text-gray-600 mb-2">{state.building.name}</p>
-          )}
           
           {state.building.address_ar && (
             <div className="flex items-center text-sm text-gray-500">

@@ -9,7 +9,7 @@ import { Renter, Unit } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
-import { FullPageLoading } from '../ui/loading-spinner';
+import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
 
 interface RenterSelectionModalProps {
   unit: Unit;

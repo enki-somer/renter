@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, Trash2, User, Phone, Mail, MapPin, Calendar, Hash } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, User, Phone, Mail, MapPin, Calendar, Hash, FileText } from 'lucide-react';
 import { renterApi } from '../../lib/api';
 import { Renter } from '../../types';
 import { Button } from '../../components/ui/button';
@@ -11,8 +11,9 @@ import { Card } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import RenterForm from '../../components/forms/RenterForm';
 import LeaseForm from '../../components/forms/LeaseForm';
+import ContractViewer from '../../components/lease/ContractViewer';
 import AdminLayout from '../../components/layout/AdminLayout';
-import { FullPageLoading } from '../../components/ui/loading-spinner';
+import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
@@ -22,6 +23,7 @@ export default function RentersPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingRenter, setEditingRenter] = useState<Renter | null>(null);
   const [assigningRenter, setAssigningRenter] = useState<Renter | null>(null);
+  const [viewingContract, setViewingContract] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const confirm = useConfirm();
 
@@ -60,7 +62,6 @@ export default function RentersPage() {
   // Filter renters based on search term
   const filteredRenters = renters.filter((renter) =>
     renter.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    renter.name_ar?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     renter.phone?.includes(searchTerm) ||
     renter.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -244,11 +245,6 @@ export default function RentersPage() {
                           <div className="text-sm font-bold text-white">
                             {renter.name}
                           </div>
-                          {renter.name_ar && (
-                            <div className="text-xs text-gray-300 mt-1">
-                              {renter.name_ar}
-                            </div>
-                          )}
                         </div>
                       </TableCell>
                       
@@ -335,7 +331,7 @@ export default function RentersPage() {
                         <div className="flex items-center justify-center text-sm text-white">
                           <Calendar className="w-3 h-3 text-primary ml-1" />
                           <span className="font-bold text-xs">
-                            {new Date(renter.created_at).toLocaleDateString('ar-SA')}
+                            {new Date(renter.created_at).toLocaleDateString('en-GB')}
                           </span>
                         </div>
                       </TableCell>
@@ -361,6 +357,17 @@ export default function RentersPage() {
                           >
                             <User className="w-3 h-3" />
                           </Button>
+                          {renter.active_lease && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setViewingContract(renter.active_lease!.id)}
+                              className="h-7 w-7 p-0 border-blue-400 text-blue-400 hover:bg-blue-400 hover:text-gray-900 transition-all duration-200 hover:scale-105"
+                              title="عرض العقد"
+                            >
+                              <FileText className="w-3 h-3" />
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -410,6 +417,21 @@ export default function RentersPage() {
             // Invalidate building queries to refresh building overview pages
             queryClient.invalidateQueries({ queryKey: ['building'] });
             queryClient.invalidateQueries({ queryKey: ['buildings'] });
+          }}
+        />
+      )}
+
+      {viewingContract && (
+        <ContractViewer
+          leaseId={viewingContract}
+          onClose={() => setViewingContract(null)}
+          onEdit={() => {
+            setViewingContract(null);
+            // Find the renter with this lease and open edit form
+            const renterWithLease = renters.find(r => r.active_lease?.id === viewingContract);
+            if (renterWithLease) {
+              setAssigningRenter(renterWithLease);
+            }
           }}
         />
       )}

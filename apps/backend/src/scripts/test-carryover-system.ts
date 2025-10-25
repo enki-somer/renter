@@ -111,7 +111,6 @@ class CarryoverSystemTest {
     // Create test renter
     const renter = await RenterService.createRenter({
       name: 'Ahmed Al-Rashid',
-      name_ar: 'أحمد الراشد',
       phone: '+964770123456',
       email: 'ahmed@example.com',
       national_id: 'ID123456789',
@@ -258,7 +257,7 @@ class CarryoverSystemTest {
     const paymentsQuery = `
       SELECT p.*,
              l.rent_amount, l.renter_id,
-             r.name as renter_name, r.name_ar as renter_name_ar,
+             r.name as renter_name,
              u.unit_number, u.unit_type_ar,
              b.name as building_name, b.name_ar as building_name_ar
       FROM payments p

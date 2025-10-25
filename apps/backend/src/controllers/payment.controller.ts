@@ -542,7 +542,7 @@ export class PaymentController {
       const paymentsQuery = `
         SELECT p.*,
                l.rent_amount, l.renter_id,
-               r.name as renter_name, r.name_ar as renter_name_ar,
+               r.name as renter_name,
                u.unit_number, u.unit_type_ar,
                b.name as building_name, b.name_ar as building_name_ar
         FROM payments p
@@ -573,7 +573,6 @@ export class PaymentController {
         lease_id: leaseId,
         renter_info: payments.length > 0 ? {
           name: payments[0].renter_name,
-          name_ar: payments[0].renter_name_ar,
           unit_number: payments[0].unit_number,
           building_name: payments[0].building_name,
           building_name_ar: payments[0].building_name_ar

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { RenterController } from '../controllers/renter.controller';
+import { ContractService } from '../services/contract.service';
 import { RenterService } from '../services/renter.service';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation.middleware';
@@ -325,6 +326,106 @@ router.get('/debug/unit/:unitId/leases', async (req, res) => {
       success: false,
       error: error.message,
       message: 'Debug API failed',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+// Contract routes
+router.get('/leases/:id/contract/data', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const contractData = await ContractService.getContractData(id);
+    
+    if (!contractData) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contract data not found',
+        message_ar: 'بيانات العقد غير موجودة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    res.json({
+      success: true,
+      data: contractData,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Error fetching contract data:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch contract data',
+      message_ar: 'فشل في جلب بيانات العقد',
+      error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+router.get('/leases/:id/contract/pdf', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const contractData = await ContractService.getContractData(id);
+    
+    if (!contractData) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contract data not found',
+        message_ar: 'بيانات العقد غير موجودة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const pdfBuffer = await ContractService.generateContractPDF({
+      lease_id: id,
+      contract_data: contractData,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="contract-${contractData.contract_number}.pdf"`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error('Error generating contract PDF:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate contract PDF',
+      message_ar: 'فشل في إنشاء ملف العقد',
+      error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+router.put('/leases/:id/contract', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { contract_data } = req.body;
+    
+    if (!contract_data) {
+      return res.status(400).json({
+        success: false,
+        message: 'Contract data is required',
+        message_ar: 'بيانات العقد مطلوبة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    await ContractService.storeContractData(id, contract_data);
+
+    res.json({
+      success: true,
+      message: 'Contract data updated successfully',
+      message_ar: 'تم تحديث بيانات العقد بنجاح',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Error updating contract data:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update contract data',
+      message_ar: 'فشل في تحديث بيانات العقد',
+      error: error instanceof Error ? error.message : 'Unknown error',
       timestamp: new Date().toISOString(),
     });
   }

@@ -2,7 +2,6 @@
 
 export interface WizardFloor {
   floor_number: number;
-  name: string;
   name_ar: string;
   total_units: number;
   units: WizardUnit[];
@@ -24,12 +23,9 @@ export interface WizardUnit {
 }
 
 export interface WizardBuilding {
-  name: string;
   name_ar: string;
-  address: string;
   address_ar: string;
   total_floors: number;
-  description: string;
   description_ar: string;
 }
 
@@ -50,7 +46,6 @@ export interface UnitNumberingPattern {
 }
 
 export interface FloorTemplate {
-  name: string;
   name_ar: string;
   unitCount: number;
   unitType: 'apartment' | 'shop' | 'office';

@@ -78,7 +78,7 @@ export default function BuildingReviewStep({
             </div>
             <ul className="list-disc list-inside text-sm text-red-700 space-y-1">
               {Object.entries(validation.errors).map(([key, message]) => (
-                <li key={key}>{message}</li>
+                <li key={key}>{String(message)}</li>
               ))}
             </ul>
           </div>
@@ -93,7 +93,6 @@ export default function BuildingReviewStep({
           </div>
           <div>
             <h4 className="text-xl font-bold text-gray-900">{state.building.name_ar}</h4>
-            <p className="text-gray-600">{state.building.name}</p>
             {state.building.address_ar && (
               <p className="text-sm text-gray-500 mt-1">{state.building.address_ar}</p>
             )}

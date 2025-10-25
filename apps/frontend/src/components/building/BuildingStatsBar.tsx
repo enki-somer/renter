@@ -53,7 +53,6 @@ export default function BuildingStatsBar({
           </div>
           <div>
             <h1 className="text-3xl font-bold text-gray-900">{building.name_ar}</h1>
-            <p className="text-gray-600">{building.name}</p>
             {building.address_ar && (
               <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
                 <span>{building.address_ar}</span>

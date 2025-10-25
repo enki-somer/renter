@@ -47,7 +47,7 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, error.response?.data);
+    console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, JSON.stringify(error.response?.data, null, 2));
     return Promise.reject(error);
   }
 );
@@ -319,6 +319,26 @@ export const leaseApi = {
     }
     return response.data.data;
   },
+
+  // Contract API methods
+  getContractData: async (leaseId: string): Promise<any> => {
+    const response = await api.get<ApiResponse<any>>(`/leases/${leaseId}/contract/data`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch contract data');
+    }
+    return response.data.data;
+  },
+
+  downloadContractPDF: async (leaseId: string): Promise<Blob> => {
+    const response = await api.get(`/leases/${leaseId}/contract/pdf`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  updateContract: async (leaseId: string, contractData: any): Promise<void> => {
+    await api.put(`/leases/${leaseId}/contract`, { contract_data: contractData });
+  },
 };
 
 // Payment API
@@ -443,6 +463,15 @@ export const paymentApi = {
   getCarryoverHistory: async (paymentId: string): Promise<CarryoverHistory[]> => {
     const response = await api.get<ApiResponse<CarryoverHistory[]>>(`/payments/${paymentId}/carryover-history`);
     return response.data.data || [];
+  },
+
+  // Get receipt by ID
+  getReceiptById: async (receiptId: string): Promise<Receipt> => {
+    const response = await api.get<ApiResponse<Receipt>>(`/receipts/${receiptId}`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch receipt');
+    }
+    return response.data.data;
   },
 
   // Get lease summary with carryover information

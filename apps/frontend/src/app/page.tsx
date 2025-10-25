@@ -5,7 +5,7 @@ import { healthApi } from '../lib/api';
 import Link from 'next/link';
 import { Building2, Users, Receipt, BarChart3 } from 'lucide-react';
 import AdminLayout from '../components/layout/AdminLayout';
-import { FullPageLoading } from '../components/ui/loading-spinner';
+import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
 
 export default function Home() {
   // Check API health

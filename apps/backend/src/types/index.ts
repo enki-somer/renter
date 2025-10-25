@@ -2,7 +2,7 @@
 
 export interface Building {
   id: string;
-  name: string;
+  name?: string;
   name_ar: string;
   address?: string;
   address_ar?: string;
@@ -50,7 +50,6 @@ export interface Unit {
 export interface Renter {
   id: string;
   name: string;
-  name_ar?: string;
   phone?: string;
   email?: string;
   national_id?: string;
@@ -70,7 +69,6 @@ export interface Renter {
 export interface RenterResponse {
   id: string;
   name: string;
-  name_ar?: string;
   phone?: string;
   email?: string;
   national_id?: string;
@@ -176,9 +174,53 @@ export interface CarryoverHistory {
   created_at: Date;
 }
 
+// Contract-related types
+export interface ContractData {
+  lease_id: string;
+  contract_number: string;
+  generated_date: string;
+  renter: {
+    name: string;
+    phone?: string;
+    email?: string;
+    national_id?: string;
+    address?: string;
+    address_ar?: string;
+  };
+  unit: {
+    unit_number: string;
+    unit_type: string;
+    unit_type_ar: string;
+    building_name: string;
+    building_name_ar: string;
+    floor_number: number;
+    area_sqm?: number;
+  };
+  financial: {
+    rent_amount: number;
+    rent_type: string;
+    rent_type_ar: string;
+    security_deposit?: number;
+    payment_day: number;
+  };
+  dates: {
+    lease_start_date: string;
+    lease_end_date?: string;
+    contract_date: string;
+  };
+  terms: string;
+  notes?: string;
+  notes_ar?: string;
+}
+
+export interface GenerateContractPDFRequest {
+  lease_id: string;
+  contract_data: ContractData;
+}
+
 // Request/Response DTOs
 export interface CreateBuildingRequest {
-  name: string;
+  name?: string;
   name_ar: string;
   address?: string;
   address_ar?: string;
@@ -222,7 +264,6 @@ export interface UpdateUnitRequest extends Partial<Omit<CreateUnitRequest, 'floo
 
 export interface CreateRenterRequest {
   name: string;
-  name_ar?: string;
   phone?: string;
   email?: string;
   national_id?: string;

@@ -16,18 +16,14 @@ import {
 const STORAGE_KEY = 'building-wizard-draft';
 
 const initialBuilding: WizardBuilding = {
-  name: '',
   name_ar: '',
-  address: '',
   address_ar: '',
   total_floors: 1,
-  description: '',
   description_ar: '',
 };
 
 const initialFloor: WizardFloor = {
   floor_number: 1,
-  name: '',
   name_ar: '',
   total_units: 1,
   units: [],
@@ -310,14 +306,11 @@ export const useBuildingWizard = () => {
     
     switch (step) {
       case 1: // Building info
-        if (!state.building.name.trim()) {
-          errors.building_name = 'Building name is required';
-        }
         if (!state.building.name_ar.trim()) {
-          errors.building_name_ar = 'Arabic building name is required';
+          errors.building_name_ar = 'اسم المبنى مطلوب';
         }
         if (state.building.total_floors < 1) {
-          errors.total_floors = 'Total floors must be at least 1';
+          errors.total_floors = 'عدد الطوابق يجب أن يكون على الأقل 1';
         }
         break;
         

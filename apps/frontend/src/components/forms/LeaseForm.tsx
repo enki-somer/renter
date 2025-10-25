@@ -3,11 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Save, Home, User, Calendar, DollarSign, FileText, AlertTriangle } from 'lucide-react';
-import { leaseApi, renterApi } from '../../lib/api';
-import { Lease, CreateLeaseRequest, UpdateLeaseRequest, LeaseFormData, Renter, RENT_TYPES, LEASE_STATUS } from '../../types';
+import { leaseApi, renterApi, buildingApi, floorApi, unitApi } from '../../lib/api';
+import { Lease, CreateLeaseRequest, UpdateLeaseRequest, LeaseFormData, Renter, Building, Floor, Unit, RENT_TYPES, LEASE_STATUS } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
+import { FormattedCurrencyInput } from '../ui/formatted-currency-input';
 
 interface LeaseFormProps {
   lease?: Lease;
@@ -33,23 +34,40 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     payment_day: lease?.payment_day || 1,
     status: lease?.status || 'active',
     status_ar: lease?.status_ar || 'نشط',
-    contract_file: lease?.contract_file || '',
     notes: lease?.notes || '',
     notes_ar: lease?.notes_ar || '',
   });
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Hierarchical selection state
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>('');
+  const [selectedFloorId, setSelectedFloorId] = useState<string>('');
 
-  // Fetch available units
-  const { data: availableUnits = [] } = useQuery({
-    queryKey: ['units', 'available'],
-    queryFn: leaseApi.getAvailableUnits,
-  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Fetch all renters
   const { data: renters = [] } = useQuery({
     queryKey: ['renters'],
     queryFn: renterApi.getAll,
+  });
+
+  // Fetch all buildings
+  const { data: buildings = [] } = useQuery({
+    queryKey: ['buildings'],
+    queryFn: buildingApi.getAll,
+  });
+
+  // Fetch floors for selected building
+  const { data: floors = [] } = useQuery({
+    queryKey: ['floors', selectedBuildingId],
+    queryFn: () => floorApi.getByBuildingId(selectedBuildingId),
+    enabled: !!selectedBuildingId,
+  });
+
+  // Fetch units for selected floor
+  const { data: units = [] } = useQuery({
+    queryKey: ['units', selectedFloorId],
+    queryFn: () => unitApi.getByFloorId(selectedFloorId),
+    enabled: !!selectedFloorId,
   });
 
   // Create lease mutation
@@ -141,10 +159,34 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     }
   };
 
+  // Handle building selection
+  const handleBuildingChange = (buildingId: string) => {
+    setSelectedBuildingId(buildingId);
+    setSelectedFloorId('');
+    setFormData(prev => ({ ...prev, unit_id: '' }));
+  };
+
+  // Handle floor selection
+  const handleFloorChange = (floorId: string) => {
+    setSelectedFloorId(floorId);
+    setFormData(prev => ({ ...prev, unit_id: '' }));
+  };
+
+  // Handle unit selection
+  const handleUnitChange = (unitId: string) => {
+    setFormData(prev => ({ ...prev, unit_id: unitId }));
+  };
+
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
     // Required fields
+    if (!selectedBuildingId) {
+      newErrors.building_id = 'يجب اختيار مبنى';
+    }
+    if (!selectedFloorId) {
+      newErrors.floor_id = 'يجب اختيار طابق';
+    }
     if (!formData.unit_id) {
       newErrors.unit_id = 'يجب اختيار وحدة';
     }
@@ -194,7 +236,6 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
       payment_day: Number(formData.payment_day),
       status: formData.status,
       status_ar: formData.status_ar,
-      contract_file: formData.contract_file || undefined,
       notes: formData.notes || undefined,
       notes_ar: formData.notes_ar || undefined,
     };
@@ -213,7 +254,9 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
   const isLoading = createLeaseMutation.isPending || updateLeaseMutation.isPending;
 
   const selectedRenter = renters.find(r => r.id === formData.renter_id);
-  const selectedUnit = availableUnits.find(u => u.id === formData.unit_id);
+  const selectedBuilding = buildings.find(b => b.id === selectedBuildingId);
+  const selectedFloor = floors.find(f => f.id === selectedFloorId);
+  const selectedUnit = units.find((u: Unit) => u.id === formData.unit_id);
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -257,20 +300,62 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-bold text-gray-900 mb-3">
+                    المبنى (مطلوب) *
+                  </label>
+                  <select
+                    value={selectedBuildingId}
+                    onChange={(e) => handleBuildingChange(e.target.value)}
+                    className={`w-full px-4 py-3 border-2 rounded-lg text-right font-medium text-gray-900 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200 ${
+                      errors.building_id ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isLoading}
+                  >
+                    <option value="">اختر المبنى</option>
+                    {buildings.map((building) => (
+                      <option key={building.id} value={building.id}>
+                        {building.name_ar || building.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
+                    الطابق (مطلوب) *
+                  </label>
+                  <select
+                    value={selectedFloorId}
+                    onChange={(e) => handleFloorChange(e.target.value)}
+                    className={`w-full px-4 py-3 border-2 rounded-lg text-right font-medium text-gray-900 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200 ${
+                      errors.floor_id ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isLoading || !selectedBuildingId}
+                  >
+                    <option value="">اختر الطابق</option>
+                    {floors.map((floor) => (
+                      <option key={floor.id} value={floor.id}>
+                        الطابق {floor.floor_number} {floor.name_ar && `- ${floor.name_ar}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     الوحدة (مطلوب) *
                   </label>
                   <select
                     value={formData.unit_id}
-                    onChange={(e) => handleInputChange('unit_id', e.target.value)}
+                    onChange={(e) => handleUnitChange(e.target.value)}
                     className={`w-full px-4 py-3 border-2 rounded-lg text-right font-medium text-gray-900 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200 ${
                       errors.unit_id ? 'border-red-500' : 'border-gray-300'
                     }`}
-                    disabled={isLoading || !!unitId}
+                    disabled={isLoading || !selectedFloorId || !!unitId}
                   >
                     <option value="">اختر الوحدة</option>
-                    {availableUnits.map((unit) => (
+                    {units.map((unit: Unit) => (
                       <option key={unit.id} value={unit.id}>
-                        {unit.building_name} - الطابق {unit.floor_number} - وحدة {unit.unit_number}
+                        وحدة {unit.unit_number} ({unit.unit_type_ar})
                       </option>
                     ))}
                   </select>
@@ -315,12 +400,22 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
               </div>
 
               {/* Selected Info Display */}
-              {(selectedUnit || selectedRenter) && (
+              {(selectedBuilding || selectedFloor || selectedUnit || selectedRenter) && (
                 <div className="mt-4 p-4 bg-gray-50 rounded-lg">
                   <h4 className="font-medium text-gray-900 mb-2">تفاصيل الاختيار:</h4>
+                  {selectedBuilding && (
+                    <p className="text-sm text-gray-600">
+                      <strong>المبنى:</strong> {selectedBuilding.name_ar || selectedBuilding.name}
+                    </p>
+                  )}
+                  {selectedFloor && (
+                    <p className="text-sm text-gray-600">
+                      <strong>الطابق:</strong> الطابق {selectedFloor.floor_number} {selectedFloor.name_ar && `- ${selectedFloor.name_ar}`}
+                    </p>
+                  )}
                   {selectedUnit && (
                     <p className="text-sm text-gray-600">
-                      <strong>الوحدة:</strong> {selectedUnit.building_name} - الطابق {selectedUnit.floor_number} - وحدة {selectedUnit.unit_number} ({selectedUnit.unit_type_ar})
+                      <strong>الوحدة:</strong> وحدة {selectedUnit.unit_number} ({selectedUnit.unit_type_ar})
                     </p>
                   )}
                   {selectedRenter && (
@@ -343,16 +438,15 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     مبلغ الإيجار (مطلوب) *
                   </label>
-                  <Input
-                    type="number"
+                  <FormattedCurrencyInput
                     value={formData.rent_amount}
-                    onChange={(e) => handleInputChange('rent_amount', e.target.value)}
+                    onChange={(value) => handleInputChange('rent_amount', value)}
                     className={`text-left ${errors.rent_amount ? 'border-red-300' : ''}`}
-                    placeholder="1500"
+                    placeholder="1,500"
                     disabled={isLoading}
                     dir="ltr"
-                    min="0"
-                    step="0.01"
+                    min={0}
+                    step={0.01}
                   />
                   {errors.rent_amount && (
                     <p className="mt-1 text-sm text-red-600 flex items-center">
@@ -384,16 +478,15 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     مبلغ التأمين
                   </label>
-                  <Input
-                    type="number"
+                  <FormattedCurrencyInput
                     value={formData.security_deposit}
-                    onChange={(e) => handleInputChange('security_deposit', e.target.value)}
+                    onChange={(value) => handleInputChange('security_deposit', value)}
                     className="text-left"
-                    placeholder="3000"
+                    placeholder="3,000"
                     disabled={isLoading}
                     dir="ltr"
-                    min="0"
-                    step="0.01"
+                    min={0}
+                    step={0.01}
                   />
                 </div>
               </div>
@@ -496,20 +589,6 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    ملف العقد (رابط)
-                  </label>
-                  <Input
-                    type="url"
-                    value={formData.contract_file}
-                    onChange={(e) => handleInputChange('contract_file', e.target.value)}
-                    className="text-left"
-                    placeholder="https://example.com/contract.pdf"
-                    disabled={isLoading}
-                    dir="ltr"
-                  />
-                </div>
 
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">

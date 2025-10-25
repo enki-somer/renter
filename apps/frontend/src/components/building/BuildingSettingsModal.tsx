@@ -23,24 +23,18 @@ export default function BuildingSettingsModal({
   isLoading = false
 }: BuildingSettingsModalProps) {
   const [formData, setFormData] = useState({
-    name: '',
     name_ar: '',
-    address: '',
     address_ar: '',
     total_floors: 1,
-    description: '',
     description_ar: '',
   });
 
   useEffect(() => {
     if (building) {
       setFormData({
-        name: building.name || '',
         name_ar: building.name_ar || '',
-        address: building.address || '',
         address_ar: building.address_ar || '',
         total_floors: building.total_floors || 1,
-        description: building.description || '',
         description_ar: building.description_ar || '',
       });
     }
@@ -119,21 +113,6 @@ export default function BuildingSettingsModal({
                   
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      اسم المبنى بالإنجليزية *
-                    </label>
-                    <Input
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) => handleInputChange('name', e.target.value)}
-                      placeholder="Example: Palm Tower"
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       العنوان بالعربية
                     </label>
                     <Input
@@ -141,18 +120,6 @@ export default function BuildingSettingsModal({
                       value={formData.address_ar}
                       onChange={(e) => handleInputChange('address_ar', e.target.value)}
                       placeholder="مثال: شارع الملك فهد، الرياض"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      العنوان بالإنجليزية
-                    </label>
-                    <Input
-                      type="text"
-                      value={formData.address}
-                      onChange={(e) => handleInputChange('address', e.target.value)}
-                      placeholder="Example: King Fahd Street, Riyadh"
                     />
                   </div>
                 </div>
@@ -186,19 +153,6 @@ export default function BuildingSettingsModal({
                     value={formData.description_ar}
                     onChange={(e) => handleInputChange('description_ar', e.target.value)}
                     placeholder="أدخل وصف المبنى باللغة العربية..."
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                    rows={3}
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    الوصف بالإنجليزية
-                  </label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => handleInputChange('description', e.target.value)}
-                    placeholder="Enter building description in English..."
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                     rows={3}
                   />
@@ -254,6 +208,9 @@ export default function BuildingSettingsModal({
     </div>
   );
 }
+
+
+
 
 
 

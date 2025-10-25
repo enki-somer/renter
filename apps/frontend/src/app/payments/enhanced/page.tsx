@@ -28,7 +28,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import AdminLayout from '../../../components/layout/AdminLayout';
 import { CarryoverBreakdown } from '../../../components/payments/CarryoverBreakdown';
 import { FIFOPaymentModal } from '../../../components/payments/FIFOPaymentModal';
-import { FullPageLoading } from '../../../components/ui/loading-spinner';
+import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
 import { LeaseSummaryDashboard } from '../../../components/payments/LeaseSummaryDashboard';
 
 export default function EnhancedPaymentsPage() {

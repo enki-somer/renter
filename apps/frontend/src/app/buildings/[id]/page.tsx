@@ -7,7 +7,7 @@ import { buildingApi, unitApi, leaseApi } from '../../../lib/api';
 import { Building, Floor, Unit } from '../../../types';
 import { Button } from '../../../components/ui/button';
 import AdminLayout from '../../../components/layout/AdminLayout';
-import { FullPageLoading } from '../../../components/ui/loading-spinner';
+import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
 import UnifiedBuildingView from '../../../components/building/UnifiedBuildingView';
 import UnitDetailsModal from '../../../components/building/UnitDetailsModal';
 import UnitFormModal from '../../../components/building/UnitFormModal';
@@ -251,7 +251,6 @@ export default function BuildingDetailPage() {
           </Button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{building.name_ar}</h1>
-            <p className="text-gray-600">{building.name}</p>
           </div>
         </div>
 

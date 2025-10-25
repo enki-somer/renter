@@ -9,20 +9,26 @@ import {
   AlertTriangle, 
   CheckCircle, 
   Plus, 
-  Receipt,
+  Receipt as ReceiptIcon, 
   Filter,
   TrendingUp,
   Eye,
   X,
-  Calculator
+  Calculator,
+  Building
 } from 'lucide-react';
+import { formatCurrency, parseCurrency } from '../../utils/formatters';
 import { paymentApi } from '../../lib/api';
 import { PaymentWithDetails, PAYMENT_STATUS } from '../../types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { ProfessionalNumberInput } from '../../components/ui/professional-number-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../components/ui/table';
+import { ReceiptModal } from '../../components/payments/ReceiptModal';
+import { Receipt } from '../../types';
 import AdminLayout from '../../components/layout/AdminLayout';
-import { FullPageLoading } from '../../components/ui/loading-spinner';
+import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 
 export default function PaymentsPage() {
   const [selectedMonth, setSelectedMonth] = useState(0); // 0 = All months
@@ -40,6 +46,10 @@ export default function PaymentsPage() {
   const [fifoNotes, setFifoNotes] = useState('');
   const [showFifoPreview, setShowFifoPreview] = useState(false);
 
+  // Receipt modal state
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+
   const queryClient = useQueryClient();
 
   // Fetch payment statistics
@@ -56,6 +66,8 @@ export default function PaymentsPage() {
       year: selectedYear,
       status: statusFilter || undefined,
     }),
+    refetchOnMount: true,
+    staleTime: 0,
   });
 
   // Determine if we're showing grouped view or individual month view
@@ -125,12 +137,51 @@ export default function PaymentsPage() {
   const handleCollectPayment = () => {
     if (!showCollectModal || !collectAmount || !collectorName) return;
 
+    const parsedAmount = parseFloat(collectAmount.replace(/,/g, '')) || 0;
+    
+    // Additional validation
+    if (parsedAmount <= 0) {
+      console.error('Invalid amount:', parsedAmount);
+      return;
+    }
+    
+    console.log('Collect Payment Debug:', {
+      showCollectModal,
+      collectAmount,
+      parsedAmount,
+      parsedAmountType: typeof parsedAmount,
+      payment_id: showCollectModal.id,
+      collector_name: collectorName,
+      notes: notes || undefined,
+      requestPayload: {
+        payment_id: showCollectModal.id,
+        amount_paid: parsedAmount,
+        collector_name: collectorName,
+        notes: notes || undefined,
+      }
+    });
+
     collectPaymentMutation.mutate({
       payment_id: showCollectModal.id,
-      amount_paid: parseFloat(collectAmount),
+      amount_paid: parsedAmount,
       collector_name: collectorName,
       notes: notes || undefined,
     });
+  };
+
+  const handleViewReceipt = async (receiptId: string) => {
+    try {
+      const receipt = await paymentApi.getReceiptById(receiptId);
+      setSelectedReceipt(receipt);
+      setShowReceiptModal(true);
+    } catch (error) {
+      console.error('Error fetching receipt:', error);
+    }
+  };
+
+  const handleCloseReceiptModal = () => {
+    setShowReceiptModal(false);
+    setSelectedReceipt(null);
   };
 
   const handleFifoCollection = () => {
@@ -138,20 +189,10 @@ export default function PaymentsPage() {
 
     collectCarryoverMutation.mutate({
       leaseId: showCarryoverModal,
-      amountPaid: parseFloat(fifoAmount),
+      amountPaid: parseFloat(fifoAmount.replace(/,/g, '')) || 0,
       collectorName: fifoCollector,
       notes: fifoNotes || undefined,
     });
-  };
-
-  // Format currency in English numbers
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-GB', {
-      style: 'currency',
-      currency: 'IQD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount);
   };
 
   const formatPeriodDate = (dateString: string) => {
@@ -181,7 +222,7 @@ export default function PaymentsPage() {
   const simulatePayment = () => {
     if (!leaseSummary || !fifoAmount) return null;
 
-    const amount = parseFloat(fifoAmount);
+    const amount = parseFloat(fifoAmount.replace(/,/g, '')) || 0;
     const unpaidPayments = leaseSummary.payments
       .filter(p => p.balance > 0)
       .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
@@ -214,34 +255,75 @@ export default function PaymentsPage() {
 
   const simulation = simulatePayment();
 
+  // Detect if payment is from grouped view
+  const isGroupedPayment = (payment: PaymentWithDetails) => {
+    return payment.id.startsWith('lease-');
+  };
+
+  // Get appropriate button config based on payment type
+  const getCollectionButtonConfig = (payment: PaymentWithDetails, hasCarryover: boolean) => {
+    if (isGroupedPayment(payment)) {
+      const groupedData = (payment as any)._grouped;
+      return {
+        variant: 'view',
+        text: 'إدارة الدفعات',
+        icon: 'eye',
+        color: 'blue',
+        useCarryoverModal: true,
+        badge: groupedData?.total_payments || 0
+      };
+    }
+    
+    if (hasCarryover) {
+      const groupedData = (payment as any)._grouped;
+      return {
+        variant: 'carryover',
+        text: isGroupedView ? 'متأخرات' : `متأخرات (${groupedData?.overdue_count || 0})`,
+        icon: 'eye',
+        color: 'orange',
+        useCarryoverModal: true
+      };
+    }
+    
+    return {
+      variant: 'collect',
+      text: 'تحصيل',
+      icon: 'dollar',
+      color: 'green',
+      useCarryoverModal: false
+    };
+  };
+
   return (
-    <AdminLayout>
-      <div className="max-w-12xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <div className="min-h-screen bg-gray-50">
+      <AdminLayout>
+        <div className="max-w-12xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between bg-white rounded-xl shadow-lg p-4 lg:p-6 border border-gray-200 gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">إدارة المدفوعات</h1>
-            <p className="text-gray-600 mt-1">نظام إدارة الدفعات والمتأخرات</p>
+            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">إدارة المدفوعات</h1>
+            <p className="text-gray-600 mt-1 lg:mt-2 text-base lg:text-lg">نظام إدارة الدفعات والمتأخرات</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 lg:gap-3 w-full lg:w-auto">
             <Button
               onClick={() => refetch()}
               variant="outline"
               size="sm"
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 border-2 border-blue-600 text-blue-700 hover:bg-blue-50 font-bold text-xs lg:text-sm px-3 lg:px-4 py-2"
             >
-              <TrendingUp className="h-4 w-4" />
+              <TrendingUp className="h-3 w-3 lg:h-4 lg:w-4" />
               تحديث
             </Button>
             <Button
               onClick={handleGeneratePayments}
               disabled={generatePaymentsMutation.isPending}
-              className="flex items-center gap-2"
+              size="sm"
+              className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold shadow-lg text-xs lg:text-sm px-3 lg:px-4 py-2"
             >
               {generatePaymentsMutation.isPending ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <div className="animate-spin rounded-full h-3 w-3 lg:h-4 lg:w-4 border-b-2 border-white"></div>
               ) : (
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3 w-3 lg:h-4 lg:w-4" />
               )}
               إنشاء دفعات
             </Button>
@@ -249,82 +331,82 @@ export default function PaymentsPage() {
         </div>
 
         {/* Statistics Cards - Enhanced Design */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
+          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-300 shadow-xl">
+            <CardContent className="p-3 lg:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-blue-700 mb-1">إجمالي المستحق</p>
-                  <div className="text-2xl font-bold text-blue-900">
+                  <p className="text-xs lg:text-base font-bold text-blue-800 mb-1 lg:mb-2">إجمالي المستحق</p>
+                  <div className="text-lg lg:text-3xl font-bold text-blue-900">
                     {statsLoading ? (
-                      <div className="animate-pulse bg-blue-200 h-8 w-24 rounded"></div>
+                      <div className="animate-pulse bg-blue-200 h-6 lg:h-8 w-16 lg:w-24 rounded"></div>
                     ) : (
                       formatCurrency(stats?.totalDue || 0)
                     )}
                   </div>
                 </div>
-                <div className="bg-blue-500 p-3 rounded-full">
-                  <DollarSign className="h-6 w-6 text-white" />
+                <div className="bg-blue-600 p-2 lg:p-4 rounded-xl shadow-lg">
+                  <DollarSign className="h-4 w-4 lg:h-8 lg:w-8 text-white" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-2 border-green-300 shadow-xl">
+            <CardContent className="p-3 lg:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-green-700 mb-1">المتحصل</p>
-                  <div className="text-2xl font-bold text-green-900">
+                  <p className="text-xs lg:text-base font-bold text-green-800 mb-1 lg:mb-2">المتحصل</p>
+                  <div className="text-lg lg:text-3xl font-bold text-green-900">
                     {statsLoading ? (
-                      <div className="animate-pulse bg-green-200 h-8 w-24 rounded"></div>
+                      <div className="animate-pulse bg-green-200 h-6 lg:h-8 w-16 lg:w-24 rounded"></div>
                     ) : (
                       formatCurrency(stats?.totalCollected || 0)
                     )}
                   </div>
                 </div>
-                <div className="bg-green-500 p-3 rounded-full">
-                  <CheckCircle className="h-6 w-6 text-white" />
+                <div className="bg-green-600 p-2 lg:p-4 rounded-xl shadow-lg">
+                  <CheckCircle className="h-4 w-4 lg:h-8 lg:w-8 text-white" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-2 border-red-300 shadow-xl">
+            <CardContent className="p-3 lg:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-red-700 mb-1">المتأخرات</p>
-                  <div className="text-2xl font-bold text-red-900">
+                  <p className="text-xs lg:text-base font-bold text-red-800 mb-1 lg:mb-2">المتأخرات</p>
+                  <div className="text-lg lg:text-3xl font-bold text-red-900">
                     {statsLoading ? (
-                      <div className="animate-pulse bg-red-200 h-8 w-24 rounded"></div>
+                      <div className="animate-pulse bg-red-200 h-6 lg:h-8 w-16 lg:w-24 rounded"></div>
                     ) : (
                       formatCurrency(stats?.totalOverdue || 0)
                     )}
                   </div>
                 </div>
-                <div className="bg-red-500 p-3 rounded-full">
-                  <AlertTriangle className="h-6 w-6 text-white" />
+                <div className="bg-red-600 p-2 lg:p-4 rounded-xl shadow-lg">
+                  <AlertTriangle className="h-4 w-4 lg:h-8 lg:w-8 text-white" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-2 border-yellow-300 shadow-xl">
+            <CardContent className="p-3 lg:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-yellow-700 mb-1">المعلقة</p>
-                  <div className="text-2xl font-bold text-yellow-900">
+                  <p className="text-xs lg:text-base font-bold text-yellow-800 mb-1 lg:mb-2">المعلقة</p>
+                  <div className="text-lg lg:text-3xl font-bold text-yellow-900">
                     {statsLoading ? (
-                      <div className="animate-pulse bg-yellow-200 h-8 w-24 rounded"></div>
+                      <div className="animate-pulse bg-yellow-200 h-6 lg:h-8 w-16 lg:w-24 rounded"></div>
                     ) : (
                       formatCurrency(stats?.totalPending || 0)
                     )}
                   </div>
                 </div>
-                <div className="bg-yellow-500 p-3 rounded-full">
-                  <Clock className="h-6 w-6 text-white" />
+                <div className="bg-yellow-600 p-2 lg:p-4 rounded-xl shadow-lg">
+                  <Clock className="h-4 w-4 lg:h-8 lg:w-8 text-white" />
                 </div>
               </div>
             </CardContent>
@@ -332,21 +414,23 @@ export default function PaymentsPage() {
         </div>
 
         {/* Filters - Enhanced Design */}
-        <Card className="bg-white shadow-lg border-0">
-          <CardHeader className="bg-gradient-to-r from-gray-50 to-gray-100 border-b">
-            <div className="flex items-center gap-2">
-              <Filter className="h-5 w-5 text-gray-600" />
-              <CardTitle className="text-lg font-semibold text-gray-800">فلاتر البحث</CardTitle>
+        <Card className="bg-white shadow-xl border-2 border-gray-200">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 border-b-2 border-blue-200">
+            <div className="flex items-center gap-3">
+              <div className="bg-blue-600 p-2 rounded-lg">
+                <Filter className="h-5 w-5 text-white" />
+              </div>
+              <CardTitle className="text-xl font-bold text-gray-900">فلاتر البحث</CardTitle>
             </div>
           </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <CardContent className="p-4 lg:p-6 bg-gray-50">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-gray-800 mb-2">الشهر</label>
+                <label className="block text-xs lg:text-sm font-semibold text-gray-800 mb-1 lg:mb-2">الشهر</label>
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors"
+                  className="w-full px-3 py-2 lg:px-4 lg:py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors text-sm lg:text-base"
                 >
                   <option value={0}>جميع الأشهر</option>
                   {Array.from({ length: 12 }, (_, i) => (
@@ -358,11 +442,11 @@ export default function PaymentsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-gray-800 mb-2">السنة</label>
+                <label className="block text-xs lg:text-sm font-semibold text-gray-800 mb-1 lg:mb-2">السنة</label>
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors"
+                  className="w-full px-3 py-2 lg:px-4 lg:py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors text-sm lg:text-base"
                 >
                   {Array.from({ length: 5 }, (_, i) => {
                     const year = new Date().getFullYear() - 2 + i;
@@ -376,11 +460,11 @@ export default function PaymentsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-gray-800 mb-2">الحالة</label>
+                <label className="block text-xs lg:text-sm font-semibold text-gray-800 mb-1 lg:mb-2">الحالة</label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors"
+                  className="w-full px-3 py-2 lg:px-4 lg:py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-gray-900 font-medium transition-colors text-sm lg:text-base"
                 >
                   <option value="">جميع الحالات</option>
                   {PAYMENT_STATUS.map(status => (
@@ -394,19 +478,45 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
 
+        {/* Info Banner for "All months" View */}
+        {selectedMonth === 0 && (
+          <div className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-lg">
+            <div className="flex items-center gap-3">
+              <div className="text-blue-600">
+                <Calendar className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-blue-800">
+                  عرض شامل لجميع المستأجرين
+                </p>
+                <p className="text-xs text-blue-600 mt-1">
+                  للتحصيل المباشر لشهر معين، اختر الشهر من الفلتر أعلاه. للدفعات الشاملة أو المتأخرات، استخدم زر "إدارة الدفعات"
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Payments Table - Enhanced Design */}
-        <Card className="bg-white shadow-lg border-0">
-          <CardHeader className="bg-gradient-to-r from-gray-50 to-gray-100 border-b">
+        <Card className="bg-gray-900 shadow-2xl border-2 border-gray-700">
+          <CardHeader className="bg-gradient-to-r from-gray-800 to-gray-900 border-b-4 border-blue-500">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Receipt className="h-6 w-6 text-gray-600" />
-                <CardTitle className="text-xl font-bold text-gray-800">
-                  {isGroupedView ? `المستأجرين (${payments.length})` : `الدفعات الشهرية (${payments.length})`}
-                </CardTitle>
+                <div className="w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center shadow-lg">
+                  <ReceiptIcon className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <CardTitle className="text-2xl font-bold text-white">
+                    {isGroupedView ? `المستأجرين (${payments.length})` : `الدفعات الشهرية (${payments.length})`}
+                  </CardTitle>
+                  <p className="text-gray-300 mt-1 text-sm">
+                    نظام إدارة الدفعات والمتأخرات
+                  </p>
+                </div>
               </div>
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-gray-300">
                 {selectedMonth > 0 && (
-                  <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-medium">
+                  <span className="bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg">
                     {new Date(0, selectedMonth - 1).toLocaleDateString('ar-IQ', { month: 'long' })} {selectedYear}
                   </span>
                 )}
@@ -415,14 +525,14 @@ export default function PaymentsPage() {
           </CardHeader>
           <CardContent className="p-0">
             {isLoading ? (
-              <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                <p className="text-gray-600 mt-2">جاري تحميل المدفوعات...</p>
+              <div className="text-center py-12 bg-gray-800 rounded-lg">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto"></div>
+                <p className="text-white text-lg font-medium mt-2">جاري تحميل المدفوعات...</p>
               </div>
             ) : payments.length === 0 ? (
-              <div className="text-center py-8">
-                <Calendar className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-600">لا توجد مدفوعات لهذه الفترة</p>
+              <div className="text-center py-12 bg-gray-800 rounded-lg">
+                <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <p className="text-white text-lg font-medium">لا توجد مدفوعات لهذه الفترة</p>
                 <Button 
                   onClick={handleGeneratePayments}
                   className="mt-4"
@@ -432,157 +542,359 @@ export default function PaymentsPage() {
                 </Button>
               </div>
             ) : (
-              <div className="overflow-hidden">
-                <table className="w-full table-fixed">
-                  <thead>
-                    <tr className="bg-gradient-to-r from-gray-100 to-gray-200 border-b-2 border-gray-300">
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[12%]">المستأجر</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[12%]">العقار</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[10%]">الأساسي</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[12%]">المتأخرات</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[10%]">الإجمالي</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[10%]">المدفوع</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[10%]">المتبقي</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[8%]">الاستحقاق</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[8%]">الحالة</th>
-                      <th className="text-right p-2 font-bold text-gray-800 text-xs w-[8%]">الإجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.map((payment) => {
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden lg:block overflow-x-auto">
+                  <Table className="w-full">
+                    <TableHeader>
+                      <TableRow className="bg-gray-800 border-b-4 border-blue-500">
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          المستأجر
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          العقار
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          الأساسي
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          المتأخرات
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          الإجمالي
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          المدفوع
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          المتبقي
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          الاستحقاق
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white border-l-2 border-gray-600">
+                          الحالة
+                        </TableHead>
+                        <TableHead className="text-center py-4 px-3 text-sm font-bold text-white">
+                          الإجراءات
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                  <TableBody>
+                    {payments.map((payment, index) => {
                       const hasCarryover = payment.carryover_amount > 0;
                       const groupedData = (payment as any)._grouped;
                       
                       return (
-                        <tr 
+                        <TableRow 
                         key={payment.id} 
-                        className={`border-b-2 border-gray-100 hover:bg-gray-50 transition-colors ${
-                          hasCarryover ? 'bg-gradient-to-r from-orange-50 to-orange-100 hover:from-orange-100 hover:to-orange-150' : 'hover:bg-blue-50'
-                        }`}
+                        className={`hover:!bg-gray-700 transition-colors duration-200 ${
+                          index % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'
+                        } ${hasCarryover ? 'border-r-4 border-orange-500' : ''}`}
                       >
-                          <td className="p-2 truncate">
-                            <div>
-                              <p className="font-bold text-gray-900 text-xs truncate">{payment.renter_name}</p>
-                              {payment.renter_phone && (
-                                <p className="text-xs text-gray-600 truncate">{payment.renter_phone}</p>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2 truncate">
-                            <div>
-                              <p className="font-bold text-gray-900 text-xs truncate">{payment.building_name}</p>
-                              <p className="text-xs text-gray-600 truncate">
-                                ط{payment.floor_number} - و{payment.unit_number}
-                              </p>
-                            </div>
-                          </td>
-                          <td className="p-2 truncate">
-                            <span className="font-bold text-gray-900 text-xs block truncate">
-                              {formatCurrency(payment.amount)}
-                            </span>
-                          </td>
-                          <td className="p-2">
-                            {hasCarryover ? (
-                              <div className="bg-orange-100 rounded p-1 border border-orange-200">
-                                <div className="font-bold text-orange-800 text-xs truncate">
-                                  {formatCurrency(payment.carryover_amount)}
-                                </div>
-                                <div className="text-xs text-orange-600 truncate">
-                                  {isGroupedView ? `متأخرات (${groupedData?.overdue_count || 0} شهور)` : 'متأخرات سابقة'}
-                                </div>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="text-center">
+                              <div className="text-sm font-bold text-white">
+                                {payment.renter_name}
                               </div>
-                            ) : (
-                              <span className="text-gray-400 font-medium">-</span>
-                            )}
-                          </td>
-                          <td className="p-2">
-                            <span className="font-bold text-blue-900 text-xs bg-blue-50 px-1 py-1 rounded block truncate">
-                              {formatCurrency(payment.total_amount)}
-                            </span>
-                          </td>
-                          <td className="p-2">
-                            <span className="font-bold text-green-700 text-xs bg-green-50 px-1 py-1 rounded block truncate">
-                              {formatCurrency(payment.paid_amount)}
-                            </span>
-                          </td>
-                          <td className="p-2">
-                            <span className={`font-bold text-xs px-1 py-1 rounded block truncate ${
-                              payment.balance > 0 
-                                ? 'text-red-700 bg-red-50' 
-                                : 'text-gray-500 bg-gray-50'
-                            }`}>
-                              {formatCurrency(payment.balance)}
-                            </span>
-                          </td>
-                          <td className="p-2">
-                            <span className="text-gray-800 font-medium text-xs block truncate">
-                              {formatPeriodDate(payment.due_date)}
-                            </span>
-                          </td>
-                          <td className="p-2">
-                            <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold shadow-sm ${
-                              getStatusColor(payment.status) === 'green' ? 'bg-green-100 text-green-800 border border-green-200' :
-                              getStatusColor(payment.status) === 'blue' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
-                              getStatusColor(payment.status) === 'red' ? 'bg-red-100 text-red-800 border border-red-200' :
-                              getStatusColor(payment.status) === 'orange' ? 'bg-orange-100 text-orange-800 border border-orange-200' :
-                              'bg-yellow-100 text-yellow-800 border border-yellow-200'
-                            }`}>
-                              {getStatusIcon(payment.status)}
-                              <span className="truncate">{PAYMENT_STATUS.find(s => s.value === payment.status)?.label_ar}</span>
-                            </div>
-                          </td>
-                          <td className="p-2">
-                            <div className="flex flex-col gap-1">
-                              {payment.balance > 0 && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    if (hasCarryover) {
-                                      setShowCarryoverModal(payment.lease_id);
-                                    } else {
-                                      setShowCollectModal(payment);
-                                      setCollectAmount(payment.balance.toString());
-                                    }
-                                  }}
-                                  className={`text-white text-xs font-bold px-1 py-1 shadow-md hover:shadow-lg transition-all ${
-                                    hasCarryover 
-                                      ? 'bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800'
-                                      : 'bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800'
-                                  }`}
-                                >
-                                  {hasCarryover ? (
-                                    <>
-                                      <Eye className="w-3 h-3" />
-                                      <span className="hidden sm:inline">
-                                        {isGroupedView ? `متأخرات (${groupedData?.overdue_count || 0})` : 'متأخرات'}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <DollarSign className="w-3 h-3" />
-                                      <span className="hidden sm:inline">تحصيل</span>
-                                    </>
-                                  )}
-                                </Button>
+                              {payment.renter_phone && (
+                                <div className="text-xs text-gray-300 mt-1">
+                                  {payment.renter_phone}
+                                </div>
                               )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="text-center">
+                              <div className="text-sm font-bold text-white">
+                                {payment.building_name}
+                              </div>
+                              <div className="text-xs text-gray-300 mt-1">
+                                ط{payment.floor_number} - و{payment.unit_number}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className="inline-block bg-gradient-to-r from-gray-500 to-gray-600 text-white px-3 py-2 rounded-lg font-bold text-sm shadow-md">
+                                {formatCurrency(payment.amount)}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              {hasCarryover ? (
+                                <div className="bg-gradient-to-br from-orange-100 to-orange-200 rounded-xl p-3 border-2 border-orange-300 shadow-md">
+                                  <div className="flex items-center gap-2">
+                                    <AlertTriangle className="h-5 w-5 text-orange-600" />
+                                    <div className="font-bold text-orange-900 text-base">
+                                      {formatCurrency(payment.carryover_amount)}
+                                    </div>
+                                  </div>
+                                  <div className="text-sm text-orange-700 font-medium mt-1">
+                                    متأخرات ({groupedData?.overdue_count || 0} شهور)
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-gray-400 font-medium text-lg">-</span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className="inline-block bg-gradient-to-r from-blue-500 to-blue-600 text-white px-4 py-2 rounded-lg font-bold text-base shadow-md">
+                                {formatCurrency(payment.total_amount)}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className="inline-block bg-gradient-to-r from-green-500 to-green-600 text-white px-4 py-2 rounded-lg font-bold text-base shadow-md">
+                                {formatCurrency(payment.paid_amount)}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className={`inline-block px-4 py-2 rounded-lg font-bold text-base shadow-md ${
+                                payment.balance > 0 
+                                  ? 'bg-gradient-to-r from-red-500 to-red-600 text-white' 
+                                  : 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
+                              }`}>
+                                {formatCurrency(payment.balance)}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className="bg-gray-700 rounded-lg px-3 py-2 border border-gray-500">
+                                <span className="text-white font-bold text-sm">
+                                  {formatPeriodDate(payment.due_date)}
+                                </span>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3 border-l-2 border-gray-600">
+                            <div className="flex justify-center">
+                              <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold shadow-md ${
+                                getStatusColor(payment.status) === 'green' ? 'bg-gradient-to-r from-green-500 to-green-600 text-white' :
+                                getStatusColor(payment.status) === 'blue' ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white' :
+                                getStatusColor(payment.status) === 'red' ? 'bg-gradient-to-r from-red-500 to-red-600 text-white' :
+                                getStatusColor(payment.status) === 'orange' ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white' :
+                                'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white'
+                              }`}>
+                                {getStatusIcon(payment.status)}
+                                <span className="font-bold">{PAYMENT_STATUS.find(s => s.value === payment.status)?.label_ar}</span>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 px-3">
+                            <div className="flex items-center justify-center space-x-1 space-x-reverse">
+                              {payment.balance > 0 && (() => {
+                                const config = getCollectionButtonConfig(payment, hasCarryover);
+                                return (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      if (config.useCarryoverModal) {
+                                        setShowCarryoverModal(payment.lease_id);
+                                      } else {
+                                        setShowCollectModal(payment);
+                                        setCollectAmount(formatCurrency(payment.balance));
+                                      }
+                                    }}
+                                    className={`text-white text-xs font-bold px-1 py-1 shadow-md hover:shadow-lg transition-all ${
+                                      config.color === 'orange' 
+                                        ? 'bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800'
+                                        : config.color === 'blue'
+                                        ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800'
+                                        : 'bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800'
+                                    }`}
+                                  >
+                                    {config.icon === 'eye' ? <Eye className="w-3 h-3" /> : <DollarSign className="w-3 h-3" />}
+                                    <span className="hidden sm:inline">{config.text}</span>
+                                    {config.badge && <span className="mr-1">({config.badge})</span>}
+                                  </Button>
+                                );
+                              })()}
                               {payment.receipts && payment.receipts.length > 0 && (
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  onClick={() => handleViewReceipt(payment.receipts[0].id)}
                                   className="text-xs font-bold px-1 py-1 border-blue-300 text-blue-700 hover:bg-blue-50"
                                 >
-                                  <Receipt className="w-3 h-3" />
+                                  <ReceiptIcon className="w-3 h-3" />
                                   <span className="hidden sm:inline">({payment.receipts.length})</span>
                                 </Button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </TableBody>
+                </Table>
+                </div>
+
+                {/* Mobile/Tablet Card View */}
+                <div className="lg:hidden space-y-4 p-4">
+                  {payments.map((payment, index) => {
+                    const hasCarryover = payment.carryover_amount > 0;
+                    const groupedData = (payment as any)._grouped;
+                    
+                    return (
+                      <Card key={payment.id} className={`bg-gray-800 border-2 border-gray-700 shadow-lg ${
+                        hasCarryover ? 'border-r-4 border-orange-500' : ''
+                      }`}>
+                        <CardContent className="p-4">
+                          {/* Header with Renter Info */}
+                          <div className="flex items-center justify-between mb-4">
+                            <div className="flex-1">
+                              <h3 className="text-lg font-bold text-white">{payment.renter_name}</h3>
+                              {payment.renter_phone && (
+                                <p className="text-sm text-gray-300">{payment.renter_phone}</p>
+                              )}
+                            </div>
+                            <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+                              getStatusColor(payment.status) === 'green' ? 'bg-green-500 text-white' :
+                              getStatusColor(payment.status) === 'blue' ? 'bg-blue-500 text-white' :
+                              getStatusColor(payment.status) === 'red' ? 'bg-red-500 text-white' :
+                              getStatusColor(payment.status) === 'orange' ? 'bg-orange-500 text-white' :
+                              'bg-yellow-500 text-white'
+                            }`}>
+                              {PAYMENT_STATUS.find(s => s.value === payment.status)?.label_ar}
+                            </div>
+                          </div>
+
+                          {/* Property Info */}
+                          <div className="mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Building className="h-4 w-4 text-blue-400" />
+                              <span className="text-sm font-bold text-white">{payment.building_name}</span>
+                            </div>
+                            <p className="text-sm text-gray-300">
+                              ط{payment.floor_number} - و{payment.unit_number}
+                            </p>
+                          </div>
+
+                          {/* Financial Summary */}
+                          <div className="grid grid-cols-2 gap-3 mb-4">
+                            <div className="bg-gray-700 rounded-lg p-3">
+                              <div className="text-xs text-gray-400 mb-1">الأساسي</div>
+                              <div className="text-sm font-bold text-white">
+                                {formatCurrency(payment.amount)}
+                              </div>
+                            </div>
+                            
+                            <div className="bg-gray-700 rounded-lg p-3">
+                              <div className="text-xs text-gray-400 mb-1">الإجمالي</div>
+                              <div className="text-sm font-bold text-blue-400">
+                                {formatCurrency(payment.total_amount)}
+                              </div>
+                            </div>
+                            
+                            <div className="bg-gray-700 rounded-lg p-3">
+                              <div className="text-xs text-gray-400 mb-1">المدفوع</div>
+                              <div className="text-sm font-bold text-green-400">
+                                {formatCurrency(payment.paid_amount)}
+                              </div>
+                            </div>
+                            
+                            <div className="bg-gray-700 rounded-lg p-3">
+                              <div className="text-xs text-gray-400 mb-1">المتبقي</div>
+                              <div className={`text-sm font-bold ${
+                                payment.balance > 0 ? 'text-red-400' : 'text-gray-400'
+                              }`}>
+                                {formatCurrency(payment.balance)}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Carryover Info */}
+                          {hasCarryover && (
+                            <div className="mb-4 p-3 bg-orange-900/20 border border-orange-500/30 rounded-lg">
+                              <div className="flex items-center gap-2 mb-2">
+                                <AlertTriangle className="h-4 w-4 text-orange-400" />
+                                <span className="text-sm font-bold text-orange-400">المتأخرات</span>
+                              </div>
+                              <div className="text-lg font-bold text-orange-300">
+                                {formatCurrency(payment.carryover_amount)}
+                              </div>
+                              <div className="text-xs text-orange-400">
+                                متأخرات ({groupedData?.overdue_count || 0} شهور)
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Due Date */}
+                          <div className="mb-4">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-gray-400" />
+                              <span className="text-sm text-gray-400">الاستحقاق:</span>
+                              <span className="text-sm font-bold text-white">
+                                {formatPeriodDate(payment.due_date)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex gap-2">
+                            {payment.balance > 0 && (() => {
+                              const config = getCollectionButtonConfig(payment, hasCarryover);
+                              return (
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    if (config.useCarryoverModal) {
+                                      setShowCarryoverModal(payment.lease_id);
+                                    } else {
+                                      setShowCollectModal(payment);
+                                      setCollectAmount(formatCurrency(payment.balance));
+                                    }
+                                  }}
+                                  className={`flex-1 text-white text-sm font-bold py-2 ${
+                                    config.color === 'orange' 
+                                      ? 'bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800'
+                                      : config.color === 'blue'
+                                      ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800'
+                                      : 'bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800'
+                                  }`}
+                                >
+                                  {config.icon === 'eye' ? (
+                                    <>
+                                      <Eye className="w-4 h-4 ml-2" />
+                                      {config.text}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <DollarSign className="w-4 h-4 ml-2" />
+                                      {config.text}
+                                    </>
+                                  )}
+                                  {config.badge && <span className="mr-1">({config.badge})</span>}
+                                </Button>
+                              );
+                            })()}
+                            
+                            {payment.receipts && payment.receipts.length > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleViewReceipt(payment.receipts[0].id)}
+                                className="px-4 py-2 border-blue-400 text-blue-400 hover:bg-blue-400 hover:text-gray-900"
+                              >
+                                <ReceiptIcon className="w-4 h-4" />
+                                <span className="ml-1">({payment.receipts.length})</span>
+                              </Button>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -618,12 +930,10 @@ export default function PaymentsPage() {
                   <label className="block text-sm font-bold text-gray-800 mb-2">
                     مبلغ الدفع *
                   </label>
-                  <Input
-                    type="number"
+                  <ProfessionalNumberInput
                     value={collectAmount}
-                    onChange={(e) => setCollectAmount(e.target.value)}
+                    onChange={setCollectAmount}
                     placeholder="أدخل المبلغ"
-                    max={showCollectModal.balance}
                     className="border-2 border-gray-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg p-3 text-gray-900 font-medium"
                   />
                 </div>
@@ -829,16 +1139,14 @@ export default function PaymentsPage() {
                           <label className="block text-sm font-medium text-gray-700 mb-2">
                             مبلغ الدفع (IQD) *
                           </label>
-                          <Input
-                            type="number"
+                          <ProfessionalNumberInput
                             value={fifoAmount}
                             onChange={(e) => {
-                              setFifoAmount(e.target.value);
+                              setFifoAmount(e);
                               setShowFifoPreview(false);
                             }}
                             placeholder="Enter amount"
-                            min="1"
-                            step="1"
+                            showCurrency={true}
                           />
                         </div>
 
@@ -868,7 +1176,7 @@ export default function PaymentsPage() {
                       </div>
 
                       {/* FIFO Preview Button */}
-                      {fifoAmount && parseFloat(fifoAmount) > 0 && (
+                      {fifoAmount && parseFloat(fifoAmount.replace(/,/g, '')) > 0 && (
                         <div className="flex justify-center">
                           <Button
                             type="button"
@@ -887,7 +1195,7 @@ export default function PaymentsPage() {
                         <Card className="border-green-200 bg-green-50">
                           <CardHeader>
                             <CardTitle className="text-lg text-green-800">
-                              معاينة توزيع {formatCurrency(parseFloat(fifoAmount))}
+                              معاينة توزيع {formatCurrency(parseFloat(fifoAmount.replace(/,/g, '')) || 0)}
                             </CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-3">
@@ -962,7 +1270,7 @@ export default function PaymentsPage() {
                           {collectCarryoverMutation.isPending ? (
                             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                           ) : (
-                            <Receipt className="h-4 w-4" />
+                            <ReceiptIcon className="h-4 w-4" />
                           )}
                           تحصيل الدفعة
                         </Button>
@@ -989,6 +1297,15 @@ export default function PaymentsPage() {
         )}
       </div>
     </AdminLayout>
+    
+    {/* Receipt Modal */}
+    <ReceiptModal
+      receipt={selectedReceipt}
+      isOpen={showReceiptModal}
+      onClose={handleCloseReceiptModal}
+      copyType="renter"
+    />
+    </div>
   );
 }
 

@@ -7,7 +7,7 @@ async function debugUnitLeases() {
     // Get all leases
     const allLeasesQuery = `
       SELECT l.*, 
-             r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone,
+             r.name as renter_name, r.phone as renter_phone,
              u.unit_number, u.unit_display_name, u.unit_type, u.unit_type_ar,
              f.floor_number,
              b.name as building_name, b.name_ar as building_name_ar

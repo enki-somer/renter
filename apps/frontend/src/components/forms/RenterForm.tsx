@@ -22,7 +22,6 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
 
   const [formData, setFormData] = useState<RenterFormData>({
     name: renter?.name || '',
-    name_ar: renter?.name_ar || '',
     phone: renter?.phone || '',
     email: renter?.email || '',
     national_id: renter?.national_id || '',
@@ -128,7 +127,6 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     // Prepare data for API (remove empty strings)
     const apiData: CreateRenterRequest = {
       name: formData.name.trim(),
-      ...(formData.name_ar.trim() && { name_ar: formData.name_ar.trim() }),
       ...(formData.phone.trim() && { phone: formData.phone.trim() }),
       ...(formData.email.trim() && { email: formData.email.trim() }),
       ...(formData.national_id.trim() && { national_id: formData.national_id.trim() }),
@@ -225,19 +223,6 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
 
                 <div>
                   <label className="block text-sm font-bold text-gray-900 mb-3">
-                    الاسم بالعربية
-                  </label>
-                  <Input
-                    type="text"
-                    value={formData.name_ar}
-                    onChange={(e) => handleInputChange('name_ar', e.target.value)}
-                    placeholder="الاسم بالعربية"
-                    disabled={isLoading}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-3">
                     رقم الهاتف
                   </label>
                   <Input
@@ -304,18 +289,7 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-3">
-                    العنوان بالعربية
-                  </label>
-                  <Input
-                    type="text"
-                    value={formData.address_ar}
-                    onChange={(e) => handleInputChange('address_ar', e.target.value)}
-                    placeholder="العنوان بالعربية"
-                    disabled={isLoading}
-                  />
-                </div>
+            
               </div>
             </div>
 
@@ -381,19 +355,7 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-3">
-                    ملاحظات بالعربية
-                  </label>
-                  <textarea
-                    value={formData.notes_ar}
-                    onChange={(e) => handleInputChange('notes_ar', e.target.value)}
-                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg text-right resize-none font-medium text-gray-900 placeholder:text-gray-500 focus:border-primary focus:ring-3 focus:ring-primary/20 transition-all duration-200"
-                    rows={3}
-                    placeholder="ملاحظات بالعربية"
-                    disabled={isLoading}
-                  />
-                </div>
+             
               </div>
             </div>
 

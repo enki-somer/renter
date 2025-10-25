@@ -1,4 +1,5 @@
 import { DatabaseService } from './database.service';
+import { ContractService } from './contract.service';
 import {
   Renter,
   RenterResponse,
@@ -30,12 +31,12 @@ export class RenterService {
   static async createRenter(data: CreateRenterRequest): Promise<RenterResponse> {
     const query = `
       INSERT INTO renters (
-        name, name_ar, phone, email, national_id, 
+        name, phone, email, national_id, 
         address, address_ar, emergency_contact_name, 
         emergency_contact_phone, notes, notes_ar,
         profile_picture, profile_picture_mime_type
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *
     `;
     
@@ -47,7 +48,6 @@ export class RenterService {
     
     const values = [
       data.name,
-      data.name_ar || null,
       data.phone || null,
       data.email || null,
       data.national_id || null,
@@ -106,7 +106,6 @@ export class RenterService {
     return result.rows.map(row => ({
       id: row.id,
       name: row.name,
-      name_ar: row.name_ar,
       phone: row.phone,
       email: row.email,
       national_id: row.national_id,
@@ -252,13 +251,24 @@ export class RenterService {
     ];
 
     const result = await DatabaseService.query<Lease>(query, values);
-    return result.rows[0];
+    const newLease = result.rows[0];
+
+    // Generate and store contract data
+    try {
+      const contractData = await ContractService.generateContractData(newLease.id);
+      await ContractService.storeContractData(newLease.id, contractData);
+    } catch (error) {
+      console.error('Error generating contract data:', error);
+      // Don't fail the lease creation if contract generation fails
+    }
+
+    return newLease;
   }
 
   static async getAllLeases(): Promise<Lease[]> {
     const query = `
       SELECT l.*, 
-             r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone,
+             r.name as renter_name, r.phone as renter_phone,
              u.unit_number, u.unit_type, u.unit_type_ar,
              f.floor_number,
              b.name as building_name, b.name_ar as building_name_ar
@@ -277,7 +287,7 @@ export class RenterService {
   static async getLeaseById(id: string): Promise<Lease | null> {
     const query = `
       SELECT l.*, 
-             r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone,
+             r.name as renter_name, r.phone as renter_phone,
              u.unit_number, u.unit_type, u.unit_type_ar,
              f.floor_number,
              b.name as building_name, b.name_ar as building_name_ar
@@ -298,7 +308,7 @@ export class RenterService {
     
     const query = `
       SELECT l.*, 
-             r.name as renter_name, r.name_ar as renter_name_ar, r.phone as renter_phone
+             r.name as renter_name, r.phone as renter_phone
       FROM leases l
       JOIN renters r ON l.renter_id = r.id
       WHERE l.unit_id = $1
@@ -357,7 +367,20 @@ export class RenterService {
     `;
 
     const result = await DatabaseService.query<Lease>(query, values);
-    return result.rows[0] || null;
+    const updatedLease = result.rows[0] || null;
+
+    // Regenerate and store contract data if lease was updated
+    if (updatedLease) {
+      try {
+        const contractData = await ContractService.generateContractData(updatedLease.id);
+        await ContractService.storeContractData(updatedLease.id, contractData);
+      } catch (error) {
+        console.error('Error regenerating contract data:', error);
+        // Don't fail the lease update if contract generation fails
+      }
+    }
+
+    return updatedLease;
   }
 
   static async deleteLease(id: string): Promise<boolean> {
@@ -369,14 +392,14 @@ export class RenterService {
   // Utility methods
   static async getAvailableUnits(): Promise<any[]> {
     const query = `
-      SELECT u.*, f.floor_number, b.name as building_name, b.name_ar as building_name_ar
+      SELECT u.*, f.floor_number, COALESCE(b.name_ar, b.name) as building_name, b.name_ar as building_name_ar
       FROM units u
       JOIN floors f ON u.floor_id = f.id
       JOIN buildings b ON u.building_id = b.id
       WHERE u.id NOT IN (
         SELECT unit_id FROM leases WHERE status = 'active'
       )
-      ORDER BY b.name, f.floor_number, u.unit_number
+      ORDER BY COALESCE(b.name_ar, b.name), f.floor_number, u.unit_number
     `;
     
     const result = await DatabaseService.query(query);
@@ -385,7 +408,7 @@ export class RenterService {
 
   static async getOccupiedUnits(): Promise<any[]> {
     const query = `
-      SELECT u.*, f.floor_number, b.name as building_name, b.name_ar as building_name_ar,
+      SELECT u.*, f.floor_number, COALESCE(b.name_ar, b.name) as building_name, b.name_ar as building_name_ar,
              l.id as lease_id,
              l.renter_id,
              l.rent_amount, 
@@ -403,17 +426,29 @@ export class RenterService {
              l.created_at as lease_created_at,
              l.updated_at as lease_updated_at,
              r.name as renter_name, 
-             r.name_ar as renter_name_ar, 
              r.phone as renter_phone
       FROM units u
       JOIN floors f ON u.floor_id = f.id
       JOIN buildings b ON u.building_id = b.id
       JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
       JOIN renters r ON l.renter_id = r.id
-      ORDER BY b.name, f.floor_number, u.unit_number
+      ORDER BY COALESCE(b.name_ar, b.name), f.floor_number, u.unit_number
     `;
     
     const result = await DatabaseService.query(query);
-    return result.rows;
+    
+    // Convert string values to numbers for proper calculations
+    return result.rows.map(row => ({
+      ...row,
+      rent_amount: parseFloat(row.rent_amount) || 0,
+      security_deposit: parseFloat(row.security_deposit) || 0,
+      area_sqm: parseFloat(row.area_sqm) || 0,
+      bedrooms: parseInt(row.bedrooms) || 0,
+      bathrooms: parseInt(row.bathrooms) || 0,
+      position_x: parseFloat(row.position_x) || 0,
+      position_y: parseFloat(row.position_y) || 0,
+      width: parseFloat(row.width) || 0,
+      height: parseFloat(row.height) || 0
+    }));
   }
 }

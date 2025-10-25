@@ -2,7 +2,7 @@
 
 export interface Building {
   id: string;
-  name: string;
+  name?: string;
   name_ar: string;
   address?: string;
   address_ar?: string;
@@ -74,7 +74,6 @@ export interface Unit {
 export interface Renter {
   id: string;
   name: string;
-  name_ar?: string;
   phone?: string;
   email?: string;
   national_id?: string;
@@ -133,7 +132,7 @@ export interface Lease {
 
 // Request types
 export interface CreateBuildingRequest {
-  name: string;
+  name?: string;
   name_ar: string;
   address?: string;
   address_ar?: string;
@@ -200,12 +199,9 @@ export interface UnitWithLease extends Unit {
 
 // UI State types
 export interface BuildingFormData {
-  name: string;
   name_ar: string;
-  address: string;
   address_ar: string;
   total_floors: number;
-  description: string;
   description_ar: string;
 }
 
@@ -231,7 +227,6 @@ export interface UnitFormData {
 // Renter request types
 export interface CreateRenterRequest {
   name: string;
-  name_ar?: string;
   phone?: string;
   email?: string;
   national_id?: string;
@@ -270,7 +265,6 @@ export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'un
 // Form data interfaces
 export interface RenterFormData {
   name: string;
-  name_ar: string;
   phone: string;
   email: string;
   national_id: string;
@@ -296,7 +290,6 @@ export interface LeaseFormData {
   payment_day: number | '';
   status: 'active' | 'expired' | 'terminated';
   status_ar: string;
-  contract_file: string;
   notes: string;
   notes_ar: string;
 }

@@ -9,7 +9,6 @@ const router = Router();
 router.post(
   '/buildings',
   [
-    body('name').notEmpty().withMessage('Building name is required'),
     body('name_ar').notEmpty().withMessage('Arabic building name is required'),
     body('total_floors').isInt({ min: 1 }).withMessage('Total floors must be at least 1'),
   ],
@@ -20,7 +19,6 @@ router.post(
 router.post(
   '/buildings/create-complete',
   [
-    body('building.name').notEmpty().withMessage('Building name is required'),
     body('building.name_ar').notEmpty().withMessage('Arabic building name is required'),
     body('building.total_floors').isInt({ min: 1 }).withMessage('Total floors must be at least 1'),
     body('floors').isArray({ min: 1 }).withMessage('At least one floor is required'),

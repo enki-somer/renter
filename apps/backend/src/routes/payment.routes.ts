@@ -44,7 +44,6 @@ router.post(
       .isUUID()
       .withMessage('Invalid payment ID format'),
     body('amount_paid')
-      .isNumeric({ no_symbols: false })
       .isFloat({ min: 0.01 })
       .withMessage('Payment amount must be greater than 0'),
     body('collector_name')

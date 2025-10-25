@@ -13,6 +13,14 @@
     "debug-units": "ts-node src/scripts/debug-unit-creation.ts",
     "test-validation": "ts-node src/scripts/test-frontend-request.ts",
     "test-renter-api": "ts-node src/scripts/test-renter-api.ts",
+    "test-carryover-system": "ts-node src/scripts/test-carryover-system.ts",
+    "create-mock-buildings": "ts-node src/scripts/create-mock-buildings.ts",
+    "create-mock-renters": "ts-node src/scripts/create-mock-renters.ts",
+    "create-iraqi-leases": "ts-node src/scripts/create-iraqi-leases.ts",
+    "create-iraqi-payments": "ts-node src/scripts/create-iraqi-payments.ts",
+    "cleanup-db": "ts-node src/scripts/cleanup-database.ts",
+    "cleanup-mock": "ts-node src/scripts/cleanup-database.ts --mock-only",
+
     "test": "jest",
     "test:watch": "jest --watch",
     "lint": "eslint src/**/*.ts",
@@ -27,6 +35,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@types/pdfkit": "^0.17.3",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
@@ -36,6 +45,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
+    "pdfkit": "^0.17.2",
     "pg": "^8.11.3"
   },
   "devDependencies": {

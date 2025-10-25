@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Buildings table
 CREATE TABLE buildings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL,
+    name VARCHAR(255),
     name_ar VARCHAR(255) NOT NULL,
     address TEXT,
     address_ar TEXT,
@@ -58,7 +58,6 @@ CREATE TABLE units (
 CREATE TABLE renters (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
-    name_ar VARCHAR(255),
     phone VARCHAR(20),
     email VARCHAR(255),
     national_id VARCHAR(50),
@@ -177,7 +176,6 @@ CREATE INDEX idx_units_floor_id ON units(floor_id);
 CREATE INDEX idx_units_building_id ON units(building_id);
 CREATE INDEX idx_units_unit_number ON units(unit_number);
 CREATE INDEX idx_renters_name ON renters(name);
-CREATE INDEX idx_renters_name_ar ON renters(name_ar);
 CREATE INDEX idx_renters_phone ON renters(phone);
 CREATE INDEX idx_leases_unit_id ON leases(unit_id);
 CREATE INDEX idx_leases_renter_id ON leases(renter_id);
@@ -211,13 +209,13 @@ CREATE TRIGGER update_leases_updated_at BEFORE UPDATE ON leases FOR EACH ROW EXE
 CREATE TRIGGER update_payments_updated_at BEFORE UPDATE ON payments FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Insert sample data for development
-INSERT INTO buildings (name, name_ar, address, address_ar, total_floors) VALUES
-('Sunrise Complex', 'مجمع شروق الشمس', '123 Main Street', 'شارع الرئيسي ١٢٣', 3),
-('Downtown Plaza', 'بلازا وسط المدينة', '456 City Center', 'مركز المدينة ٤٥٦', 5);
+INSERT INTO buildings (name_ar, address_ar, total_floors) VALUES
+('مجمع شروق الشمس', 'شارع الرئيسي ١٢٣', 3),
+('بلازا وسط المدينة', 'مركز المدينة ٤٥٦', 5);
 
-INSERT INTO floors (building_id, floor_number, name, name_ar, total_units) VALUES
-((SELECT id FROM buildings WHERE name = 'Sunrise Complex'), 1, 'Ground Floor', 'الطابق الأرضي', 4),
-((SELECT id FROM buildings WHERE name = 'Sunrise Complex'), 2, 'First Floor', 'الطابق الأول', 4),
-((SELECT id FROM buildings WHERE name = 'Downtown Plaza'), 1, 'Ground Floor', 'الطابق الأرضي', 6);
+INSERT INTO floors (building_id, floor_number, name_ar, total_units) VALUES
+((SELECT id FROM buildings WHERE name_ar = 'مجمع شروق الشمس'), 1, 'الطابق الأرضي', 4),
+((SELECT id FROM buildings WHERE name_ar = 'مجمع شروق الشمس'), 2, 'الطابق الأول', 4),
+((SELECT id FROM buildings WHERE name_ar = 'بلازا وسط المدينة'), 1, 'الطابق الأرضي', 6);
 
 -- Sample units will be inserted via the application

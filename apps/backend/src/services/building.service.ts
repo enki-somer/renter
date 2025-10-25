@@ -98,7 +98,6 @@ export class BuildingService {
                   'renter', json_build_object(
                     'id', r.id,
                     'name', r.name,
-                    'name_ar', r.name_ar,
                     'phone', r.phone,
                     'email', r.email
                   )

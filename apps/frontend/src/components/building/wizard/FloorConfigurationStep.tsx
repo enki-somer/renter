@@ -42,7 +42,6 @@ export default function FloorConfigurationStep({
   const [showBulkActions, setShowBulkActions] = useState(false);
   const [showTemplate, setShowTemplate] = useState(false);
   const [template, setTemplate] = useState<FloorTemplate>({
-    name: '',
     name_ar: '',
     unitCount: 4,
     unitType: 'apartment',
@@ -215,13 +214,7 @@ export default function FloorConfigurationStep({
               <h4 className="text-lg font-bold mb-4">قالب الطابق</h4>
               
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    label="اسم الطابق"
-                    value={template.name}
-                    onChange={(e) => setTemplate({ ...template, name: e.target.value })}
-                    placeholder="Ground Floor"
-                  />
+                <div>
                   <Input
                     label="اسم الطابق (عربي)"
                     value={template.name_ar}
@@ -326,15 +319,7 @@ export default function FloorConfigurationStep({
               </div>
               
               {/* Floor Details */}
-              <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                  <Input
-                    label="اسم الطابق"
-                    value={floor.name}
-                    onChange={(e) => handleFloorChange(index, 'name', e.target.value)}
-                    placeholder="Ground Floor"
-                  />
-                </div>
+              <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <Input
                     label="اسم الطابق (عربي)"

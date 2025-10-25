@@ -4,16 +4,19 @@ interface QueenLogoProps {
   className?: string;
   size?: number;
   color?: string;
+  style?: React.CSSProperties;
 }
 
 export const QueenLogo: React.FC<QueenLogoProps> = ({ 
   className = '', 
   size = 40, 
-  color = '#6d1625' 
+  color = '#6d1625',
+  style
 }) => {
   return (
     <svg 
       className={className}
+      style={style}
       width={size} 
       height={size} 
       viewBox="0 0 327.88 504.6" 

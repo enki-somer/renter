@@ -1,31 +1,43 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Building, BuildingFormData } from '../../types';
 import { buildingApi } from '../../lib/api';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
-import { Plus, Building2, MapPin, Layers, Edit, Trash2, Eye } from 'lucide-react';
+import { Building2, Search } from 'lucide-react';
 import AdminLayout from '../../components/layout/AdminLayout';
-import { FullPageLoading } from '../../components/ui/loading-spinner';
 import BuildingCreationWizard from '../../components/building/BuildingCreationWizard';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
+import BuildingsHeroSection from '../../components/building/BuildingsHeroSection';
+import BuildingCardModern from '../../components/building/BuildingCardModern';
+import EmptyState from '../../components/building/EmptyState';
+import { SkeletonGrid } from '../../components/ui/UnifiedLoadingSystem';
+import { leaseApi, floorApi, unitApi } from '../../lib/api';
+import { 
+  BuildingFilters, 
+  BuildingSortOption, 
+  BuildingWithStats, 
+  filterBuildings, 
+  sortBuildings 
+} from '../../utils/buildingFilters';
 
 export default function BuildingsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [filters, setFilters] = useState<BuildingFilters>({});
+  const [sortOption, setSortOption] = useState<BuildingSortOption>({ field: 'name_ar', order: 'asc' });
   const [formData, setFormData] = useState<BuildingFormData>({
-    name: '',
     name_ar: '',
-    address: '',
     address_ar: '',
     total_floors: 1,
-    description: '',
     description_ar: '',
   });
 
@@ -38,76 +50,109 @@ export default function BuildingsPage() {
     queryFn: buildingApi.getAll,
   });
 
-  // Create building mutation
-  const createMutation = useMutation({
-    mutationFn: buildingApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['buildings'] });
-      setShowCreateForm(false);
-      resetForm();
-      toast.success('تم إنشاء المبنى بنجاح', {
-        description: 'تم إضافة المبنى الجديد إلى النظام',
-      });
-    },
-    onError: (error: any) => {
-      toast.error('فشل في إنشاء المبنى', {
-        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
-      });
-    },
+  // Fetch occupied units for accurate statistics
+  const { data: occupiedUnits = [] } = useQuery({
+    queryKey: ['units', 'occupied'],
+    queryFn: leaseApi.getOccupiedUnits,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    refetchOnWindowFocus: false,
   });
 
-  // Update building mutation
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => buildingApi.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['buildings'] });
-      setEditingBuilding(null);
-      resetForm();
-      toast.success('تم تحديث المبنى بنجاح', {
-        description: 'تم حفظ التغييرات على بيانات المبنى',
-      });
+  // Fetch all floors for buildings
+  const { data: allFloors = [] } = useQuery({
+    queryKey: ['floors', 'all'],
+    queryFn: async () => {
+      if (!buildings?.length) return [];
+      
+      // Fetch floors for all buildings
+      const floorsPromises = buildings.map(building => 
+        floorApi.getByBuildingId(building.id)
+      );
+      const floorsArrays = await Promise.all(floorsPromises);
+      return floorsArrays.flat();
     },
-    onError: (error: any) => {
-      toast.error('فشل في تحديث المبنى', {
-        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
-      });
-    },
+    enabled: !!buildings?.length,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    refetchOnWindowFocus: false,
   });
 
-  // Delete building mutation
-  const deleteMutation = useMutation({
-    mutationFn: buildingApi.delete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['buildings'] });
-      toast.success('تم حذف المبنى بنجاح', {
-        description: 'تم حذف المبنى وجميع البيانات المرتبطة به',
-      });
+  // Fetch all units for buildings
+  const { data: allUnits = [] } = useQuery({
+    queryKey: ['units', 'all'],
+    queryFn: async () => {
+      if (!allFloors?.length) return [];
+      
+      // Fetch units for all floors
+      const unitsPromises = allFloors.map(floor => 
+        unitApi.getByFloorId(floor.id)
+      );
+      const unitsArrays = await Promise.all(unitsPromises);
+      return unitsArrays.flat();
     },
-    onError: (error: any) => {
-      toast.error('فشل في حذف المبنى', {
-        description: error?.response?.data?.message || 'حدث خطأ غير متوقع',
-      });
-    },
+    enabled: !!allFloors?.length,
+    staleTime: 0,
   });
 
-  // Show loading spinner while fetching buildings
-  if (isLoading) {
-    return <FullPageLoading text="جاري تحميل المباني..." />;
-  }
+  // Filter and sort buildings based on search term, filters, and sort option
+  const filteredBuildings = useMemo(() => {
+    if (!buildings) return [];
+    
+    // First apply search term filter
+    let searchFilteredBuildings = buildings;
+    if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase();
+      searchFilteredBuildings = buildings.filter(building => 
+        building.name_ar.toLowerCase().includes(searchLower) ||
+        (building.address_ar && building.address_ar.toLowerCase().includes(searchLower))
+      );
+    }
 
-  // Show error state with loading spinner if API fails
-  if (error) {
-    return <FullPageLoading text="جاري إعادة المحاولة..." />;
-  }
+    // Convert buildings to BuildingWithStats format
+    const buildingsWithStats: BuildingWithStats[] = searchFilteredBuildings.map(building => {
+      // Get units for this building
+      const buildingUnits = allUnits.filter(unit => unit.building_id === building.id);
+      const buildingOccupiedUnits = occupiedUnits.filter(ou => 
+        buildingUnits.some(unit => unit.id === ou.id)
+      );
+      
+      // Calculate real statistics
+      const totalUnits = buildingUnits.length;
+      const occupiedUnitsCount = buildingOccupiedUnits.length;
+      const occupancyRate = totalUnits > 0 ? (occupiedUnitsCount / totalUnits) * 100 : 0;
+      
+      // Calculate real monthly revenue
+      const monthlyRevenue = buildingOccupiedUnits.reduce((total, unit) => {
+        const monthlyAmount = unit.rent_type === 'annual' 
+          ? unit.rent_amount / 12 
+          : unit.rent_amount;
+        return total + monthlyAmount;
+      }, 0);
+      
+      return {
+        ...building,
+        stats: {
+          totalUnits,
+          occupiedUnits: occupiedUnitsCount,
+          monthlyRevenue,
+          occupancyRate: Math.round(occupancyRate)
+        }
+      };
+    });
+
+    // Apply advanced filters
+    const filteredBuildings = filterBuildings(buildingsWithStats, filters);
+
+    // Apply sorting
+    const sortedBuildings = sortBuildings(filteredBuildings, sortOption);
+
+    return sortedBuildings;
+  }, [buildings, searchTerm, filters, sortOption, allUnits, occupiedUnits]);
 
   const resetForm = () => {
     setFormData({
-      name: '',
       name_ar: '',
-      address: '',
       address_ar: '',
       total_floors: 1,
-      description: '',
       description_ar: '',
     });
   };
@@ -130,12 +175,9 @@ export default function BuildingsPage() {
   const handleEdit = (building: Building) => {
     setEditingBuilding(building);
     setFormData({
-      name: building.name,
       name_ar: building.name_ar,
-      address: building.address || '',
       address_ar: building.address_ar || '',
       total_floors: building.total_floors,
-      description: building.description || '',
       description_ar: building.description_ar || '',
     });
     setShowCreateForm(true);
@@ -161,240 +203,266 @@ export default function BuildingsPage() {
     resetForm();
   };
 
+  // Create building mutation
+  const createMutation = useMutation({
+    mutationFn: buildingApi.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      setShowCreateForm(false);
+      resetForm();
+      toast.success('تم إنشاء المبنى بنجاح', {
+        description: 'تم إضافة المبنى الجديد إلى النظام',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في إنشاء المبنى', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Update building mutation
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Building> }) => buildingApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      setEditingBuilding(null);
+      resetForm();
+      toast.success('تم تحديث المبنى بنجاح', {
+        description: 'تم حفظ التغييرات على بيانات المبنى',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في تحديث المبنى', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Delete building mutation
+  const deleteMutation = useMutation({
+    mutationFn: buildingApi.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      toast.success('تم حذف المبنى بنجاح', {
+        description: 'تم حذف المبنى وجميع البيانات المرتبطة به',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في حذف المبنى', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Show loading spinner while fetching buildings
   if (isLoading) {
     return (
-      <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <AdminLayout>
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+          {/* Hero Section Skeleton */}
+          <div className="relative overflow-hidden">
+            <div className="absolute inset-0 gradient-hero" />
+            <div className="relative z-10 px-6 py-8">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                <div className="text-white">
+                  <div className="h-12 skeleton rounded-lg mb-2 w-64" />
+                  <div className="h-6 skeleton rounded-lg w-80" />
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="h-10 skeleton rounded-lg w-20" />
+                  <div className="h-10 skeleton rounded-lg w-20" />
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          {/* Content Skeleton */}
+          <div className="px-6 py-8">
+            <SkeletonGrid count={6} />
+          </div>
         </div>
-      </div>
+      </AdminLayout>
     );
   }
 
+  // Show error state
   if (error) {
     return (
-      <div className="container mx-auto p-6">
-        <Card className="border-destructive">
-          <CardContent className="pt-6">
-            <p className="text-destructive">حدث خطأ في تحميل المباني. يرجى المحاولة مرة أخرى.</p>
-          </CardContent>
-        </Card>
-      </div>
+      <AdminLayout>
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
+          <Card className="glass-card p-8 text-center max-w-md mx-auto">
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Building2 className="w-8 h-8 text-red-600" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">خطأ في تحميل المباني</h2>
+            <p className="text-gray-600 mb-4">{error.message}</p>
+            <Button onClick={() => window.location.reload()}>
+              إعادة المحاولة
+            </Button>
+          </Card>
+        </div>
+      </AdminLayout>
     );
   }
 
   return (
     <AdminLayout>
-      <div className="container mx-auto px-4 py-2 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">إدارة المباني</h1>
-          <p className="text-gray-600 dark:text-gray-300 mt-2">
-            إضافة وإدارة المباني والعقارات في النظام
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button 
-            onClick={() => setShowWizard(true)} 
-            className="flex items-center gap-2 bg-primary hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" />
-             إنشاء المبنى
-          </Button>
-        {/*  <Button 
-            onClick={() => setShowCreateForm(true)} 
-            variant="outline"
-            className="flex items-center gap-2"
-            disabled={showCreateForm}
-          >
-            <Plus className="h-4 w-4" />
-            إضافة مبنى بسيط
-          </Button>
-          */}
-        </div>
-      </div>
-
-      {/* Create/Edit Form */}
-      {showCreateForm && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {editingBuilding ? 'تعديل المبنى' : 'إضافة مبنى جديد'}
-            </CardTitle>
-            <CardDescription>
-              {editingBuilding ? 'قم بتعديل بيانات المبنى' : 'أدخل بيانات المبنى الجديد'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="اسم المبنى (عربي)"
-                  value={formData.name_ar}
-                  onChange={(e) => setFormData({ ...formData, name_ar: e.target.value })}
-                  required
-                  placeholder="أدخل اسم المبنى بالعربية"
-                />
-                <Input
-                  label="Building Name (English)"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  required
-                  placeholder="Enter building name in English"
-                />
-                <Input
-                  label="العنوان (عربي)"
-                  value={formData.address_ar}
-                  onChange={(e) => setFormData({ ...formData, address_ar: e.target.value })}
-                  placeholder="أدخل عنوان المبنى بالعربية"
-                />
-                <Input
-                  label="Address (English)"
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  placeholder="Enter building address in English"
-                />
-                <Input
-                  label="عدد الطوابق"
-                  type="number"
-                  min="1"
-                  value={formData.total_floors}
-                  onChange={(e) => setFormData({ ...formData, total_floors: parseInt(e.target.value) || 1 })}
-                  required
-                />
-                <div></div>
-                <Input
-                  label="الوصف (عربي)"
-                  value={formData.description_ar}
-                  onChange={(e) => setFormData({ ...formData, description_ar: e.target.value })}
-                  placeholder="وصف المبنى بالعربية (اختياري)"
-                />
-                <Input
-                  label="Description (English)"
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Building description in English (optional)"
-                />
-              </div>
-              <div className="flex gap-3 pt-4">
-                <Button 
-                  type="submit" 
-                  loading={createMutation.isPending || updateMutation.isPending}
-                >
-                  {editingBuilding ? 'تحديث المبنى' : 'إضافة المبنى'}
-                </Button>
-                <Button type="button" variant="outline" onClick={handleCancel}>
-                  إلغاء
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Buildings Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {buildings?.map((building) => (
-          <Card key={building.id} className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <Building2 className="h-8 w-8 text-primary" />
-                  <div>
-                    <CardTitle className="text-lg">{building.name_ar}</CardTitle>
-                    <p className="text-sm text-muted-foreground">{building.name}</p>
-                  </div>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {(building.address_ar || building.address) && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                  <span>{building.address_ar || building.address}</span>
-                </div>
-              )}
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Layers className="h-4 w-4" />
-                <span>{building.total_floors} طابق</span>
-              </div>
-              {(building.description_ar || building.description) && (
-                <p className="text-sm text-muted-foreground line-clamp-2">
-                  {building.description_ar || building.description}
-                </p>
-              )}
-              <div className="flex gap-2 pt-3">
-                <Button 
-                  size="sm" 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => window.location.href = `/buildings/${building.id}`}
-                >
-                  <Eye className="h-4 w-4 mr-2" />
-                  عرض
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant="outline"
-                  onClick={() => handleEdit(building)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant="destructive"
-                  onClick={() => handleDelete(building.id)}
-                  loading={deleteMutation.isPending}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Empty State */}
-      {buildings?.length === 0 && (
-        <Card className="text-center py-12">
-          <CardContent>
-            <Building2 className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">لا توجد مباني</h3>
-            <p className="text-muted-foreground mb-4">
-              ابدأ بإضافة مبنى جديد لإدارة العقارات والوحدات
-            </p>
-            <Button onClick={() => setShowCreateForm(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              إضافة أول مبنى
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Building Creation Wizard */}
-      {showWizard && (
-        <BuildingCreationWizard
-          onClose={() => setShowWizard(false)}
-          onSuccess={() => {
-            setShowWizard(false);
-            // The wizard will automatically refresh the buildings list
-          }}
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+        {/* Hero Section */}
+        <BuildingsHeroSection
+          buildings={buildings || []}
+          occupiedUnits={occupiedUnits}
+          allUnits={allUnits}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          onCreateBuilding={() => setShowWizard(true)}
+          onRefresh={() => queryClient.invalidateQueries({ queryKey: ['buildings'] })}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          filters={filters}
+          onFiltersChange={setFilters}
+          sortOption={sortOption}
+          onSortChange={setSortOption}
         />
-      )}
 
-      {/* Confirmation Dialog */}
-      <ConfirmationDialog
-        isOpen={confirm.isOpen}
-        onClose={confirm.onCancel}
-        onConfirm={confirm.onConfirm}
-        title={confirm.title}
-        description={confirm.description}
-        confirmText={confirm.confirmText}
-        cancelText={confirm.cancelText}
-        variant={confirm.variant}
-        isLoading={deleteMutation.isPending}
-      />
+        {/* Main Content */}
+        <div className="px-6 py-8">
+          {filteredBuildings.length === 0 && buildings?.length === 0 ? (
+            // Empty State
+            <EmptyState
+              onCreateBuilding={() => setShowCreateForm(true)}
+              onShowWizard={() => setShowWizard(true)}
+            />
+          ) : filteredBuildings.length === 0 ? (
+            // No Search Results
+            <div className="flex flex-col items-center justify-center py-16">
+              <Card className="glass-card p-8 text-center max-w-md mx-auto">
+                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Search className="w-8 h-8 text-gray-400" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900 mb-2">لا توجد نتائج</h2>
+                <p className="text-gray-600 mb-4">
+                  لم يتم العثور على مباني تطابق المعايير المحددة
+                </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setSearchTerm('');
+                    setFilters({});
+                    setSortOption({ field: 'name_ar', order: 'asc' });
+                  }}
+                >
+                  مسح الفلاتر
+                </Button>
+              </Card>
+            </div>
+          ) : (
+            // Buildings Grid
+            <div className={`grid gap-6 ${
+              viewMode === 'grid' 
+                ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' 
+                : 'grid-cols-1 max-w-4xl mx-auto'
+            }`}>
+              {filteredBuildings.map((building, index) => (
+                <BuildingCardModern
+                  key={building.id}
+                  building={building}
+                  index={index}
+                  stats={building.stats}
+                  onView={(building) => window.location.href = `/buildings/${building.id}`}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Create/Edit Form Modal */}
+        {showCreateForm && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <Card className="glass-card max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+              <CardHeader>
+                <CardTitle>
+                  {editingBuilding ? 'تعديل المبنى' : 'إضافة مبنى جديد'}
+                </CardTitle>
+                <CardDescription>
+                  {editingBuilding ? 'قم بتعديل بيانات المبنى' : 'أدخل بيانات المبنى الجديد'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="اسم المبنى (عربي)"
+                      value={formData.name_ar}
+                      onChange={(e) => setFormData({ ...formData, name_ar: e.target.value })}
+                      required
+                      placeholder="أدخل اسم المبنى بالعربية"
+                    />
+                    <Input
+                      label="العنوان (عربي)"
+                      value={formData.address_ar}
+                      onChange={(e) => setFormData({ ...formData, address_ar: e.target.value })}
+                      placeholder="أدخل عنوان المبنى بالعربية"
+                    />
+                    <Input
+                      label="عدد الطوابق"
+                      type="number"
+                      min="1"
+                      value={formData.total_floors}
+                      onChange={(e) => setFormData({ ...formData, total_floors: parseInt(e.target.value) || 1 })}
+                      required
+                    />
+                    <div></div>
+                    <Input
+                      label="الوصف (عربي)"
+                      value={formData.description_ar}
+                      onChange={(e) => setFormData({ ...formData, description_ar: e.target.value })}
+                      placeholder="وصف المبنى بالعربية (اختياري)"
+                    />
+                  </div>
+                  <div className="flex gap-3 pt-4">
+                    <Button 
+                      type="submit" 
+                      loading={createMutation.isPending || updateMutation.isPending}
+                    >
+                      {editingBuilding ? 'تحديث المبنى' : 'إضافة المبنى'}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={handleCancel}>
+                      إلغاء
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Building Creation Wizard */}
+        {showWizard && (
+          <BuildingCreationWizard
+            onClose={() => setShowWizard(false)}
+            onSuccess={() => {
+              setShowWizard(false);
+              queryClient.invalidateQueries({ queryKey: ['buildings'] });
+            }}
+          />
+        )}
+
+        {/* Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={confirm.isOpen}
+          onClose={confirm.onCancel}
+          onConfirm={confirm.onConfirm}
+          title={confirm.title}
+          description={confirm.description}
+          confirmText={confirm.confirmText}
+          cancelText={confirm.cancelText}
+          variant={confirm.variant}
+          isLoading={deleteMutation.isPending}
+        />
       </div>
     </AdminLayout>
   );

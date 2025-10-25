@@ -29,7 +29,7 @@ export class PaymentService {
     // Get all active leases that will be active during the target month
     const leasesQuery = `
       SELECT l.*, 
-             r.name as renter_name, r.name_ar as renter_name_ar,
+             r.name as renter_name,
              u.unit_number, u.unit_type_ar,
              b.name as building_name, b.name_ar as building_name_ar
       FROM leases l
@@ -152,7 +152,7 @@ export class PaymentService {
       const paymentQuery = `
         SELECT p.*, 
                l.rent_amount, l.renter_id,
-               r.name as renter_name, r.name_ar as renter_name_ar,
+               r.name as renter_name,
                u.unit_number, u.unit_type_ar,
                b.name as building_name, b.name_ar as building_name_ar
         FROM payments p
@@ -266,7 +266,6 @@ export class PaymentService {
       if (newStatus === 'paid' || amountPaid >= currentPayment.amount * 0.1) { // Receipt for payments >= 10% of total
         const receiptData = {
           renter_name: currentPayment.renter_name,
-          renter_name_ar: currentPayment.renter_name_ar,
           building_name: currentPayment.building_name,
           unit_number: currentPayment.unit_number,
           amount_paid: amountPaid,
@@ -357,7 +356,7 @@ export class PaymentService {
         const paymentQuery = `
           SELECT p.*, 
                  l.rent_amount, l.renter_id,
-                 r.name as renter_name, r.name_ar as renter_name_ar,
+                 r.name as renter_name,
                  u.unit_number, u.unit_type_ar,
                  b.name as building_name, b.name_ar as building_name_ar
           FROM payments p
@@ -383,7 +382,6 @@ export class PaymentService {
 
         const receiptData = {
           renter_name: payment.renter_name,
-          renter_name_ar: payment.renter_name_ar,
           unit_number: payment.unit_number,
           building_name: payment.building_name,
           building_name_ar: payment.building_name_ar,
@@ -476,7 +474,7 @@ export class PaymentService {
       SELECT 
         l.id as lease_id,
         l.rent_amount as lease_rent_amount, l.rent_type, l.rent_type_ar,
-        r.name as renter_name, r.name_ar as renter_name_ar, 
+        r.name as renter_name,  
         r.phone as renter_phone,
         u.unit_number, u.unit_type_ar,
         b.name as building_name, b.name_ar as building_name_ar,
@@ -505,7 +503,7 @@ export class PaymentService {
       JOIN payments p ON l.id = p.lease_id
       ${whereClause}
       GROUP BY l.id, l.rent_amount, l.rent_type, l.rent_type_ar,
-               r.name, r.name_ar, r.phone,
+               r.name, r.phone,
                u.unit_number, u.unit_type_ar,
                b.name, b.name_ar,
                f.floor_number
@@ -546,7 +544,6 @@ export class PaymentService {
         
         // Additional grouped data
         renter_name: row.renter_name,
-        renter_name_ar: row.renter_name_ar,
         renter_phone: row.renter_phone,
         unit_number: row.unit_number,
         unit_type_ar: row.unit_type_ar,
@@ -558,7 +555,6 @@ export class PaymentService {
         lease: {
           renter: {
             name: row.renter_name,
-            name_ar: row.renter_name_ar,
             phone: row.renter_phone
           },
           unit: {
@@ -627,7 +623,7 @@ export class PaymentService {
     const query = `
       SELECT p.*, 
              l.rent_amount as lease_rent_amount, l.rent_type, l.rent_type_ar,
-             r.name as renter_name, r.name_ar as renter_name_ar, 
+             r.name as renter_name, 
              r.phone as renter_phone,
              u.unit_number, u.unit_type_ar,
              b.name as building_name, b.name_ar as building_name_ar,
@@ -670,7 +666,6 @@ export class PaymentService {
           ...payment,
           renter: {
             name: payment.renter_name,
-            name_ar: payment.renter_name_ar,
             phone: payment.renter_phone
           },
           unit: {
@@ -712,7 +707,7 @@ export class PaymentService {
     const query = `
       SELECT p.*, 
              l.rent_amount as lease_rent_amount, l.rent_type, l.rent_type_ar,
-             r.name as renter_name, r.name_ar as renter_name_ar, 
+             r.name as renter_name, 
              r.phone as renter_phone,
              u.unit_number, u.unit_type_ar,
              b.name as building_name, b.name_ar as building_name_ar,
@@ -764,7 +759,6 @@ export class PaymentService {
         ...payment,
         renter: {
           name: payment.renter_name,
-          name_ar: payment.renter_name_ar,
           phone: payment.renter_phone
         },
         unit: {
@@ -808,7 +802,7 @@ export class PaymentService {
       SELECT r.*, 
              p.amount as payment_amount, p.period_start, p.period_end,
              l.rent_amount,
-             renter.name as renter_name, renter.name_ar as renter_name_ar,
+             renter.name as renter_name,
              u.unit_number, u.unit_type_ar,
              b.name as building_name, b.name_ar as building_name_ar
       FROM receipts r
