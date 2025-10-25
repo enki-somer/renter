@@ -103,12 +103,12 @@ export const sortBuildings = (
 
     switch (sortOption.field) {
       case 'name':
-        aValue = a.name.toLowerCase();
-        bValue = b.name.toLowerCase();
+        aValue = (a.name || '').toLowerCase();
+        bValue = (b.name || '').toLowerCase();
         break;
       case 'name_ar':
-        aValue = a.name_ar.toLowerCase();
-        bValue = b.name_ar.toLowerCase();
+        aValue = (a.name_ar || '').toLowerCase();
+        bValue = (b.name_ar || '').toLowerCase();
         break;
       case 'occupancy':
         aValue = a.stats.occupancyRate;

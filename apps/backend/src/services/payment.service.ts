@@ -16,6 +16,125 @@ export class PaymentService {
   // ===========================================
 
   /**
+   * Generate payments for all months in a lease period
+   * This generates payments for all months from lease start to lease end (or current month)
+   */
+  static async generateAllLeasePayments(leaseId: string): Promise<Payment[]> {
+    console.log(`🔄 Generating all payments for lease ${leaseId}...`);
+
+    // Get lease details
+    const leaseQuery = `
+      SELECT l.*, 
+             r.name as renter_name,
+             u.unit_number, u.unit_type_ar,
+             b.name as building_name, b.name_ar as building_name_ar
+      FROM leases l
+      JOIN renters r ON l.renter_id = r.id
+      JOIN units u ON l.unit_id = u.id
+      JOIN buildings b ON u.building_id = b.id
+      WHERE l.id = $1 AND l.status = 'active'
+    `;
+
+    const leaseResult = await DatabaseService.query<LeaseWithRenter>(leaseQuery, [leaseId]);
+    if (leaseResult.rows.length === 0) {
+      throw new Error('Lease not found or not active');
+    }
+
+    const lease = leaseResult.rows[0];
+    const generatedPayments: Payment[] = [];
+
+    // Calculate the range of months to generate payments for
+    const startDate = new Date(lease.lease_start_date);
+    const endDate = lease.lease_end_date ? new Date(lease.lease_end_date) : new Date();
+    
+    // Generate payments for each month from start to end
+    const currentDate = new Date(startDate);
+    while (currentDate <= endDate) {
+      const month = currentDate.getMonth() + 1;
+      const year = currentDate.getFullYear();
+
+      // Check if payment already exists for this period
+      const existingPaymentQuery = `
+        SELECT id FROM payments 
+        WHERE lease_id = $1 
+        AND EXTRACT(MONTH FROM period_start) = $2 
+        AND EXTRACT(YEAR FROM period_start) = $3
+      `;
+      
+      const existing = await DatabaseService.query(
+        existingPaymentQuery, 
+        [lease.id, month, year]
+      );
+
+      if (existing.rows.length > 0) {
+        console.log(`⏭️  Payment already exists for lease ${lease.id} in ${month}/${year}`);
+        // Move to next month
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        continue;
+      }
+
+      // Calculate payment period and due date correctly
+      const dueDate = new Date(year, month - 1, lease.payment_day);
+      
+      // Payment period: covers the entire month being paid for
+      const periodStart = new Date(year, month - 1, 1); // 1st of the month
+      const periodEnd = new Date(year, month, 0); // Last day of the month
+
+      // Process carryover for this lease
+      const carryoverData = await this.processCarryoverForLease(lease.id, month, year);
+
+      // Generate receipt number
+      const receiptNumber = await this.generateReceiptNumber();
+
+      // Create payment record with carryover
+      const paymentQuery = `
+        INSERT INTO payments (
+          lease_id, amount, payment_type, payment_type_ar,
+          payment_method, payment_method_ar, payment_date,
+          due_date, period_start, period_end, status, status_ar,
+          carryover_amount, carryover_from_payment_id,
+          receipt_number
+        )
+        VALUES ($1, $2, 'rent', 'إيجار', 'cash', 'نقدي', $3, $4, $5, $6, 'pending', 'معلق', $7, $8, $9)
+        RETURNING *
+      `;
+
+      const values = [
+        lease.id,
+        lease.rent_amount,
+        dueDate, // payment_date initially set to due_date
+        dueDate,
+        periodStart,
+        periodEnd,
+        carryoverData.carryoverAmount,
+        carryoverData.carryoverFromPaymentId,
+        receiptNumber
+      ];
+
+      const paymentResult = await DatabaseService.query<Payment>(paymentQuery, values);
+      const newPayment = paymentResult.rows[0];
+      generatedPayments.push(newPayment);
+
+      // Create carryover history if there's carryover
+      if (carryoverData.carryoverAmount > 0 && carryoverData.carryoverFromPaymentId) {
+        await this.createCarryoverHistory(
+          carryoverData.carryoverFromPaymentId,
+          newPayment.id,
+          carryoverData.carryoverAmount
+        );
+      }
+
+      console.log(`✅ Generated payment for lease ${lease.id} (${month}/${year}): Rent: ${lease.rent_amount} IQD, Carryover: ${carryoverData.carryoverAmount} IQD`);
+
+      // Move to next month
+      currentDate.setMonth(currentDate.getMonth() + 1);
+    }
+
+    console.log(`🎉 Generated ${generatedPayments.length} payments for lease ${leaseId}`);
+    return generatedPayments;
+  }
+
+  /**
    * Generate monthly payments for all active leases
    * This should be run monthly to create payment records
    */
@@ -87,10 +206,10 @@ export class PaymentService {
           lease_id, amount, payment_type, payment_type_ar,
           payment_method, payment_method_ar, payment_date,
           due_date, period_start, period_end, status, status_ar,
-          carryover_amount, carryover_from_payment_id, penalty_amount,
+          carryover_amount, carryover_from_payment_id,
           receipt_number
         )
-        VALUES ($1, $2, 'rent', 'إيجار', 'cash', 'نقدي', $3, $4, $5, $6, 'pending', 'معلق', $7, $8, $9, $10)
+        VALUES ($1, $2, 'rent', 'إيجار', 'cash', 'نقدي', $3, $4, $5, $6, 'pending', 'معلق', $7, $8, $9)
         RETURNING *
       `;
 
@@ -103,7 +222,6 @@ export class PaymentService {
         periodEnd,
         carryoverData.carryoverAmount,
         carryoverData.carryoverFromPaymentId,
-        carryoverData.penaltyAmount,
         receiptNumber
       ];
 
@@ -116,12 +234,11 @@ export class PaymentService {
         await this.createCarryoverHistory(
           carryoverData.carryoverFromPaymentId,
           newPayment.id,
-          carryoverData.carryoverAmount,
-          carryoverData.penaltyAmount
+          carryoverData.carryoverAmount
         );
       }
 
-      console.log(`✅ Generated payment for lease ${lease.id} (Rent: ${lease.rent_amount} IQD, Carryover: ${carryoverData.carryoverAmount} IQD, Penalty: ${carryoverData.penaltyAmount} IQD)`);
+      console.log(`✅ Generated payment for lease ${lease.id} (Rent: ${lease.rent_amount} IQD, Carryover: ${carryoverData.carryoverAmount} IQD)`);
     }
 
     console.log(`🎉 Generated ${generatedPayments.length} payments for ${month}/${year}`);
@@ -175,17 +292,16 @@ export class PaymentService {
         throw new Error('Payment amount must be greater than 0');
       }
 
-      // Calculate totals with proper numeric conversion (including carryover and penalty)
+      // Calculate totals with proper numeric conversion (including carryover)
       const currentPaidAmount = parseFloat(currentPayment.paid_amount.toString()) || 0;
       const baseAmount = parseFloat(currentPayment.amount.toString());
       const carryoverAmount = parseFloat(currentPayment.carryover_amount.toString()) || 0;
-      const penaltyAmount = parseFloat(currentPayment.penalty_amount.toString()) || 0;
-      const totalAmount = baseAmount + carryoverAmount + penaltyAmount; // Use total_amount from DB
+      const totalAmount = baseAmount + carryoverAmount; // Use total_amount from DB
       const newPaidAmount = currentPaidAmount + amountPaid;
       
       // Check if payment exceeds remaining balance
       if (newPaidAmount > totalAmount) {
-        throw new Error(`Payment amount ${amountPaid} IQD exceeds remaining balance ${totalAmount - currentPaidAmount} IQD (Base: ${baseAmount} + Carryover: ${carryoverAmount} + Penalty: ${penaltyAmount})`);
+        throw new Error(`Payment amount ${amountPaid} IQD exceeds remaining balance ${totalAmount - currentPaidAmount} IQD (Base: ${baseAmount} + Carryover: ${carryoverAmount})`);
       }
       const newBalance = totalAmount - newPaidAmount;
       
@@ -389,7 +505,6 @@ export class PaymentService {
           period_end: payment.period_end,
           base_amount: payment.amount,
           carryover_amount: payment.carryover_amount,
-          penalty_amount: payment.penalty_amount,
           total_amount: payment.total_amount,
           applied_amount: appliedPayment.appliedAmount,
           is_fully_paid: appliedPayment.isFullyPaid,
@@ -481,18 +596,19 @@ export class PaymentService {
         f.floor_number,
         -- Aggregate payment data
         COUNT(p.id) as total_payments,
-        SUM(p.amount) as total_base_amount,
-        SUM(p.carryover_amount) as total_carryover_amount,
-        SUM(p.penalty_amount) as total_penalty_amount,
-        SUM(p.total_amount) as total_amount,
-        SUM(p.paid_amount) as total_paid_amount,
+        -- Calculate total carryover as sum of unpaid base amounts from previous months
+        SUM(CASE WHEN p.balance > 0 THEN p.amount - p.paid_amount ELSE 0 END) as total_carryover_amount,
+        -- Calculate total balance (sum of all unpaid amounts including carryover)
         SUM(p.balance) as total_balance,
+        SUM(p.paid_amount) as total_paid_amount,
+        -- Total due is sum of all balances (unpaid amounts)
+        SUM(p.balance) as total_amount,
         -- Get the most recent payment details for display
         MAX(p.due_date) as latest_due_date,
         MAX(p.period_start) as latest_period_start,
         MAX(p.period_end) as latest_period_end,
-        -- Count overdue payments
-        COUNT(CASE WHEN p.status IN ('overdue', 'partial_overdue') THEN 1 END) as overdue_count,
+        -- Count unpaid payments (months with outstanding balance)
+        COUNT(CASE WHEN p.balance > 0 THEN 1 END) as overdue_count,
         -- Get the oldest unpaid payment for FIFO reference
         MIN(CASE WHEN p.balance > 0 THEN p.due_date END) as oldest_unpaid_due_date
       FROM leases l
@@ -520,7 +636,7 @@ export class PaymentService {
       const syntheticPayment = {
         id: `lease-${row.lease_id}`, // Use lease ID as synthetic payment ID
         lease_id: row.lease_id,
-        amount: parseFloat(row.total_base_amount) || 0,
+        amount: parseFloat(row.lease_rent_amount) || 0, // Use monthly rent amount from lease
         payment_type: 'rent' as const,
         payment_type_ar: 'إيجار',
         payment_method: 'cash' as const,
@@ -534,7 +650,6 @@ export class PaymentService {
         paid_amount: parseFloat(row.total_paid_amount) || 0,
         balance: parseFloat(row.total_balance) || 0,
         carryover_amount: parseFloat(row.total_carryover_amount) || 0,
-        penalty_amount: 0, // No penalties
         total_amount: parseFloat(row.total_amount) || 0,
         receipt_number: undefined,
         notes: `مجموع ${row.total_payments} دفعة`,
@@ -660,8 +775,21 @@ export class PaymentService {
       `;
       const receiptsResult = await DatabaseService.query(receiptsQuery, [payment.id]);
 
+      // Get carryover breakdown if there's carryover
+      let carryoverBreakdown = null;
+      let monthCount = 0;
+      if (payment.carryover_amount > 0) {
+        carryoverBreakdown = await this.getCarryoverBreakdown(payment.id);
+        monthCount = carryoverBreakdown.length;
+      }
+
       paymentsWithDetails.push({
         ...payment,
+        carryover_breakdown: carryoverBreakdown,
+        // Add month count for individual payments
+        _individual: {
+          carryover_month_count: monthCount
+        },
         lease: {
           ...payment,
           renter: {
@@ -841,11 +969,11 @@ export class PaymentService {
     let query = `
       SELECT 
         COUNT(*) as total_payments,
-        SUM(amount) as total_amount,
+        SUM(total_amount) as total_amount,
         SUM(paid_amount) as total_paid,
-        SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) as completed_payments,
-        SUM(CASE WHEN status IN ('overdue', 'partial_overdue') THEN (amount - paid_amount) ELSE 0 END) as overdue_amount,
-        SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END) as pending_amount,
+        SUM(CASE WHEN status = 'paid' THEN total_amount ELSE 0 END) as completed_payments,
+        SUM(CASE WHEN status IN ('overdue', 'partial_overdue') THEN balance ELSE 0 END) as overdue_amount,
+        SUM(CASE WHEN status = 'pending' THEN total_amount ELSE 0 END) as pending_amount,
         SUM(CASE WHEN status IN ('partial', 'partial_overdue') THEN paid_amount ELSE 0 END) as partial_collected
       FROM payments p
       WHERE EXTRACT(YEAR FROM p.period_start) = $1
@@ -882,70 +1010,74 @@ export class PaymentService {
   // ===========================================
 
   /**
-   * Calculate penalty amount based on overdue days and lease terms
-   * Real-world logic: 1% of rent amount per month overdue (minimum 5 IQD)
-   */
-  private static calculatePenaltyAmount(rentAmount: number, overdueDays: number): number {
-    // No penalties applied - return 0 always
-    return 0;
-  }
-
-  /**
    * Process carryover for overdue payments when generating new payments
-   * This is the core of the real-world rental overdue system
+   * SIMPLE LOGIC: carryover = sum of ALL unpaid base amounts from previous months
+   * Returns breakdown of which months contribute to carryover
    */
   static async processCarryoverForLease(leaseId: string, newPaymentMonth: number, newPaymentYear: number): Promise<{
     carryoverAmount: number;
-    penaltyAmount: number;
     carryoverFromPaymentId?: string;
+    carryoverBreakdown?: Array<{
+      paymentId: string;
+      periodStart: string;
+      periodEnd: string;
+      baseAmount: number;
+      paidAmount: number;
+      unpaidAmount: number;
+    }>;
   }> {
     console.log(`🔄 Processing carryover for lease ${leaseId} for ${newPaymentMonth}/${newPaymentYear}...`);
 
-    // Find all unpaid/partially paid payments for this lease
+    // Find all unpaid/partially paid payments for this lease that are BEFORE the new payment month
     const overdueQuery = `
       SELECT p.*, 
-             l.rent_amount,
-             CURRENT_DATE - p.due_date as overdue_days
+             l.rent_amount
       FROM payments p
       JOIN leases l ON p.lease_id = l.id
       WHERE p.lease_id = $1
-      AND p.status IN ('overdue', 'partial_overdue', 'pending', 'partial')
       AND p.balance > 0
-      ORDER BY p.due_date ASC
+      AND (EXTRACT(YEAR FROM p.period_start) < $2 OR 
+           (EXTRACT(YEAR FROM p.period_start) = $2 AND EXTRACT(MONTH FROM p.period_start) < $3))
+      ORDER BY p.period_start ASC
     `;
 
-    const overdueResult = await DatabaseService.query(overdueQuery, [leaseId]);
+    const overdueResult = await DatabaseService.query(overdueQuery, [leaseId, newPaymentYear, newPaymentMonth]);
     const overduePayments = overdueResult.rows;
 
     if (overduePayments.length === 0) {
-      return { carryoverAmount: 0, penaltyAmount: 0 };
+      return { carryoverAmount: 0 };
     }
 
     let totalCarryover = 0;
-    let totalPenalty = 0;
     let oldestPaymentId = overduePayments[0].id;
+    const carryoverBreakdown = [];
 
-    // Calculate carryover and penalties for each overdue payment
+    // SIMPLE CARRYOVER: sum of ALL unpaid base amounts
     for (const payment of overduePayments) {
-      const balance = parseFloat(payment.balance.toString());
-      const overdueDays = parseInt(payment.overdue_days) || 0;
-      const rentAmount = parseFloat(payment.rent_amount.toString());
-
-      totalCarryover += balance;
+      const baseAmount = parseFloat(payment.amount.toString());
+      const paidAmount = parseFloat(payment.paid_amount.toString());
+      const unpaidBase = baseAmount - paidAmount;
       
-      // Calculate penalty for this overdue payment
-      const penalty = this.calculatePenaltyAmount(rentAmount, overdueDays);
-      totalPenalty += penalty;
-
-      console.log(`  📊 Payment ${payment.id}: Balance=${balance} IQD, Overdue=${overdueDays} days, Penalty=${penalty} IQD`);
+      if (unpaidBase > 0) {
+        totalCarryover += unpaidBase;
+        carryoverBreakdown.push({
+          paymentId: payment.id,
+          periodStart: payment.period_start,
+          periodEnd: payment.period_end,
+          baseAmount,
+          paidAmount,
+          unpaidAmount: unpaidBase
+        });
+        console.log(`  📊 Month ${payment.period_start}: Base=${baseAmount}, Paid=${paidAmount}, Unpaid=${unpaidBase}`);
+      }
     }
 
-    console.log(`  💰 Total Carryover: ${totalCarryover} IQD, Total Penalty: ${totalPenalty} IQD`);
+    console.log(`  💰 Total Carryover: ${totalCarryover} IQD from ${carryoverBreakdown.length} months`);
 
     return {
       carryoverAmount: totalCarryover,
-      penaltyAmount: totalPenalty,
-      carryoverFromPaymentId: oldestPaymentId
+      carryoverFromPaymentId: oldestPaymentId,
+      carryoverBreakdown
     };
   }
 
@@ -956,22 +1088,21 @@ export class PaymentService {
     fromPaymentId: string,
     toPaymentId: string,
     carryoverAmount: number,
-    penaltyAmount: number,
     reason: string = 'overdue_carryover',
     reasonAr: string = 'ترحيل متأخرات'
   ): Promise<void> {
     const insertQuery = `
       INSERT INTO carryover_history (
-        from_payment_id, to_payment_id, carryover_amount, penalty_amount,
+        from_payment_id, to_payment_id, carryover_amount,
         reason, reason_ar
-      ) VALUES ($1, $2, $3, $4, $5, $6)
+      ) VALUES ($1, $2, $3, $4, $5)
     `;
 
     await DatabaseService.query(insertQuery, [
-      fromPaymentId, toPaymentId, carryoverAmount, penaltyAmount, reason, reasonAr
+      fromPaymentId, toPaymentId, carryoverAmount, reason, reasonAr
     ]);
 
-    console.log(`📝 Carryover history created: ${carryoverAmount} IQD + ${penaltyAmount} IQD penalty from ${fromPaymentId} to ${toPaymentId}`);
+    console.log(`📝 Carryover history created: ${carryoverAmount} IQD from ${fromPaymentId} to ${toPaymentId}`);
   }
 
   /**
@@ -996,8 +1127,115 @@ export class PaymentService {
   }
 
   /**
+   * NEW FUNCTION: Get breakdown of which months contribute to carryover for a specific payment
+   */
+  static async getCarryoverBreakdown(paymentId: string): Promise<Array<{
+    paymentId: string;
+    periodStart: string;
+    periodEnd: string;
+    baseAmount: number;
+    paidAmount: number;
+    unpaidAmount: number;
+  }>> {
+    const query = `
+      SELECT p2.id as payment_id, 
+             p2.period_start, 
+             p2.period_end, 
+             p2.amount as base_amount, 
+             p2.paid_amount,
+             (p2.amount - p2.paid_amount) as unpaid_amount
+      FROM payments p1
+      JOIN payments p2 ON p1.lease_id = p2.lease_id
+      WHERE p1.id = $1
+      AND p2.period_start < p1.period_start
+      AND p2.balance > 0
+      ORDER BY p2.period_start ASC
+    `;
+    
+    const result = await DatabaseService.query(query, [paymentId]);
+    return result.rows.map(row => ({
+      paymentId: row.payment_id,
+      periodStart: row.period_start,
+      periodEnd: row.period_end,
+      baseAmount: parseFloat(row.base_amount),
+      paidAmount: parseFloat(row.paid_amount),
+      unpaidAmount: parseFloat(row.unpaid_amount)
+    }));
+  }
+
+  /**
+   * SIMPLIFIED: Recalculate carryover amounts without transactions to avoid deadlocks
+   */
+  static async recalculateAllCarryoverAmountsSimple(leaseId: string): Promise<void> {
+    console.log(`🔄 Recalculating carryover amounts for lease ${leaseId}...`);
+
+    try {
+      // Get all payments ordered by period start (chronological order)
+      const allPaymentsQuery = `
+        SELECT p.*
+        FROM payments p
+        WHERE p.lease_id = $1
+        ORDER BY p.period_start ASC
+      `;
+
+      const allPaymentsResult = await DatabaseService.query(allPaymentsQuery, [leaseId]);
+      const allPayments = allPaymentsResult.rows;
+
+      console.log(`📊 Recalculating carryover for ${allPayments.length} payments`);
+
+      // Calculate and update carryover for each payment
+      for (let i = 0; i < allPayments.length; i++) {
+        const payment = allPayments[i];
+        
+        // Calculate carryover as sum of unpaid base amounts from PREVIOUS payments
+        let carryoverAmount = 0;
+        let carryoverFromPaymentId = null;
+        
+        for (let j = 0; j < i; j++) {
+          const prevPayment = allPayments[j];
+          const baseAmount = parseFloat(prevPayment.amount.toString());
+          const paidAmount = parseFloat(prevPayment.paid_amount.toString());
+          const unpaidBase = baseAmount - paidAmount;
+          
+          // CRITICAL: Only include if there's an unpaid balance
+          if (unpaidBase > 0) {
+            if (!carryoverFromPaymentId) {
+              carryoverFromPaymentId = prevPayment.id;
+            }
+            carryoverAmount += unpaidBase;
+          }
+        }
+        
+        // Update payment with new carryover
+        const updateCarryoverQuery = `
+          UPDATE payments 
+          SET carryover_amount = $1, 
+              carryover_from_payment_id = $2,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = $3
+        `;
+
+        await DatabaseService.query(updateCarryoverQuery, [
+          carryoverAmount,
+          carryoverFromPaymentId,
+          payment.id
+        ]);
+
+        console.log(`  🔄 Payment ${payment.id} (${payment.period_start}): carryover = ${carryoverAmount} IQD`);
+      }
+
+      console.log(`✅ Carryover recalculation completed for lease ${leaseId}`);
+
+    } catch (error) {
+      console.error('❌ Error in recalculateAllCarryoverAmountsSimple:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Apply carryover payment - when collecting payment, apply to oldest debts first
    * Real-world logic: FIFO (First In, First Out) for debt settlement
+   * After payment, recalculate carryover amounts for remaining unpaid payments
    */
   static async applyCarryoverPayment(
     leaseId: string,
@@ -1007,62 +1245,67 @@ export class PaymentService {
     appliedPayments: Array<{paymentId: string, appliedAmount: number, isFullyPaid: boolean}>;
     remainingAmount: number;
   }> {
-    console.log(`💰 Applying carryover payment of ${amountPaid} IQD for lease ${leaseId}...`);
+    console.log(`💰 SIMPLE FIFO: Applying ${amountPaid} IQD to lease ${leaseId}`);
 
-    // Get all unpaid/partially paid payments for this lease, ordered by due date (FIFO)
-    const unpaidQuery = `
-      SELECT p.*
-      FROM payments p
-      WHERE p.lease_id = $1
-      AND p.status IN ('overdue', 'partial_overdue', 'pending', 'partial')
-      AND p.balance > 0
-      ORDER BY p.due_date ASC, p.created_at ASC
-    `;
-
-    const unpaidResult = await DatabaseService.query(unpaidQuery, [leaseId]);
-    const unpaidPayments = unpaidResult.rows;
-
-    const appliedPayments = [];
-    let remainingAmount = amountPaid;
-
-    const client = await DatabaseService.getClient();
-    
     try {
-      await client.query('BEGIN');
+      // Get payments ordered by period_start (FIFO order)
+      const paymentsQuery = `
+        SELECT id, amount, paid_amount, carryover_amount, balance, total_amount, period_start
+        FROM payments 
+        WHERE lease_id = $1 AND balance > 0
+        ORDER BY period_start ASC
+      `;
 
-      for (const payment of unpaidPayments) {
+      const paymentsResult = await DatabaseService.query(paymentsQuery, [leaseId]);
+      const payments = paymentsResult.rows;
+
+      console.log(`📊 Found ${payments.length} unpaid payments`);
+
+      let remainingAmount = amountPaid;
+      const appliedPayments = [];
+
+      // Apply FIFO payment - CORRECTED VERSION
+      for (const payment of payments) {
         if (remainingAmount <= 0) break;
 
-        const balance = parseFloat(payment.balance.toString());
-        const currentPaid = parseFloat(payment.paid_amount.toString());
-        const totalAmount = parseFloat(payment.total_amount.toString());
-        
+        // Get current payment data (including updated carryover from previous iterations)
+        const currentPaymentQuery = `
+          SELECT id, amount, paid_amount, carryover_amount, balance, total_amount, period_start
+          FROM payments 
+          WHERE id = $1
+        `;
+        const currentPaymentResult = await DatabaseService.query(currentPaymentQuery, [payment.id]);
+        const currentPayment = currentPaymentResult.rows[0];
+
+        const balance = parseFloat(currentPayment.balance.toString());
         const amountToApply = Math.min(remainingAmount, balance);
-        const newPaidAmount = currentPaid + amountToApply;
-        const isFullyPaid = newPaidAmount >= totalAmount;
+        const newPaidAmount = parseFloat(currentPayment.paid_amount.toString()) + amountToApply;
+        const isFullyPaid = newPaidAmount >= parseFloat(currentPayment.total_amount.toString());
+
+        console.log(`  💰 ${currentPayment.period_start}: Apply ${amountToApply} to balance ${balance}`);
 
         // Update payment
-        const newStatus = isFullyPaid ? 'paid' : 
-                         (newPaidAmount > 0 ? 'partial' : payment.status);
-        const newStatusAr = isFullyPaid ? 'مدفوع' : 
-                           (newPaidAmount > 0 ? 'جزئي' : payment.status_ar);
-
         const updateQuery = `
           UPDATE payments 
-          SET paid_amount = $1, status = $2, status_ar = $3, updated_at = CURRENT_TIMESTAMP
+          SET paid_amount = $1, 
+              status = $2, 
+              status_ar = $3,
+              updated_at = CURRENT_TIMESTAMP
           WHERE id = $4
         `;
 
-        await client.query(updateQuery, [newPaidAmount, newStatus, newStatusAr, payment.id]);
+        const newStatus = isFullyPaid ? 'paid' : 'partial';
+        const newStatusAr = isFullyPaid ? 'مدفوع' : 'جزئي';
 
-        // Create payment transaction record
+        await DatabaseService.query(updateQuery, [newPaidAmount, newStatus, newStatusAr, payment.id]);
+
+        // Create transaction record
         const transactionQuery = `
-          INSERT INTO payment_transactions (
-            payment_id, amount, payment_method, payment_method_ar, collector_name
-          ) VALUES ($1, $2, 'cash', 'نقدي', $3)
+          INSERT INTO payment_transactions (payment_id, amount, payment_method, payment_method_ar, collector_name)
+          VALUES ($1, $2, 'cash', 'نقدي', $3)
         `;
 
-        await client.query(transactionQuery, [payment.id, amountToApply, collectorName]);
+        await DatabaseService.query(transactionQuery, [payment.id, amountToApply, collectorName]);
 
         appliedPayments.push({
           paymentId: payment.id,
@@ -1072,20 +1315,85 @@ export class PaymentService {
 
         remainingAmount -= amountToApply;
 
-        console.log(`  ✅ Applied ${amountToApply} IQD to payment ${payment.id} (${isFullyPaid ? 'FULLY PAID' : 'PARTIAL'})`);
+        console.log(`  ✅ Applied ${amountToApply} - ${isFullyPaid ? 'FULLY PAID' : 'PARTIAL'}`);
+
+        // CRITICAL: Recalculate carryover for remaining payments after each payment
+        if (isFullyPaid) {
+          console.log(`  🔄 Recalculating carryover after ${currentPayment.period_start} is fully paid...`);
+          await PaymentService.recalculateAllCarryoverAmountsSimple(leaseId);
+        }
       }
 
-      await client.query('COMMIT');
-      
-      console.log(`💰 Carryover payment application completed. Remaining: ${remainingAmount} IQD`);
+      // SIMPLE CARRYOVER RECALCULATION - NO TRANSACTIONS
+      console.log(`🔄 Recalculating carryover...`);
+      await this.simpleCarryoverRecalc(leaseId);
+
+      console.log(`✅ FIFO completed. Applied to ${appliedPayments.length} payments. Remaining: ${remainingAmount}`);
 
       return { appliedPayments, remainingAmount };
 
     } catch (error) {
-      await client.query('ROLLBACK');
+      console.error('❌ FIFO Error:', error);
       throw error;
-    } finally {
-      client.release();
+    }
+  }
+
+  // SIMPLE carryover recalculation - no transactions, no complex logic
+  static async simpleCarryoverRecalc(leaseId: string): Promise<void> {
+    try {
+      // Get all payments in order
+      const allPaymentsQuery = `
+        SELECT id, amount, paid_amount, period_start
+        FROM payments 
+        WHERE lease_id = $1
+        ORDER BY period_start ASC
+      `;
+
+      const allPaymentsResult = await DatabaseService.query(allPaymentsQuery, [leaseId]);
+      const allPayments = allPaymentsResult.rows;
+
+      // Recalculate carryover for each payment
+      for (let i = 0; i < allPayments.length; i++) {
+        const payment = allPayments[i];
+        
+        // Calculate carryover from previous unpaid payments
+        let carryoverAmount = 0;
+        let carryoverFromPaymentId = null;
+        
+        for (let j = 0; j < i; j++) {
+          const prevPayment = allPayments[j];
+          const prevBaseAmount = parseFloat(prevPayment.amount.toString());
+          const prevPaidAmount = parseFloat(prevPayment.paid_amount.toString());
+          const prevUnpaidBase = prevBaseAmount - prevPaidAmount;
+          
+          if (prevUnpaidBase > 0) {
+            carryoverAmount += prevUnpaidBase;
+            // Set carryover_from_payment_id to the FIRST unpaid payment
+            if (!carryoverFromPaymentId) {
+              carryoverFromPaymentId = prevPayment.id;
+            }
+          }
+        }
+
+        // Update carryover - CRITICAL: Set carryover_from_payment_id to NULL when carryover is 0
+        const updateQuery = `
+          UPDATE payments 
+          SET carryover_amount = $1, 
+              carryover_from_payment_id = $2,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = $3
+        `;
+
+        await DatabaseService.query(updateQuery, [carryoverAmount, carryoverFromPaymentId, payment.id]);
+        
+        console.log(`  🔄 ${payment.period_start}: carryover = ${carryoverAmount}`);
+      }
+
+      console.log(`✅ Carryover recalculation completed`);
+
+    } catch (error) {
+      console.error('❌ Carryover recalculation error:', error);
+      throw error;
     }
   }
 }

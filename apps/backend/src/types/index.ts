@@ -104,6 +104,15 @@ export interface Lease {
   updated_at: Date;
 }
 
+export interface CarryoverBreakdown {
+  paymentId: string;
+  periodStart: string;
+  periodEnd: string;
+  baseAmount: number;
+  paidAmount: number;
+  unpaidAmount: number;
+}
+
 export interface Payment {
   id: string;
   lease_id: string;
@@ -123,7 +132,6 @@ export interface Payment {
   // Carryover fields for overdue rental management
   carryover_amount: number;
   carryover_from_payment_id?: string;
-  penalty_amount: number;
   total_amount: number;
   receipt_number?: string;
   notes?: string;
@@ -165,7 +173,6 @@ export interface CarryoverHistory {
   from_payment_id: string;
   to_payment_id: string;
   carryover_amount: number;
-  penalty_amount: number;
   carryover_date: Date;
   reason: string;
   reason_ar: string;
@@ -364,4 +371,5 @@ export interface PaymentWithDetails extends Payment {
   lease: LeaseWithRenter;
   transactions: PaymentTransaction[];
   receipts: Receipt[];
+  carryover_breakdown?: CarryoverBreakdown[];
 }

@@ -37,7 +37,6 @@ export default function RenterSelectionModal({
   // Filter renters based on search term
   const filteredRenters = renters.filter((renter) =>
     renter.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    renter.name_ar?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     renter.phone?.includes(searchTerm) ||
     renter.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -177,11 +176,8 @@ export default function RenterSelectionModal({
                           )}
                           <div>
                             <h3 className="font-semibold text-gray-900">
-                              {renter.name_ar || renter.name}
+                              {renter.name}
                             </h3>
-                            {renter.name_ar && renter.name !== renter.name_ar && (
-                              <p className="text-sm text-gray-500">{renter.name}</p>
-                            )}
                           </div>
                         </div>
                         <ArrowRight className="w-4 h-4 text-gray-400" />

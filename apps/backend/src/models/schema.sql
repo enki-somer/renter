@@ -110,11 +110,11 @@ CREATE TABLE payments (
     status VARCHAR(20) DEFAULT 'pending', -- pending, paid, partial, overdue, partial_overdue
     status_ar VARCHAR(20) DEFAULT 'معلق',
     paid_amount DECIMAL(10,2) DEFAULT 0,
-    balance DECIMAL(10,2) GENERATED ALWAYS AS (amount - paid_amount) STORED,
+    balance DECIMAL(10,2) GENERATED ALWAYS AS (amount + carryover_amount + penalty_amount - paid_amount) STORED,
     -- Carryover fields for overdue rental management
     carryover_amount DECIMAL(10,2) DEFAULT 0, -- Amount carried over from previous unpaid periods
     carryover_from_payment_id UUID REFERENCES payments(id), -- Reference to the payment this carryover came from
-    penalty_amount DECIMAL(10,2) DEFAULT 0, -- Late payment penalty
+    penalty_amount DECIMAL(10,2) DEFAULT 0, -- Penalty amount for late payments
     total_amount DECIMAL(10,2) GENERATED ALWAYS AS (amount + carryover_amount + penalty_amount) STORED,
     receipt_number VARCHAR(100),
     notes TEXT,
@@ -159,7 +159,6 @@ CREATE TABLE carryover_history (
     from_payment_id UUID NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
     to_payment_id UUID NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
     carryover_amount DECIMAL(10,2) NOT NULL,
-    penalty_amount DECIMAL(10,2) DEFAULT 0,
     carryover_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     reason VARCHAR(100) DEFAULT 'overdue_carryover',
     reason_ar VARCHAR(100) DEFAULT 'ترحيل متأخرات',

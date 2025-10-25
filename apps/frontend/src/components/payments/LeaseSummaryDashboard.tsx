@@ -314,8 +314,8 @@ export function LeaseSummaryDashboard({ leaseId, className = '' }: LeaseSummaryD
                 {(payment.carryover_amount > 0 || payment.penalty_amount > 0) && (
                   <div className="mb-3">
                     <CarryoverBreakdown 
-                      payment={payment} 
-                      showDetails={false}
+                      breakdown={[]}
+                      totalCarryover={payment.carryover_amount || 0}
                       className="mb-0"
                     />
                   </div>

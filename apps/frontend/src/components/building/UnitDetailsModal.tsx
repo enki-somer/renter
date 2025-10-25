@@ -123,12 +123,6 @@ export default function UnitDetailsModal({
                       <label className="text-sm text-gray-600">الاسم</label>
                       <p className="font-medium text-lg">{renter.name}</p>
                     </div>
-                    {renter.name_ar && (
-                      <div>
-                        <label className="text-sm text-gray-600">الاسم بالعربية</label>
-                        <p className="font-medium">{renter.name_ar}</p>
-                      </div>
-                    )}
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -279,7 +273,7 @@ export default function UnitDetailsModal({
                   هذه الوحدة متاحة للإيجار ولا يوجد مستأجر حالياً
                 </p>
                 <p className="text-sm text-gray-500">
-                  استخدم زر "إضافة مستأجر" في البطاقة الرئيسية لإضافة مستأجر جديد
+                  استخدم زر &quot;إضافة مستأجر&quot; في البطاقة الرئيسية لإضافة مستأجر جديد
                 </p>
               </div>
             </Card>

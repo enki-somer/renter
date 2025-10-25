@@ -352,6 +352,15 @@ export const paymentApi = {
     return response.data.data;
   },
 
+  // Generate payments for all months in a lease
+  generateAllLeasePayments: async (leaseId: string): Promise<Payment[]> => {
+    const response = await api.post<ApiResponse<Payment[]>>(`/payments/generate-lease/${leaseId}`);
+    if (!response.data.data) {
+      throw new Error('Failed to generate lease payments');
+    }
+    return response.data.data;
+  },
+
   // Collect cash payment
   collectPayment: async (data: CollectPaymentRequest): Promise<any> => {
     const response = await api.post<ApiResponse<any>>('/payments/collect', data);
@@ -452,11 +461,27 @@ export const paymentApi = {
     remainingAmount: number;
     receipts: Receipt[];
   }> => {
-    const response = await api.post<ApiResponse<any>>('/payments/collect-carryover', data);
-    if (!response.data.data) {
-      throw new Error('Failed to collect carryover payment');
+    try {
+      const response = await api.post<ApiResponse<any>>('/payments/collect-carryover', data, {
+        timeout: 30000 // 30 second timeout
+      });
+      if (!response.data.success || !response.data.data) {
+        throw new Error(response.data.message || 'Failed to collect carryover payment');
+      }
+      return response.data.data;
+    } catch (error: any) {
+      console.error('Carryover payment error:', error);
+      if (error.code === 'ECONNABORTED') {
+        throw new Error('Request timeout - please try again');
+      }
+      throw new Error(error.response?.data?.message || error.message || 'Failed to collect carryover payment');
     }
-    return response.data.data;
+  },
+
+  // Get carryover breakdown for a specific payment
+  getCarryoverBreakdown: async (paymentId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/payments/${paymentId}/carryover-breakdown`);
+    return response.data.data || [];
   },
 
   // Get carryover history for a payment

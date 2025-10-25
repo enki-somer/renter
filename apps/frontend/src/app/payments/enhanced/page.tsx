@@ -506,9 +506,8 @@ export default function EnhancedPaymentsPage() {
 
                             {/* Carryover Breakdown */}
                             <CarryoverBreakdown 
-                              payment={payment}
-                              showDetails={expandedPayments.has(payment.id)}
-                              onToggleDetails={() => togglePaymentExpansion(payment.id)}
+                              breakdown={payment.carryover_breakdown || []}
+                              totalCarryover={payment.carryover_amount || 0}
                             />
                           </div>
                         ))}

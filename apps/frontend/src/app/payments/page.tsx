@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   DollarSign, 
@@ -26,6 +26,7 @@ import { ProfessionalNumberInput } from '../../components/ui/professional-number
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../components/ui/table';
 import { ReceiptModal } from '../../components/payments/ReceiptModal';
+import { CarryoverBreakdown } from '../../components/payments/CarryoverBreakdown';
 import { Receipt } from '../../types';
 import AdminLayout from '../../components/layout/AdminLayout';
 import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
@@ -49,6 +50,9 @@ export default function PaymentsPage() {
   // Receipt modal state
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+
+  // Expanded lease state for grouped view
+  const [expandedLease, setExpandedLease] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -84,7 +88,16 @@ export default function PaymentsPage() {
   const generatePaymentsMutation = useMutation({
     mutationFn: (params: { month: number; year: number }) => paymentApi.generatePayments(params),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['payments-grouped'] });
+      queryClient.invalidateQueries({ queryKey: ['payment-stats'] });
+    },
+  });
+
+  // Generate all lease payments mutation
+  const generateAllLeasePaymentsMutation = useMutation({
+    mutationFn: (leaseId: string) => paymentApi.generateAllLeasePayments(leaseId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payments-grouped'] });
       queryClient.invalidateQueries({ queryKey: ['payment-stats'] });
     },
   });
@@ -93,7 +106,7 @@ export default function PaymentsPage() {
   const collectPaymentMutation = useMutation({
     mutationFn: paymentApi.collectPayment,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['payments-grouped'] });
       queryClient.invalidateQueries({ queryKey: ['payment-stats'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-payments'] });
       setShowCollectModal(null);
@@ -107,7 +120,7 @@ export default function PaymentsPage() {
   const collectCarryoverMutation = useMutation({
     mutationFn: paymentApi.collectCarryoverPayment,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['payments-grouped'] });
       queryClient.invalidateQueries({ queryKey: ['payment-stats'] });
       queryClient.invalidateQueries({ queryKey: ['lease-summary'] });
       setShowCarryoverModal(null);
@@ -132,6 +145,20 @@ export default function PaymentsPage() {
     const targetMonth = selectedMonth === 0 ? new Date().getMonth() + 1 : selectedMonth;
     const targetYear = selectedYear;
     generatePaymentsMutation.mutate({ month: targetMonth, year: targetYear });
+  };
+
+  const handleGenerateAllLeasePayments = () => {
+    // For now, we'll generate payments for all leases
+    // In the future, this could be made more specific
+    if (payments.length > 0) {
+      // Get unique lease IDs from the payments
+      const leaseIds = [...new Set(payments.map(p => p.lease_id))];
+      
+      // Generate payments for each lease
+      leaseIds.forEach(leaseId => {
+        generateAllLeasePaymentsMutation.mutate(leaseId);
+      });
+    }
   };
 
   const handleCollectPayment = () => {
@@ -314,19 +341,7 @@ export default function PaymentsPage() {
               <TrendingUp className="h-3 w-3 lg:h-4 lg:w-4" />
               تحديث
             </Button>
-            <Button
-              onClick={handleGeneratePayments}
-              disabled={generatePaymentsMutation.isPending}
-              size="sm"
-              className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold shadow-lg text-xs lg:text-sm px-3 lg:px-4 py-2"
-            >
-              {generatePaymentsMutation.isPending ? (
-                <div className="animate-spin rounded-full h-3 w-3 lg:h-4 lg:w-4 border-b-2 border-white"></div>
-              ) : (
-                <Plus className="h-3 w-3 lg:h-4 lg:w-4" />
-              )}
-              إنشاء دفعات
-            </Button>
+            
           </div>
         </div>
 
@@ -490,7 +505,7 @@ export default function PaymentsPage() {
                   عرض شامل لجميع المستأجرين
                 </p>
                 <p className="text-xs text-blue-600 mt-1">
-                  للتحصيل المباشر لشهر معين، اختر الشهر من الفلتر أعلاه. للدفعات الشاملة أو المتأخرات، استخدم زر "إدارة الدفعات"
+                  جميع الدفعات يتم إنشاؤها تلقائياً عند إنشاء العقد. للتحصيل المباشر لشهر معين، اختر الشهر من الفلتر أعلاه.
                 </p>
               </div>
             </div>
@@ -582,16 +597,16 @@ export default function PaymentsPage() {
                     </TableHeader>
                   <TableBody>
                     {payments.map((payment, index) => {
-                      const hasCarryover = payment.carryover_amount > 0;
+                      const hasCarryover = (payment as any).total_carryover_amount > 0;
                       const groupedData = (payment as any)._grouped;
                       
                       return (
-                        <TableRow 
-                        key={payment.id} 
-                        className={`hover:!bg-gray-700 transition-colors duration-200 ${
-                          index % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'
-                        } ${hasCarryover ? 'border-r-4 border-orange-500' : ''}`}
-                      >
+                        <React.Fragment key={payment.id}>
+                          <TableRow 
+                            className={`hover:!bg-gray-700 transition-colors duration-200 ${
+                              index % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'
+                            } ${hasCarryover ? 'border-r-4 border-orange-500' : ''}`}
+                          >
                           <TableCell className="py-3 px-3 border-l-2 border-gray-600">
                             <div className="text-center">
                               <div className="text-sm font-bold text-white">
@@ -628,12 +643,22 @@ export default function PaymentsPage() {
                                   <div className="flex items-center gap-2">
                                     <AlertTriangle className="h-5 w-5 text-orange-600" />
                                     <div className="font-bold text-orange-900 text-base">
-                                      {formatCurrency(payment.carryover_amount)}
+                                      {formatCurrency((payment as any).total_carryover_amount)}
                                     </div>
                                   </div>
                                   <div className="text-sm text-orange-700 font-medium mt-1">
-                                    متأخرات ({groupedData?.overdue_count || 0} شهور)
+                                    متأخرات ({groupedData?.overdue_count || (payment as any)._individual?.carryover_month_count || 0} شهور)
                                   </div>
+                                  {isGroupedPayment(payment) && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setExpandedLease(expandedLease === payment.lease_id ? null : payment.lease_id)}
+                                      className="mt-2 text-xs border-orange-400 text-orange-700 hover:bg-orange-200"
+                                    >
+                                      {expandedLease === payment.lease_id ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
+                                    </Button>
+                                  )}
                                 </div>
                               ) : (
                                 <span className="text-gray-400 font-medium text-lg">-</span>
@@ -731,6 +756,22 @@ export default function PaymentsPage() {
                             </div>
                           </TableCell>
                         </TableRow>
+                        
+                        {/* Expanded Carryover Breakdown Row */}
+                        {isGroupedPayment(payment) && expandedLease === payment.lease_id && hasCarryover && (
+                          <TableRow className="bg-gray-800">
+                            <TableCell colSpan={10} className="py-4 px-4">
+                              <div className="bg-gray-700 rounded-lg p-4">
+                                <CarryoverBreakdown 
+                                  breakdown={payment.carryover_breakdown || []}
+                                  totalCarryover={(payment as any).total_carryover_amount}
+                                  className="border-gray-600"
+                                />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                        </React.Fragment>
                       );
                     })}
                   </TableBody>
@@ -740,7 +781,7 @@ export default function PaymentsPage() {
                 {/* Mobile/Tablet Card View */}
                 <div className="lg:hidden space-y-4 p-4">
                   {payments.map((payment, index) => {
-                    const hasCarryover = payment.carryover_amount > 0;
+                    const hasCarryover = (payment as any).total_carryover_amount > 0;
                     const groupedData = (payment as any)._grouped;
                     
                     return (
@@ -819,11 +860,32 @@ export default function PaymentsPage() {
                                 <span className="text-sm font-bold text-orange-400">المتأخرات</span>
                               </div>
                               <div className="text-lg font-bold text-orange-300">
-                                {formatCurrency(payment.carryover_amount)}
+                                {formatCurrency((payment as any).total_carryover_amount)}
                               </div>
                               <div className="text-xs text-orange-400">
-                                متأخرات ({groupedData?.overdue_count || 0} شهور)
+                                متأخرات ({groupedData?.overdue_count || (payment as any)._individual?.carryover_month_count || 0} شهور)
                               </div>
+                              {isGroupedPayment(payment) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setExpandedLease(expandedLease === payment.lease_id ? null : payment.lease_id)}
+                                  className="mt-2 text-xs border-orange-400 text-orange-400 hover:bg-orange-400 hover:text-gray-900"
+                                >
+                                  {expandedLease === payment.lease_id ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Expanded Carryover Breakdown */}
+                          {isGroupedPayment(payment) && expandedLease === payment.lease_id && hasCarryover && (
+                            <div className="mb-4">
+                              <CarryoverBreakdown 
+                                breakdown={payment.carryover_breakdown || []}
+                                totalCarryover={(payment as any).total_carryover_amount}
+                                className="border-gray-600 bg-gray-700"
+                              />
                             </div>
                           )}
 
@@ -1113,9 +1175,9 @@ export default function PaymentsPage() {
                                   <div className="text-sm text-gray-600">
                                     المبلغ الأساسي: {formatCurrency(payment.amount)}
                                   </div>
-                                  {payment.carryover_amount > 0 && (
+                                  {(payment as any).total_carryover_amount > 0 && (
                                     <div className="text-sm text-orange-600 font-medium">
-                                      متأخرات سابقة: {formatCurrency(payment.carryover_amount)}
+                                      متأخرات سابقة: {formatCurrency((payment as any).total_carryover_amount)}
                                     </div>
                                   )}
                                 </div>

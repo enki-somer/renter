@@ -9,6 +9,51 @@ export class PaymentController {
   // ===========================================
 
   /**
+   * Generate all payments for a specific lease
+   * POST /api/payments/generate-lease/:leaseId
+   */
+  static async generateAllLeasePayments(req: Request, res: Response) {
+    try {
+      const { leaseId } = req.params;
+      
+      if (!leaseId) {
+        const response: ApiResponse = {
+          success: false,
+          error: 'Lease ID is required',
+          message: 'Lease ID is required',
+          message_ar: 'معرف عقد الإيجار مطلوب',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      const payments = await PaymentService.generateAllLeasePayments(leaseId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: payments,
+        message: `Generated ${payments.length} payments for lease`,
+        message_ar: `تم إنشاء ${payments.length} دفعة لعقد الإيجار`,
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(201).json(response);
+    } catch (error: any) {
+      console.error('Error generating lease payments:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to generate lease payments',
+        message_ar: 'فشل في إنشاء دفعات عقد الإيجار',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Generate monthly payments for all active leases
    * POST /api/payments/generate
    */
@@ -39,6 +84,51 @@ export class PaymentController {
         error: error.message,
         message: 'Failed to generate payments',
         message_ar: 'فشل في إنشاء الدفعات',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get carryover breakdown for a specific payment
+   * GET /api/payments/:paymentId/carryover-breakdown
+   */
+  static async getCarryoverBreakdown(req: Request, res: Response) {
+    try {
+      const { paymentId } = req.params;
+      
+      if (!paymentId) {
+        const response: ApiResponse = {
+          success: false,
+          error: 'Payment ID is required',
+          message: 'Payment ID is required',
+          message_ar: 'معرف الدفعة مطلوب',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      const breakdown = await PaymentService.getCarryoverBreakdown(paymentId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: breakdown,
+        message: 'Carryover breakdown retrieved successfully',
+        message_ar: 'تم استرجاع تفاصيل المتأخرات بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(200).json(response);
+    } catch (error: any) {
+      console.error('Error getting carryover breakdown:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to get carryover breakdown',
+        message_ar: 'فشل في استرجاع تفاصيل المتأخرات',
         timestamp: new Date().toISOString(),
       };
 
@@ -558,10 +648,19 @@ export class PaymentController {
       const payments = paymentsResult.rows;
 
       // Calculate summary statistics
-      const totalDue = payments.reduce((sum, p) => sum + parseFloat(p.total_amount || p.amount), 0);
       const totalPaid = payments.reduce((sum, p) => sum + parseFloat(p.paid_amount), 0);
-      const totalCarryover = payments.reduce((sum, p) => sum + parseFloat(p.carryover_amount || 0), 0);
-      const totalPenalty = payments.reduce((sum, p) => sum + parseFloat(p.penalty_amount || 0), 0);
+      
+      // Calculate total carryover correctly
+      // Sum all unpaid base amounts (not including carryover) to get the true carryover
+      const unpaidPayments = payments.filter(p => p.balance > 0);
+      const totalCarryover = unpaidPayments.reduce((sum, p) => {
+        const baseAmount = parseFloat(p.amount.toString());
+        const paidAmount = parseFloat(p.paid_amount.toString());
+        return sum + (baseAmount - paidAmount);
+      }, 0);
+      
+      // Total due is the same as total carryover (sum of unpaid base amounts)
+      const totalDue = totalCarryover;
       const totalBalance = totalDue - totalPaid;
 
       const overduePayments = payments.filter(p => 
@@ -582,7 +681,6 @@ export class PaymentController {
           total_paid: totalPaid,
           total_balance: totalBalance,
           total_carryover: totalCarryover,
-          total_penalty: totalPenalty,
           collection_rate: totalDue > 0 ? (totalPaid / totalDue) * 100 : 0
         },
         payment_counts: {

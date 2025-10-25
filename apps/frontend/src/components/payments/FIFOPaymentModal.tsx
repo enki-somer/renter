@@ -16,6 +16,7 @@ import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { FIFOSimulation } from './FIFOSimulation';
 import { paymentApi } from '../../lib/api';
 import { Payment } from '../../types';
 
@@ -55,7 +56,28 @@ export function FIFOPaymentModal({
   // FIFO payment collection mutation
   const collectPaymentMutation = useMutation({
     mutationFn: paymentApi.collectCarryoverPayment,
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
+      console.log('Payment collected successfully:', data);
+      
+      // Show success message with affected payments
+      const affectedPayments = data.appliedPayments || [];
+      console.log('Affected payments:', affectedPayments);
+      
+      if (affectedPayments.length > 0) {
+        const totalApplied = affectedPayments.reduce((sum: number, p: any) => sum + p.appliedAmount, 0);
+        const fullyPaidCount = affectedPayments.filter((p: any) => p.isFullyPaid).length;
+        const partialCount = affectedPayments.length - fullyPaidCount;
+        
+        const message = `تم تحصيل الدفعة بنجاح!\n\n` +
+          `المبلغ المطبق: ${formatCurrency(totalApplied)}\n` +
+          `تم تطبيق الدفعة على ${affectedPayments.length} شهر:\n` +
+          `- ${fullyPaidCount} شهر مدفوع بالكامل\n` +
+          `- ${partialCount} شهر مدفوع جزئياً\n\n` +
+          `يمكنك مراجعة الإيصالات في صفحة المدفوعات لكل شهر على حدة.`;
+        
+        alert(message);
+      }
+      
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['payment-stats'] });
       queryClient.invalidateQueries({ queryKey: ['overdue-payments'] });
@@ -63,6 +85,9 @@ export function FIFOPaymentModal({
       onSuccess?.();
       onClose();
       resetForm();
+    },
+    onError: (error: any) => {
+      console.error('Payment collection error:', error);
     },
   });
 
@@ -89,43 +114,6 @@ export function FIFOPaymentModal({
       day: 'numeric'
     });
   };
-
-  // Simulate payment application (FIFO logic)
-  const simulatePayment = () => {
-    if (!leaseSummary || !paymentAmount) return null;
-
-    const amount = parseFloat(paymentAmount);
-    const unpaidPayments = leaseSummary.payments
-      .filter(p => p.balance > 0)
-      .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
-
-    let remainingAmount = amount;
-    const appliedPayments = [];
-
-    for (const payment of unpaidPayments) {
-      if (remainingAmount <= 0) break;
-
-      const amountToApply = Math.min(remainingAmount, payment.balance);
-      const isFullyPaid = amountToApply >= payment.balance;
-
-      appliedPayments.push({
-        payment,
-        appliedAmount: amountToApply,
-        isFullyPaid,
-        remainingBalance: payment.balance - amountToApply
-      });
-
-      remainingAmount -= amountToApply;
-    }
-
-    return {
-      appliedPayments,
-      remainingAmount,
-      totalApplied: amount - remainingAmount
-    };
-  };
-
-  const simulation = simulatePayment();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +170,7 @@ export function FIFOPaymentModal({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-gray-900">
                       {formatCurrency(leaseSummary.financial_summary.total_balance)}
@@ -194,12 +182,6 @@ export function FIFOPaymentModal({
                       {formatCurrency(leaseSummary.financial_summary.total_carryover)}
                     </div>
                     <div className="text-sm text-gray-600">المتأخرات</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-red-600">
-                      {formatCurrency(leaseSummary.financial_summary.total_penalty)}
-                    </div>
-                    <div className="text-sm text-gray-600">الغرامات</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-red-600">
@@ -263,7 +245,7 @@ export function FIFOPaymentModal({
 
             {/* Simulation Button */}
             {paymentAmount && parseFloat(paymentAmount) > 0 && (
-              <div className="flex justify-center">
+              <div className="flex justify-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -273,82 +255,33 @@ export function FIFOPaymentModal({
                   <Calculator className="h-4 w-4" />
                   محاكاة توزيع الدفعة
                 </Button>
+                {showSimulation && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowSimulation(false)}
+                    className="text-red-600 border-red-300 hover:bg-red-50"
+                  >
+                    إخفاء المعاينة
+                  </Button>
+                )}
               </div>
             )}
           </form>
 
           {/* Payment Simulation */}
-          {showSimulation && simulation && (
-            <Card className="border-l-4 border-l-green-500">
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Calculator className="h-5 w-5 text-green-500" />
-                  محاكاة توزيع الدفعة
-                </CardTitle>
-                <CardDescription>
-                  كيف سيتم توزيع مبلغ {formatCurrency(parseFloat(paymentAmount))} على الدفعات المستحقة
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {simulation.appliedPayments.map((item, index) => (
-                  <div key={item.payment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-600 rounded-full text-xs font-medium">
-                        {index + 1}
-                      </div>
-                      <div>
-                        <div className="font-medium text-sm">
-                          {formatDate(item.payment.period_start)} - {formatDate(item.payment.period_end)}
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          المستحق: {formatCurrency(item.payment.balance)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right">
-                        <div className="font-medium text-green-600">
-                          {formatCurrency(item.appliedAmount)}
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          {item.isFullyPaid ? (
-                            <span className="text-green-600 flex items-center gap-1">
-                              <CheckCircle className="h-3 w-3" />
-                              مدفوع بالكامل
-                            </span>
-                          ) : (
-                            <span className="text-orange-600">
-                              متبقي: {formatCurrency(item.remainingBalance)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <ArrowRight className="h-4 w-4 text-gray-400" />
-                    </div>
-                  </div>
-                ))}
-
-                {/* Summary */}
-                <div className="border-t pt-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">إجمالي المطبق:</span>
-                      <span className="font-medium text-green-600">
-                        {formatCurrency(simulation.totalApplied)}
-                      </span>
-                    </div>
-                    {simulation.remainingAmount > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">المتبقي:</span>
-                        <span className="font-medium text-orange-600">
-                          {formatCurrency(simulation.remainingAmount)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+          {showSimulation && leaseSummary && parseFloat(paymentAmount) > 0 && (
+            <FIFOSimulation 
+              payments={(() => {
+                const unpaidPayments = leaseSummary.payments
+                  .filter(p => p.balance > 0)
+                  .sort((a, b) => new Date(a.period_start).getTime() - new Date(b.period_start).getTime());
+                console.log('FIFO Simulation - Unpaid payments:', unpaidPayments);
+                return unpaidPayments;
+              })()}
+              paymentAmount={parseFloat(paymentAmount)}
+              className="mt-6"
+            />
           )}
 
           {/* Action Buttons */}

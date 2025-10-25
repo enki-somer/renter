@@ -1,5 +1,6 @@
 import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
+import { PaymentService } from './payment.service';
 import {
   Renter,
   RenterResponse,
@@ -260,6 +261,16 @@ export class RenterService {
     } catch (error) {
       console.error('Error generating contract data:', error);
       // Don't fail the lease creation if contract generation fails
+    }
+
+    // Automatically generate payments for all months in the lease period
+    try {
+      console.log(`🔄 Auto-generating payments for new lease ${newLease.id}...`);
+      const generatedPayments = await PaymentService.generateAllLeasePayments(newLease.id);
+      console.log(`✅ Auto-generated ${generatedPayments.length} payments for lease ${newLease.id}`);
+    } catch (error) {
+      console.error('Error auto-generating payments:', error);
+      // Don't fail the lease creation if payment generation fails
     }
 
     return newLease;

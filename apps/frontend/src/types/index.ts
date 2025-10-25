@@ -315,6 +315,15 @@ export const LEASE_STATUS = [
 ] as const;
 
 // Payment-related types
+export interface CarryoverBreakdown {
+  paymentId: string;
+  periodStart: string;
+  periodEnd: string;
+  baseAmount: number;
+  paidAmount: number;
+  unpaidAmount: number;
+}
+
 export interface Payment {
   id: string;
   lease_id: string;
@@ -418,6 +427,7 @@ export interface PaymentWithDetails extends Payment {
   floor_number: number;
   transactions: PaymentTransaction[];
   receipts: Receipt[];
+  carryover_breakdown?: CarryoverBreakdown[];
 }
 
 // Payment request types

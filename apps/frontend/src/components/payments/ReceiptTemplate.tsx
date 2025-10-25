@@ -239,6 +239,96 @@ export function ReceiptTemplate({ receipt, copyType = 'renter' }: ReceiptTemplat
         )}
       </div>
 
+      {/* FIFO Payment Breakdown */}
+      {receiptData?.appliedPayments && receiptData.appliedPayments.length > 0 && (
+        <div className="mb-6 print:mb-4">
+          <h3 className="text-lg font-bold mb-3 print:text-base print:mb-2 border-b border-gray-300 pb-1">
+            تفاصيل توزيع الدفعة / Payment Distribution Details
+          </h3>
+          <div className="bg-gray-50 p-4 rounded-lg print:bg-white print:p-2">
+            <div className="space-y-2">
+              {receiptData.appliedPayments.map((appliedPayment: any, index: number) => (
+                <div key={index} className="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0 print:py-1">
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold print:w-4 print:h-4">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <div className="text-sm font-medium print:text-xs">
+                        {formatPeriodDate(appliedPayment.period_start)} - {formatPeriodDate(appliedPayment.period_end)}
+                      </div>
+                      <div className="text-xs text-gray-600 print:text-xs">
+                        {appliedPayment.isFullyPaid ? 'مدفوع بالكامل' : 'مدفوع جزئياً'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-green-600 print:text-xs">
+                      {formatCurrency(appliedPayment.appliedAmount)} IQD
+                    </div>
+                    {!appliedPayment.isFullyPaid && (
+                      <div className="text-xs text-gray-600 print:text-xs">
+                        متبقي: {formatCurrency(appliedPayment.remainingBalance)} IQD
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            {/* Summary */}
+            <div className="mt-4 pt-3 border-t border-gray-300 print:mt-2 print:pt-2">
+              <div className="grid grid-cols-2 gap-4 text-sm print:text-xs">
+                <div className="flex justify-between">
+                  <span className="font-semibold">إجمالي المطبق:</span>
+                  <span className="font-bold text-green-600">
+                    {formatCurrency(receiptData.appliedPayments.reduce((sum: number, p: any) => sum + p.appliedAmount, 0))} IQD
+                  </span>
+                </div>
+                {receiptData.remainingAmount > 0 && (
+                  <div className="flex justify-between">
+                    <span className="font-semibold">المتبقي:</span>
+                    <span className="font-bold text-orange-600">
+                      {formatCurrency(receiptData.remainingAmount)} IQD
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Remaining Unpaid Months */}
+      {receiptData?.remainingUnpaidPayments && receiptData.remainingUnpaidPayments.length > 0 && (
+        <div className="mb-6 print:mb-4">
+          <h3 className="text-lg font-bold mb-3 print:text-base print:mb-2 border-b border-gray-300 pb-1">
+            الشهور المتبقية غير المدفوعة / Remaining Unpaid Months
+          </h3>
+          <div className="bg-orange-50 p-4 rounded-lg print:bg-white print:p-2">
+            <div className="space-y-2">
+              {receiptData.remainingUnpaidPayments.map((payment: any, index: number) => (
+                <div key={index} className="flex justify-between items-center py-2 border-b border-orange-200 last:border-b-0 print:py-1">
+                  <div className="text-sm font-medium print:text-xs">
+                    {formatPeriodDate(payment.period_start)} - {formatPeriodDate(payment.period_end)}
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-red-600 print:text-xs">
+                      {formatCurrency(payment.balance)} IQD
+                    </div>
+                    {payment.carryover_amount > 0 && (
+                      <div className="text-xs text-orange-600 print:text-xs">
+                        متأخرات: {formatCurrency(payment.carryover_amount)} IQD
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Footer */}
       <div className="mt-8 print:mt-6">
         {/* Copy Type */}

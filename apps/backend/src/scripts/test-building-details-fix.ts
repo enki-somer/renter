@@ -68,7 +68,7 @@ async function testBuildingDetailsFix() {
     
   } catch (error) {
     console.error('❌ Test failed:', error);
-    if (error.message.includes('name_ar')) {
+    if (error instanceof Error && error.message.includes('name_ar')) {
       console.log('🔧 The name_ar column issue still exists. Check the query.');
     }
   }

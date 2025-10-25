@@ -29,6 +29,21 @@ router.post(
   PaymentController.generateMonthlyPayments
 );
 
+/**
+ * Generate all payments for a specific lease
+ * POST /api/payments/generate-lease/:leaseId
+ */
+router.post(
+  '/payments/generate-lease/:leaseId',
+  [
+    param('leaseId')
+      .isUUID()
+      .withMessage('Invalid lease ID format'),
+  ],
+  validateRequest,
+  PaymentController.generateAllLeasePayments
+);
+
 // ===========================================
 // CASH COLLECTION ROUTES
 // ===========================================
@@ -234,6 +249,21 @@ router.post(
   ],
   validateRequest,
   PaymentController.collectCarryoverPayment
+);
+
+/**
+ * Get carryover breakdown for a specific payment
+ * GET /api/payments/:paymentId/carryover-breakdown
+ */
+router.get(
+  '/payments/:paymentId/carryover-breakdown',
+  [
+    param('paymentId')
+      .isUUID()
+      .withMessage('Invalid payment ID format'),
+  ],
+  validateRequest,
+  PaymentController.getCarryoverBreakdown
 );
 
 /**

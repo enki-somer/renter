@@ -103,7 +103,6 @@ export const useBuildingWizard = () => {
       const newFloor: WizardFloor = {
         ...initialFloor,
         floor_number: newFloorNumber,
-        name: `Floor ${newFloorNumber}`,
         name_ar: `الطابق ${newFloorNumber}`,
       };
       return {
@@ -192,7 +191,7 @@ export const useBuildingWizard = () => {
       case 'custom':
         if (pattern.template) {
           for (let i = 1; i <= unitCount; i++) {
-            let number = pattern.template
+            const number = pattern.template
               .replace('{floor}', floorNumber.toString())
               .replace('{unit}', i.toString())
               .replace('{unit:2}', i.toString().padStart(2, '0'));
@@ -232,7 +231,6 @@ export const useBuildingWizard = () => {
           
           return {
             ...floor,
-            name: template.name,
             name_ar: template.name_ar,
             total_units: template.unitCount,
             units,
@@ -280,7 +278,6 @@ export const useBuildingWizard = () => {
           const newFloor: WizardFloor = {
             ...sourceFloor,
             floor_number: newFloorNumber,
-            name: `${sourceFloor.name} Copy`,
             name_ar: `${sourceFloor.name_ar} نسخة`,
             units: sourceFloor.units.map(unit => ({
               ...unit,
@@ -417,7 +414,6 @@ export const useBuildingWizard = () => {
     try {
       const floorsData = state.floors.map(floor => ({
         floor_number: floor.floor_number,
-        name: floor.name || undefined,
         name_ar: floor.name_ar || undefined,
         total_units: floor.units.length,
         units: floor.units.map(unit => ({
@@ -470,7 +466,6 @@ export const useBuildingWizard = () => {
           newFloors.push({
             ...initialFloor,
             floor_number: i,
-            name: `Floor ${i}`,
             name_ar: `الطابق ${i}`,
           });
         }
