@@ -10,19 +10,13 @@ RUN apt-get update && apt-get install -y \
     g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy package files
+# Copy all package files (including workspaces)
 COPY package*.json ./
 COPY apps/frontend/package*.json ./apps/frontend/
 COPY apps/backend/package*.json ./apps/backend/
 
-# Install root dependencies
+# Install all dependencies (workspaces will be hoisted to root node_modules)
 RUN npm ci
-
-# Install frontend dependencies
-RUN cd apps/frontend && npm ci
-
-# Install backend dependencies  
-RUN cd apps/backend && npm ci
 
 # Copy application code
 COPY . .
@@ -31,8 +25,8 @@ COPY . .
 ARG NODE_ENV=production
 ENV NODE_ENV=$NODE_ENV
 
-# Set PATH to include node_modules/.bin for all workspaces
-ENV PATH="/app/node_modules/.bin:/app/apps/frontend/node_modules/.bin:/app/apps/backend/node_modules/.bin:$PATH"
+# Set PATH to include node_modules/.bin (npm workspaces hoists all deps to root)
+ENV PATH="/app/node_modules/.bin:$PATH"
 
 RUN npm run build
 
