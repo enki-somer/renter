@@ -1,0 +1,15 @@
+[phases.setup]
+nixPkgs = ["nodejs_22", "npm-9_x"]
+
+[phases.install]
+cmd = "npm ci"
+
+[phases.build]
+cmd = "npm run build"
+
+[start]
+cmd = "echo 'Set the start command in Coolify environment variables'"
+
+[variables]
+NODE_ENV = { default = "production", build = true }
+

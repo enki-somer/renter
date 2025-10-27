@@ -121,3 +121,4 @@ async function testAutomaticPaymentGeneration() {
 // Run the test
 testAutomaticPaymentGeneration();
 
+
