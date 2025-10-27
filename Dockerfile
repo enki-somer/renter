@@ -18,6 +18,12 @@ COPY apps/backend/package*.json ./apps/backend/
 # Install root dependencies
 RUN npm ci
 
+# Install frontend dependencies
+RUN cd apps/frontend && npm ci
+
+# Install backend dependencies  
+RUN cd apps/backend && npm ci
+
 # Copy application code
 COPY . .
 
