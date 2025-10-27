@@ -34,6 +34,8 @@ RUN npm run build
 # Expose port (adjust based on your needs)
 EXPOSE 3000 5000
 
-# Start command (will be overridden by Coolify)
-CMD ["echo", "Configure start command in Coolify"]
+# Start both frontend and backend applications
+# Frontend: Next.js on port 3000
+# Backend: Node.js API on port 5000
+CMD ["npm", "start"]
 
