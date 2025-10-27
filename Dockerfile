@@ -15,8 +15,9 @@ COPY package*.json ./
 COPY apps/frontend/package*.json ./apps/frontend/
 COPY apps/backend/package*.json ./apps/backend/
 
-# Install all dependencies (workspaces will be hoisted to root node_modules)
-RUN npm ci
+# Install all dependencies including devDependencies (needed for build)
+# Don't set NODE_ENV=production before npm ci, it skips devDependencies
+RUN npm ci --include=dev
 
 # Copy application code
 COPY . .
