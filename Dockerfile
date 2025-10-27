@@ -31,11 +31,14 @@ ENV PATH="/app/node_modules/.bin:$PATH"
 
 RUN npm run build
 
-# Expose port (adjust based on your needs)
+# Make start script executable
+RUN chmod +x start.sh
+
+# Expose ports
 EXPOSE 3000 5000
 
 # Start both frontend and backend applications
 # Frontend: Next.js on port 3000
 # Backend: Node.js API on port 5000
-CMD ["npm", "start"]
+CMD ["./start.sh"]
 
