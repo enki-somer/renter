@@ -30,6 +30,10 @@ COPY . .
 # Build the application
 ARG NODE_ENV=production
 ENV NODE_ENV=$NODE_ENV
+
+# Set PATH to include node_modules/.bin for all workspaces
+ENV PATH="/app/node_modules/.bin:/app/apps/frontend/node_modules/.bin:/app/apps/backend/node_modules/.bin:$PATH"
+
 RUN npm run build
 
 # Expose port (adjust based on your needs)
