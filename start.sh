@@ -1,7 +1,7 @@
 #!/bin/sh
 
-# Set default ports if not provided
-FRONTEND_PORT=${PORT:-3000}
+# Set default ports if not provided (do not inherit global PORT)
+FRONTEND_PORT=${FRONTEND_PORT:-3000}
 BACKEND_PORT=${BACKEND_PORT:-5000}
 
 echo "🚀 Starting application..."
@@ -11,6 +11,6 @@ echo "🔧 Backend will run on port $BACKEND_PORT"
 # Start backend in background (port 5000)
 cd /app/apps/backend && PORT=$BACKEND_PORT npm run start &
 
-# Start frontend (will be the main process, port 3000 or PORT env var)
-cd /app/apps/frontend && PORT=$FRONTEND_PORT npm run start
+# Start frontend (bind to 0.0.0.0 on FRONTEND_PORT)
+cd /app/apps/frontend && PORT=$FRONTEND_PORT npm run start -- -p $FRONTEND_PORT -H 0.0.0.0
 
