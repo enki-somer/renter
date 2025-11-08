@@ -143,6 +143,7 @@ export interface CreateBuildingRequest {
   address?: string;
   address_ar?: string;
   total_floors: number;
+  total_area_sqm?: number;
   description?: string;
   description_ar?: string;
 }

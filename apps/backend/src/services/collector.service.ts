@@ -680,6 +680,47 @@ export class CollectorService {
   }
 
   /**
+   * Delete collector permanently
+   */
+  static async deleteCollector(id: string): Promise<void> {
+    const client = await DatabaseService.getClient();
+    
+    try {
+      await client.query('BEGIN');
+
+      // Check if collector exists
+      const collectorCheck = await client.query(
+        'SELECT id FROM users WHERE id = $1 AND role = $2',
+        [id, 'collector']
+      );
+      
+      if (collectorCheck.rows.length === 0) {
+        throw new Error('Collector not found');
+      }
+
+      // Delete collector_buildings associations
+      await client.query('DELETE FROM collector_buildings WHERE collector_id = $1', [id]);
+
+      // Delete collector (user record)
+      const deleteResult = await client.query(
+        'DELETE FROM users WHERE id = $1 AND role = $2',
+        [id, 'collector']
+      );
+      
+      if (deleteResult.rowCount === 0) {
+        throw new Error('Collector not found');
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
    * Get all receipts for a collector with building/unit/renter info
    */
   static async getCollectorReceipts(

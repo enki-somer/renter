@@ -1,14 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Search, User, DollarSign, TrendingUp, CheckCircle, XCircle } from 'lucide-react';
+import { Search, User, DollarSign, TrendingUp, CheckCircle, XCircle, Trash2 } from 'lucide-react';
 import { Collector } from '../../types';
 import { Input } from '../ui/input';
+import { Button } from '../ui/button';
 
 interface CollectorMasterListProps {
   collectors: Collector[];
   selectedCollectorId: string | null;
   onSelectCollector: (collectorId: string) => void;
+  onDeleteCollector: (collector: Collector) => void;
   searchTerm: string;
   onSearchChange: (term: string) => void;
   selectedMonth: number;
@@ -19,6 +21,7 @@ export default function CollectorMasterList({
   collectors,
   selectedCollectorId,
   onSelectCollector,
+  onDeleteCollector,
   searchTerm,
   onSearchChange,
   selectedMonth,
@@ -85,25 +88,28 @@ export default function CollectorMasterList({
               const isNearTarget = collectionRate >= 80;
 
               return (
-                <button
+                <div
                   key={collector.id}
-                  onClick={() => onSelectCollector(collector.id)}
                   className={`w-full text-right p-4 hover:bg-gray-50 transition-colors ${
                     isSelected ? 'bg-primary/5 border-r-4 border-primary' : ''
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    {/* Avatar */}
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      isSelected 
-                        ? 'bg-primary text-white' 
-                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600'
-                    }`}>
-                      <User className="w-6 h-6" />
-                    </div>
+                    <button
+                      onClick={() => onSelectCollector(collector.id)}
+                      className="flex-1 flex items-start gap-3 text-right"
+                    >
+                      {/* Avatar */}
+                      <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        isSelected 
+                          ? 'bg-primary text-white' 
+                          : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600'
+                      }`}>
+                        <User className="w-6 h-6" />
+                      </div>
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
                         <h3 className={`font-semibold truncate ${
                           isSelected ? 'text-primary' : 'text-gray-900'
@@ -169,8 +175,23 @@ export default function CollectorMasterList({
                         </div>
                       )}
                     </div>
+                  </button>
+
+                  {/* Delete Button */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteCollector(collector);
+                    }}
+                    className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                    title="حذف المحصل"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

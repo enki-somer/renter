@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       }}
     >
       <AdminNavigation />
-      <main className="pt-28 lg:pt-32">
+      <main className="pt-15 lg:pt-[160px]">
         <div className="min-h-screen">
           {children}
         </div>

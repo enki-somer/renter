@@ -21,6 +21,7 @@
     "cleanup-db": "ts-node src/scripts/cleanup-database.ts",
     "cleanup-mock": "ts-node src/scripts/cleanup-database.ts --mock-only",
     "export-data": "ts-node src/scripts/export-data.ts",
+    "fix-migration": "ts-node src/scripts/fix-migration.ts",
     "migrate-production": "ts-node src/scripts/migrate-production.ts",
     "test": "jest",
     "test:watch": "jest --watch",

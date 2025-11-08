@@ -428,6 +428,11 @@ export const collectorApi = {
     return response.data.data;
   },
 
+  // Delete collector
+  delete: async (id: string): Promise<void> => {
+    await api.delete<ApiResponse<void>>(`/collectors/${id}`);
+  },
+
   // Assign buildings to collector
   assignBuildings: async (collectorId: string, buildingIds: string[]): Promise<Collector> => {
     const response = await api.post<ApiResponse<Collector>>(

@@ -108,62 +108,60 @@ export default function AdminNavigation() {
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(109, 22, 37, 0.1)'
           }}
         >
-          <div className="max-w-7xl mx-auto px-8">
-            {/* Header Content */}
-            <div className="flex items-center justify-between py-2">
-              {/* Arabic Company Name */}
-              <div className="flex flex-col text-right flex-1">
-                <span className="text-2xl font-bold text-white tracking-wide">
-                  الملكية
-                </span>
-                <span className="text-sm text-gray-300 font-medium mt-1">
-                  للأستشارات والخدمات القانونية
-                </span>
-              </div>
-              
-              {/* Centered Logo */}
-              <div className="flex items-center justify-center px-8">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-red-500/10 rounded-full blur-xl"></div>
+          <div className="max-w-7xl mx-auto px-6 xl:px-8">
+            {/* Top Header Row: Logo + Title + User */}
+            <div className="flex items-center justify-between gap-6 py-4 border-b border-white/5">
+              {/* Left: Arabic Company Name */}
+              <div className="flex items-center gap-4 flex-1 min-w-0">
+                <div className="relative flex-shrink-0">
+                  <div className="absolute inset-0 bg-red-500/10 rounded-full blur-xl animate-pulse"></div>
                   <QueenLogo 
-                    size={56} 
+                    size={48} 
                     color="#6d1625" 
-                    className="relative drop-shadow-2xl" 
+                    className="relative drop-shadow-2xl transition-transform hover:scale-105 duration-300" 
                   />
+                </div>
+                <div className="flex flex-col items-start text-right min-w-0">
+                  <span className="text-xl xl:text-2xl font-bold text-white tracking-wide leading-tight">
+                    الملكية
+                  </span>
+                  <span className="text-xs xl:text-sm text-gray-300 font-medium leading-tight">
+                    للأستشارات والخدمات القانونية
+                  </span>
                 </div>
               </div>
               
-              {/* English Company Name */}
-              <div className="flex flex-col text-left flex-1">
-                <span className="text-2xl font-bold text-white tracking-wide">
+              {/* Center: English Company Name */}
+              <div className="flex flex-col items-center text-center flex-shrink-0 px-6">
+                <span className="text-xl xl:text-2xl font-bold text-white tracking-wide leading-tight">
                   AL-MALAKYA
                 </span>
-                <span className="text-sm text-gray-300 font-medium mt-1">
+                <span className="text-xs xl:text-sm text-gray-300 font-medium leading-tight">
                   Legal Consulting and Services Co
                 </span>
               </div>
               
-              {/* User Info and Logout */}
-              <div className="flex items-center gap-4 ml-8">
+              {/* Right: User Info and Logout */}
+              <div className="flex items-center gap-3 flex-1 justify-end flex-shrink-0">
                 {user && (
-                  <div className="text-right text-sm">
-                    <div className="text-white font-medium">{user.name || user.email_or_phone}</div>
+                  <div className="text-right text-sm hidden 2xl:block">
+                    <div className="text-white font-medium truncate max-w-[150px]">{user.name || user.email_or_phone}</div>
                     <div className="text-gray-300 text-xs">{user.role === 'admin' ? 'مدير' : user.role === 'collector' ? 'محصل' : 'مالك'}</div>
                   </div>
                 )}
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200"
+                  className="flex items-center gap-2 px-3 xl:px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200 whitespace-nowrap hover:scale-105 active:scale-95"
                   title="تسجيل الخروج"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4 flex-shrink-0" />
                   <span className="hidden xl:inline">تسجيل الخروج</span>
                 </button>
               </div>
             </div>
             
-            {/* Navigation Links */}
-            <div className="flex items-center justify-center space-x-1 space-x-reverse pb-2">
+            {/* Bottom Navigation Row */}
+            <div className="flex items-center justify-center gap-1 py-3">
               {navigationItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = pathname === item.href;
@@ -173,18 +171,18 @@ export default function AdminNavigation() {
                   return (
                     <div
                       key={item.name}
-                      className="relative group px-4 py-2 rounded-xl cursor-not-allowed opacity-40"
+                      className="relative group px-3 xl:px-4 py-2.5 rounded-xl cursor-not-allowed opacity-40"
                     >
-                      <div className="flex items-center space-x-3 space-x-reverse">
-                        <div className={`p-2 rounded-lg bg-gradient-to-r ${item.gradient} opacity-50`}>
+                      <div className="flex items-center gap-2 xl:gap-3">
+                        <div className={`p-1.5 xl:p-2 rounded-lg bg-gradient-to-r ${item.gradient} opacity-50 flex-shrink-0`}>
                           <Icon className="h-4 w-4 text-white" />
                         </div>
                         <div className="hidden xl:block">
-                          <div className="text-sm font-medium text-slate-400">{item.name}</div>
-                          <div className="text-xs text-slate-500">{item.name_en}</div>
+                          <div className="text-sm font-medium text-slate-400 leading-tight">{item.name}</div>
+                          <div className="text-xs text-slate-500 leading-tight">{item.name_en}</div>
                         </div>
                       </div>
-                      <div className="absolute top-0 right-2 text-xs text-amber-400">
+                      <div className="absolute -top-1 -right-1 text-xs text-amber-400">
                         <Sparkles className="h-3 w-3" />
                       </div>
                     </div>
@@ -195,25 +193,25 @@ export default function AdminNavigation() {
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`relative group px-3 py-2 rounded-lg transition-all duration-300 ${
+                    className={`relative group px-3 xl:px-4 py-2.5 rounded-xl transition-all duration-300 ${
                       isActive
-                        ? 'bg-red-500/20 shadow-lg shadow-red-500/30 border border-red-500/30'
+                        ? 'bg-gradient-to-r from-red-500/20 to-red-600/20 shadow-lg shadow-red-500/20 border border-red-500/40'
                         : 'hover:bg-white/5 hover:border-white/10 border border-transparent'
                     }`}
                   >
-                    <div className="flex items-center space-x-2 space-x-reverse">
-                      <div className={`p-1.5 rounded-md bg-gradient-to-r ${item.gradient} ${
-                        isActive ? 'shadow-md' : 'group-hover:shadow-sm'
-                      } transition-all duration-300`}>
-                        <Icon className="h-3.5 w-3.5 text-white" />
+                    <div className="flex items-center gap-2 xl:gap-3">
+                      <div className={`p-1.5 xl:p-2 rounded-lg bg-gradient-to-r ${item.gradient} flex-shrink-0 transition-all duration-300 ${
+                        isActive ? 'shadow-lg scale-110' : 'group-hover:scale-105 shadow-md'
+                      }`}>
+                        <Icon className="h-4 w-4 text-white" />
                       </div>
                       <div className="hidden xl:block">
-                        <div className={`text-sm font-medium transition-colors ${
+                        <div className={`text-sm font-semibold transition-colors leading-tight ${
                           isActive ? 'text-white' : 'text-gray-300 group-hover:text-white'
                         }`}>
                           {item.name}
                         </div>
-                        <div className={`text-xs transition-colors ${
+                        <div className={`text-xs transition-colors leading-tight ${
                           isActive ? 'text-red-300' : 'text-gray-400 group-hover:text-red-300'
                         }`}>
                           {item.name_en}
@@ -228,9 +226,17 @@ export default function AdminNavigation() {
                       </div>
                     )}
                     
-                    {/* Active Indicator */}
+                    {/* Active Indicator - Animated */}
                     {isActive && (
-                      <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-3/4 h-0.5 bg-gradient-to-r from-transparent via-red-400 to-transparent rounded-full"></div>
+                      <>
+                        <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-3/4 h-0.5 bg-gradient-to-r from-transparent via-red-400 to-transparent rounded-full"></div>
+                        <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-red-500/0 via-red-500/5 to-red-500/0 animate-pulse"></div>
+                      </>
+                    )}
+                    
+                    {/* Hover Effect */}
+                    {!isActive && (
+                      <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/0 via-white/5 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                     )}
                   </Link>
                 );
@@ -252,46 +258,33 @@ export default function AdminNavigation() {
           }}
         >
           <div className="px-4 sm:px-6">
-            {/* Mobile Header Content */}
-            <div className="flex items-center justify-between py-1">
-              {/* Arabic Company Name */}
-              <div className="flex flex-col text-right flex-1">
-                <span className="text-lg font-bold text-white tracking-wide">
-                  الملكية
-                </span>
-                <span className="text-xs text-gray-300 font-medium">
-                  للأستشارات والخدمات القانونية
-                </span>
-              </div>
-              
-              {/* Centered Mobile Logo */}
-              <div className="flex items-center justify-center px-4">
-                <div className="relative">
+            {/* Mobile Header: Logo + Title + Menu */}
+            <div className="flex items-center justify-between gap-3 py-3 border-b border-white/5">
+              {/* Logo + Arabic Name */}
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="relative flex-shrink-0">
                   <div className="absolute inset-0 bg-red-500/10 rounded-full blur-lg"></div>
                   <QueenLogo 
-                    size={40} 
+                    size={36} 
                     color="#6d1625" 
                     className="relative drop-shadow-xl" 
                   />
                 </div>
+                <div className="flex flex-col items-start text-right min-w-0">
+                  <span className="text-base sm:text-lg font-bold text-white tracking-wide leading-tight truncate">
+                    الملكية
+                  </span>
+                  <span className="text-[10px] sm:text-xs text-gray-300 font-medium leading-tight">
+                    AL-MALAKYA
+                  </span>
+                </div>
               </div>
               
-              {/* English Company Name */}
-              <div className="flex flex-col text-left flex-1">
-                <span className="text-lg font-bold text-white tracking-wide">
-                  AL-MALAKYA
-                </span>
-                <span className="text-xs text-gray-300 font-medium">
-                  Legal Consulting and Services Co
-                </span>
-              </div>
-            </div>
-            
-            {/* Mobile menu button */}
-            <div className="flex justify-center pb-1">
+              {/* Menu Button */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="relative p-2 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-red-400 transition-all duration-300"
+                className="relative p-2 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-red-400 transition-all duration-300 hover:scale-105 active:scale-95 flex-shrink-0"
+                aria-label="Toggle menu"
               >
                 <div className="relative">
                   {isMobileMenuOpen ? (
@@ -308,7 +301,7 @@ export default function AdminNavigation() {
           {isMobileMenuOpen && (
             <div className="sm:hidden">
               <div 
-                className="px-4 py-6 space-y-3"
+                className="px-4 py-4 flex flex-col gap-3"
                 style={{
                   background: 'linear-gradient(180deg, rgba(26, 26, 46, 0.9) 0%, rgba(22, 33, 62, 0.9) 100%)',
                   backdropFilter: 'blur(20px)',
@@ -324,21 +317,21 @@ export default function AdminNavigation() {
                     return (
                       <div
                         key={item.name}
-                        className="relative flex items-center p-4 rounded-2xl cursor-not-allowed opacity-40"
+                        className="relative flex items-center gap-4 p-4 rounded-2xl cursor-not-allowed opacity-40"
                         style={{
                           background: 'rgba(37, 37, 71, 0.6)',
                           backdropFilter: 'blur(15px)',
                           border: '1px solid rgba(255, 255, 255, 0.1)'
                         }}
                       >
-                        <div className={`p-3 rounded-xl bg-gradient-to-r ${item.gradient} opacity-50 mr-4`}>
+                        <div className={`p-3 rounded-xl bg-gradient-to-r ${item.gradient} opacity-50 flex-shrink-0`}>
                           <Icon className="h-5 w-5 text-white" />
                         </div>
-                        <div className="flex-1">
-                          <div className="text-base font-medium text-slate-400">{item.name}</div>
-                          <div className="text-sm text-slate-500">{item.description}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-base font-medium text-slate-400 leading-tight">{item.name}</div>
+                          <div className="text-sm text-slate-500 leading-tight mt-0.5">{item.description}</div>
                         </div>
-                        <div className="text-red-400">
+                        <div className="text-red-400 flex-shrink-0">
                           <Sparkles className="h-4 w-4" />
                         </div>
                       </div>
@@ -349,7 +342,7 @@ export default function AdminNavigation() {
                     <Link
                       key={item.name}
                       href={item.href}
-                      className={`relative flex items-center p-4 rounded-2xl transition-all duration-300 hover:scale-[1.02] ${
+                      className={`relative flex items-center gap-4 p-4 rounded-2xl transition-all duration-300 hover:scale-[1.02] ${
                         isActive
                           ? 'shadow-lg shadow-amber-500/20'
                           : 'hover:shadow-md'
@@ -365,18 +358,18 @@ export default function AdminNavigation() {
                       }}
                       onClick={() => setIsMobileMenuOpen(false)}
                     >
-                      <div className={`p-3 rounded-xl bg-gradient-to-r ${item.gradient} ${
+                      <div className={`p-3 rounded-xl bg-gradient-to-r ${item.gradient} flex-shrink-0 ${
                         isActive ? 'shadow-lg' : 'shadow-md'
-                      } mr-4 transition-all duration-300`}>
+                      } transition-all duration-300`}>
                         <Icon className="h-5 w-5 text-white" />
                       </div>
-                      <div className="flex-1">
-                        <div className={`text-base font-medium transition-colors ${
+                      <div className="flex-1 min-w-0">
+                        <div className={`text-base font-medium transition-colors leading-tight ${
                           isActive ? 'text-white' : 'text-slate-300'
                         }`}>
                           {item.name}
                         </div>
-                        <div className={`text-sm transition-colors ${
+                        <div className={`text-sm transition-colors leading-tight mt-0.5 ${
                           isActive ? 'text-red-400' : 'text-slate-400'
                         }`}>
                           {item.description}

@@ -167,6 +167,40 @@ export class CollectorController {
   }
 
   /**
+   * Delete collector permanently
+   * DELETE /api/collectors/:id
+   */
+  static async deleteCollector(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+
+      await CollectorService.deleteCollector(id);
+      
+      const response: ApiResponse = {
+        success: true,
+        message: 'Collector deleted successfully',
+        message_ar: 'تم حذف المحصل بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error deleting collector:', error);
+      
+      const statusCode = error.message.includes('not found') ? 404 : 500;
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to delete collector',
+        message_ar: 'فشل في حذف المحصل',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(statusCode).json(response);
+    }
+  }
+
+  /**
    * Assign buildings to collector
    * POST /api/collectors/:id/buildings
    */

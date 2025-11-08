@@ -11,8 +11,8 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "الملكية - AL-MALAKYA | نظام إدارة الإيجارات",
-  description: "نظام شامل لإدارة العقارات والإيجارات - للأستشارات والخدمات القانونية / Legal Consulting and Services Co",
+  title: "الملكية - AL-MALAKYA ",
+  description: "للأستشارات والخدمات القانونية / Legal Consulting and Services Co",
   manifest: "/manifest.json",
   icons: {
     icon: "/logo/queen.svg",

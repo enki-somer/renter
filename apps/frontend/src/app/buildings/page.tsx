@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { Building, Floor, Unit, BuildingFormData } from '../../types';
 import { buildingApi, floorApi, unitApi, leaseApi } from '../../lib/api';
 import { Button } from '../../components/ui/button';
@@ -27,6 +28,7 @@ import {
 } from '../../utils/buildingFilters';
 
 export default function BuildingsPage() {
+  const router = useRouter();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
@@ -602,6 +604,7 @@ export default function BuildingsPage() {
             onSuccess={() => {
               setShowWizard(false);
               queryClient.invalidateQueries({ queryKey: ['buildings'] });
+              router.push('/buildings');
             }}
           />
         )}

@@ -437,6 +437,7 @@ export const useBuildingWizard = () => {
           name_ar: state.building.name_ar,
           address_ar: state.building.address_ar,
           total_floors: state.building.total_floors,
+          total_area_sqm: state.building.total_area_sqm || undefined,
           description_ar: state.building.description_ar,
         },
         floors: floorsData,

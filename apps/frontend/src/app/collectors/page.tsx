@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Plus, Users } from 'lucide-react';
 import { collectorApi, buildingApi } from '../../lib/api';
 import { Collector, Building } from '../../types';
@@ -11,6 +11,7 @@ import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 import CollectorForm from '../../components/forms/CollectorForm';
 import CollectorMasterList from '../../components/collectors/CollectorMasterList';
 import CollectorDetailView from '../../components/collectors/CollectorDetailView';
+import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { toast } from 'sonner';
 
 export default function CollectorsPage() {
@@ -20,6 +21,7 @@ export default function CollectorsPage() {
   const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
   const [selectedCollectorId, setSelectedCollectorId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [collectorToDelete, setCollectorToDelete] = useState<Collector | null>(null);
 
   // Get current month/year for default filter
   const now = new Date();
@@ -72,6 +74,34 @@ export default function CollectorsPage() {
     }
   };
 
+  // Delete collector mutation
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => collectorApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collectors'] });
+      toast.success('تم حذف المحصل بنجاح');
+      setCollectorToDelete(null);
+      // Clear selection if deleted collector was selected
+      if (selectedCollectorId === collectorToDelete?.id) {
+        setSelectedCollectorId(null);
+      }
+    },
+    onError: (error: any) => {
+      console.error('Error deleting collector:', error);
+      toast.error(error.response?.data?.message_ar || 'فشل في حذف المحصل');
+    },
+  });
+
+  const handleDeleteClick = (collector: Collector) => {
+    setCollectorToDelete(collector);
+  };
+
+  const handleConfirmDelete = () => {
+    if (collectorToDelete) {
+      deleteMutation.mutate(collectorToDelete.id);
+    }
+  };
+
   if (isLoading) {
     return <FullPageLoading text="جاري تحميل المحصلين..." />;
   }
@@ -116,6 +146,7 @@ export default function CollectorsPage() {
             collectors={collectors}
             selectedCollectorId={selectedCollectorId}
             onSelectCollector={handleSelectCollector}
+            onDeleteCollector={handleDeleteClick}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
             selectedMonth={selectedMonth}
@@ -208,6 +239,19 @@ export default function CollectorsPage() {
             </div>
           </div>
         )}
+
+        {/* Delete Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={!!collectorToDelete}
+          onClose={() => setCollectorToDelete(null)}
+          onConfirm={handleConfirmDelete}
+          title="حذف المحصل"
+          description={`هل أنت متأكد من حذف المحصل "${collectorToDelete?.name}" بشكل دائم؟ لا يمكن التراجع عن هذا الإجراء.`}
+          confirmText="حذف"
+          cancelText="إلغاء"
+          variant="destructive"
+          isLoading={deleteMutation.isPending}
+        />
       </div>
     </AdminLayout>
   );

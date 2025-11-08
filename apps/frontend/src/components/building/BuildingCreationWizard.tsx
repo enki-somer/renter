@@ -37,6 +37,15 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
   const wizard = useBuildingWizard();
   const confirm = useConfirm();
 
+  const handleSubmit = async () => {
+    try {
+      await wizard.submitBuilding();
+      onSuccess?.();
+    } catch (error) {
+      // Error handling is done in the hook
+    }
+  };
+
   const renderStep = () => {
     switch (wizard.state.currentStep) {
       case 1:
@@ -78,7 +87,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
           <BuildingReviewStep
             state={wizard.state}
             validateStep={wizard.validateStep}
-            submitBuilding={wizard.submitBuilding}
+            submitBuilding={handleSubmit}
             isLoading={wizard.isLoading}
             error={wizard.error}
           />
@@ -154,7 +163,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             onNext={wizard.nextStep}
             onPrev={wizard.prevStep}
             onGoToStep={wizard.goToStep}
-            onSubmit={wizard.submitBuilding}
+            onSubmit={handleSubmit}
             isLoading={wizard.isLoading}
             validation={wizard.validateStep(wizard.state.currentStep)}
             canSubmit={wizard.state.currentStep === 4}

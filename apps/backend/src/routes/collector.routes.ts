@@ -55,6 +55,15 @@ router.put(
   CollectorController.updateCollector
 );
 
+router.delete(
+  '/collectors/:id',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+  ],
+  validateRequest,
+  CollectorController.deleteCollector
+);
+
 router.post(
   '/collectors/:id/buildings',
   [

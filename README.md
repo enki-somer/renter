@@ -117,40 +117,86 @@ A comprehensive Arabic-first rental property management system built with cuttin
 
 For production deployment with a fresh database, follow these steps:
 
-1. **Export development data** (from your development environment):
-   ```bash
-   cd apps/backend
-   npm run export-data
-   ```
-   This creates `apps/backend/src/models/exported-data.sql` with all your development data.
+#### Step 1: Export Data from Local Development Environment
 
-2. **Append exported data to migration file**:
-   ```bash
-   # On Linux/Mac
-   cat apps/backend/src/models/exported-data.sql >> apps/backend/src/models/migration.sql
-   
-   # On Windows PowerShell
-   Get-Content apps/backend/src/models/exported-data.sql | Add-Content apps/backend/src/models/migration.sql
-   ```
+**IMPORTANT**: Run this command on your LOCAL development machine (not on Coolify), where your development database is running.
 
-3. **Deploy migration file** to your production server (Hetzner/Coolify)
+```bash
+# On your local machine
+cd apps/backend
 
-4. **Run migration on production database**:
-   ```bash
-   # Set production database environment variables in .env
-   # Then run:
-   cd apps/backend
-   npm run migrate-production
-   ```
+# Make sure your .env file has your local database credentials
+# Then run:
+npm run export-data
+```
 
-   Or execute the SQL file directly:
-   ```bash
-   psql -h YOUR_HOST -U YOUR_USER -d YOUR_DATABASE -f apps/backend/src/models/migration.sql
-   ```
+This creates `apps/backend/src/models/exported-data.sql` with all your development data.
+
+**Troubleshooting**: If you get connection errors:
+- Ensure PostgreSQL is running locally
+- Check that `apps/backend/.env` exists with correct database credentials
+- Verify database is accessible: `psql -h localhost -U YOUR_USER -d YOUR_DB`
+
+#### Step 2: Append Exported Data to Migration File
+
+**If you're in the project root directory:**
+```bash
+# On Linux/Mac
+cat apps/backend/src/models/exported-data.sql >> apps/backend/src/models/migration.sql
+
+# On Windows PowerShell
+Get-Content apps/backend/src/models/exported-data.sql | Add-Content apps/backend/src/models/migration.sql
+
+# On Windows CMD
+type apps\backend\src\models\exported-data.sql >> apps\backend\src\models\migration.sql
+```
+
+**If you're already in `apps/backend` directory:**
+```bash
+# On Linux/Mac
+cat src/models/exported-data.sql >> src/models/migration.sql
+
+# On Windows PowerShell
+Get-Content src/models/exported-data.sql | Add-Content src/models/migration.sql
+
+# On Windows CMD
+type src\models\exported-data.sql >> src\models\migration.sql
+```
+
+#### Step 3: Deploy Migration File to Production
+
+Upload the complete `migration.sql` file (with data appended) to your production server (Hetzner/Coolify).
+
+#### Step 4: Run Migration on Production Database
+
+**Option A: Using the migration script** (requires Node.js in Coolify):
+```bash
+# In Coolify terminal, ensure environment variables are set in Coolify UI:
+# DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
+
+cd apps/backend
+npm run migrate-production
+```
+
+**Important**: The script will:
+- Execute: `apps/backend/src/models/migration.sql`
+- Show connection details (host, port, database, user) before connecting
+- Use environment variables set in Coolify (not a .env file)
+- Verify connection before running migration
+
+**Option B: Using psql directly** (recommended):
+```bash
+# Connect to your production PostgreSQL and run:
+psql -h YOUR_DB_HOST -U YOUR_DB_USER -d YOUR_DB_NAME -f apps/backend/src/models/migration.sql
+
+# Or if you have the file locally:
+psql -h YOUR_DB_HOST -U YOUR_DB_USER -d YOUR_DB_NAME < apps/backend/src/models/migration.sql
+```
 
 **Note**: The `migration.sql` file contains:
 - Complete database schema (tables, indexes, functions, triggers, constraints)
 - All migrations consolidated in correct order
+- Your exported development data (after Step 2)
 - Ready for fresh database deployment
 
 ## 🧪 Testing

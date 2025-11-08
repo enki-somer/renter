@@ -38,7 +38,7 @@ export default function LoginPage() {
     try {
       await login(emailOrPhone, password);
       toast.success('تم تسجيل الدخول بنجاح', {
-        description: 'مرحباً بك في نظام إدارة الإيجارات',
+        description: 'مرحباً بك في الملكية',
       });
     } catch (error: any) {
       toast.error('فشل تسجيل الدخول', {
@@ -78,7 +78,7 @@ export default function LoginPage() {
             تسجيل الدخول
           </CardTitle>
           <CardDescription className="text-base text-gray-600">
-            نظام إدارة الإيجارات
+            الملكية
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -129,7 +129,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-gray-200">
+          {/*<div className="mt-6 pt-6 border-t border-gray-200">
             <div className="text-sm text-gray-600 text-center space-y-2">
               <p className="font-semibold">حسابات تجريبية:</p>
               <div className="space-y-1 text-right">
@@ -138,6 +138,7 @@ export default function LoginPage() {
               </div>
             </div>
           </div>
+          */}
         </CardContent>
       </Card>
     </div>
