@@ -34,10 +34,33 @@ class DataExporter {
   async exportAllData(): Promise<void> {
     console.log('🚀 Starting data export from development database...');
     
+    // Show connection details (without password)
+    const dbHost = process.env.DB_HOST || 'localhost';
+    const dbPort = process.env.DB_PORT || '5432';
+    const dbName = process.env.DB_NAME || 'renterdb';
+    const dbUser = process.env.DB_USER || 'postgres';
+    
+    console.log(`📊 Database connection details:`);
+    console.log(`   Host: ${dbHost}`);
+    console.log(`   Port: ${dbPort}`);
+    console.log(`   Database: ${dbName}`);
+    console.log(`   User: ${dbUser}`);
+    console.log(`   Password: ${process.env.DB_PASSWORD ? '***' : 'NOT SET'}`);
+    
     try {
       // Check connection
       const isConnected = await DatabaseService.checkConnection();
       if (!isConnected) {
+        console.error('\n❌ Connection failed. Please check:');
+        console.error('   1. Database is running and accessible');
+        console.error('   2. Environment variables are set correctly:');
+        console.error('      - DB_HOST');
+        console.error('      - DB_PORT');
+        console.error('      - DB_NAME');
+        console.error('      - DB_USER');
+        console.error('      - DB_PASSWORD');
+        console.error('   3. If running locally, ensure .env file exists in apps/backend/');
+        console.error('   4. If running in Coolify, ensure environment variables are set in Coolify UI');
         throw new Error('Cannot connect to database. Please check your connection settings.');
       }
       
@@ -101,9 +124,25 @@ class DataExporter {
         return;
       }
 
+      // Build ORDER BY clause based on available columns
+      const hasId = columns.includes('id');
+      const hasCreatedAt = columns.includes('created_at');
+      
+      let orderByClause = '';
+      if (hasCreatedAt && hasId) {
+        orderByClause = 'ORDER BY created_at, id';
+      } else if (hasCreatedAt) {
+        orderByClause = 'ORDER BY created_at';
+      } else if (hasId) {
+        orderByClause = 'ORDER BY id';
+      } else {
+        // For junction tables without id or created_at, order by first column
+        orderByClause = `ORDER BY "${columns[0]}"`;
+      }
+
       // Get all data from table
       const dataResult = await DatabaseService.query(
-        `SELECT * FROM ${tableName} ORDER BY created_at, id`
+        `SELECT * FROM ${tableName} ${orderByClause}`
       );
 
       if (dataResult.rows.length === 0) {
