@@ -2,19 +2,31 @@
 
 ## Quick Setup (2 Steps)
 
-### Step 1: Add Volume in Coolify
+### Step 1: Add Directory Mount in Coolify
 
 1. Open your app in Coolify
-2. Go to **Volumes** tab
+2. Go to **Storage Persistence** section
 3. Click **Add Volume**
-4. Fill in:
-   - **Container Path:** `/app/uploads`
-   - **Host Path:** `/var/lib/coolify/volumes/your-app-name/uploads`
-5. Click **Save**
+4. Select **Directory Mount** (not volume mount or file mount)
+5. Fill in:
+   - **Source Path** (Host Path): `/var/lib/coolify/volumes/your-app-name/uploads`
+     - Or use: `/root/uploads` (simpler path)
+   - **Destination Path** (Container Path): `/app/uploads`
+6. Click **Save**
+
+**Note:** If you don't see "Source Path" and "Destination Path" fields, look for:
+- **Path on Host** = Source Path
+- **Path in Container** = Destination Path
 
 ### Step 2: Redeploy
 
 Click **Redeploy** in Coolify. That's it! Files will now persist.
+
+## Which Mount Type to Use?
+
+- ✅ **Directory Mount** - Use this for `/app/uploads` directory (recommended)
+- ❌ Volume Mount - For Docker volumes (not needed here)
+- ❌ File Mount - For single files only
 
 ## How It Works
 
@@ -40,6 +52,17 @@ rm /var/lib/coolify/volumes/your-app-name/uploads/expenses/expense-123.png
 du -sh /var/lib/coolify/volumes/your-app-name/uploads/
 ```
 
+## Troubleshooting
+
+**If the directory doesn't exist on host:**
+- Coolify will create it automatically when you deploy
+- Or create it manually: `mkdir -p /var/lib/coolify/volumes/your-app-name/uploads`
+
+**If files still don't persist:**
+- Make sure you selected "Directory Mount" (not Volume Mount)
+- Check that Destination Path is exactly `/app/uploads`
+- Verify the mount after deployment: Check container logs or SSH into container
+
 ## That's It!
 
-No complex configuration needed. Just add the volume mount in Coolify and redeploy.
+No complex configuration needed. Just add the directory mount in Coolify and redeploy.

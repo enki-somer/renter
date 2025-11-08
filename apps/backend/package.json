@@ -23,6 +23,7 @@
     "export-data": "ts-node src/scripts/export-data.ts",
     "fix-migration": "ts-node src/scripts/fix-migration.ts",
     "migrate-production": "ts-node src/scripts/migrate-production.ts",
+    "migrate-add-insurance": "ts-node src/scripts/migrate-add-insurance.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "lint": "eslint src/**/*.ts",
