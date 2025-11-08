@@ -111,6 +111,48 @@ A comprehensive Arabic-first rental property management system built with cuttin
 3. **Create Lease** - Automatic lease creation after adding renter
 4. **Monitor Revenue** - Real-time revenue calculation and statistics
 
+## 🚀 Production Deployment
+
+### Database Migration for Production (Hetzner/Coolify)
+
+For production deployment with a fresh database, follow these steps:
+
+1. **Export development data** (from your development environment):
+   ```bash
+   cd apps/backend
+   npm run export-data
+   ```
+   This creates `apps/backend/src/models/exported-data.sql` with all your development data.
+
+2. **Append exported data to migration file**:
+   ```bash
+   # On Linux/Mac
+   cat apps/backend/src/models/exported-data.sql >> apps/backend/src/models/migration.sql
+   
+   # On Windows PowerShell
+   Get-Content apps/backend/src/models/exported-data.sql | Add-Content apps/backend/src/models/migration.sql
+   ```
+
+3. **Deploy migration file** to your production server (Hetzner/Coolify)
+
+4. **Run migration on production database**:
+   ```bash
+   # Set production database environment variables in .env
+   # Then run:
+   cd apps/backend
+   npm run migrate-production
+   ```
+
+   Or execute the SQL file directly:
+   ```bash
+   psql -h YOUR_HOST -U YOUR_USER -d YOUR_DATABASE -f apps/backend/src/models/migration.sql
+   ```
+
+**Note**: The `migration.sql` file contains:
+- Complete database schema (tables, indexes, functions, triggers, constraints)
+- All migrations consolidated in correct order
+- Ready for fresh database deployment
+
 ## 🧪 Testing
 
 ```bash
