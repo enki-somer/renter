@@ -2,14 +2,15 @@
 
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Building, BuildingFormData } from '../../types';
-import { buildingApi } from '../../lib/api';
+import { Building, Floor, Unit, BuildingFormData } from '../../types';
+import { buildingApi, floorApi, unitApi, leaseApi } from '../../lib/api';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Building2, Search } from 'lucide-react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import BuildingCreationWizard from '../../components/building/BuildingCreationWizard';
+import BuildingSettingsModal from '../../components/building/BuildingSettingsModal';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
@@ -17,7 +18,6 @@ import BuildingsHeroSection from '../../components/building/BuildingsHeroSection
 import BuildingCardModern from '../../components/building/BuildingCardModern';
 import EmptyState from '../../components/building/EmptyState';
 import { SkeletonGrid } from '../../components/ui/UnifiedLoadingSystem';
-import { leaseApi, floorApi, unitApi } from '../../lib/api';
 import { 
   BuildingFilters, 
   BuildingSortOption, 
@@ -30,6 +30,8 @@ export default function BuildingsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
+  const [editingBuildingFloors, setEditingBuildingFloors] = useState<Floor[]>([]);
+  const [editingBuildingUnits, setEditingBuildingUnits] = useState<Unit[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState<BuildingFilters>({});
@@ -172,15 +174,21 @@ export default function BuildingsPage() {
     }
   };
 
-  const handleEdit = (building: Building) => {
+  const handleEdit = async (building: Building) => {
     setEditingBuilding(building);
-    setFormData({
-      name_ar: building.name_ar,
-      address_ar: building.address_ar || '',
-      total_floors: building.total_floors,
-      description_ar: building.description_ar || '',
-    });
-    setShowCreateForm(true);
+    setShowCreateForm(false);
+    
+    // Fetch building details with floors and units
+    try {
+      const buildingDetails = await buildingApi.getWithDetails(building.id);
+      setEditingBuildingFloors(buildingDetails.floors || []);
+      setEditingBuildingUnits(buildingDetails.floors?.flatMap(f => f.units || []) || []);
+      setShowCreateForm(true);
+    } catch (error) {
+      toast.error('فشل في تحميل بيانات المبنى', {
+        description: 'يرجى المحاولة مرة أخرى',
+      });
+    }
   };
 
   const handleDelete = async (buildingId: string) => {
@@ -197,9 +205,138 @@ export default function BuildingsPage() {
     }
   };
 
+  const handleBuildingEditSubmit = async (data: {
+    building: Partial<Building>;
+    floors: Array<{
+      id?: string;
+      floor_number: number;
+      name_ar: string;
+      total_units: number;
+      units: Array<{
+        id?: string;
+        unit_number: string;
+        unit_type: 'apartment' | 'shop' | 'office';
+        unit_type_ar: string;
+        area_sqm?: number;
+        bedrooms?: number;
+        bathrooms?: number;
+        description?: string;
+        description_ar?: string;
+      }>;
+    }>;
+  }) => {
+    if (!editingBuilding) return;
+
+    try {
+      // Update building
+      await buildingApi.update(editingBuilding.id, data.building);
+
+      // Sync floors and units (same logic as building detail page)
+      const existingFloorIds = new Set(editingBuildingFloors.map(f => f.id).filter(Boolean));
+      const newFloorIds = new Set(data.floors.map(f => f.id).filter(Boolean) as string[]);
+      
+      // Delete removed floors
+      for (const floor of editingBuildingFloors) {
+        if (floor.id && !newFloorIds.has(floor.id)) {
+          await floorApi.delete(floor.id);
+        }
+      }
+
+      // Process floors
+      for (const floorData of data.floors) {
+        if (floorData.id) {
+          await floorApi.update(floorData.id, {
+            floor_number: floorData.floor_number,
+            name_ar: floorData.name_ar,
+            total_units: floorData.total_units,
+          });
+
+          const existingUnits = editingBuildingUnits.filter(u => u.floor_id === floorData.id);
+          const newUnitIds = new Set(floorData.units.map(u => u.id).filter(Boolean) as string[]);
+
+          for (const unit of existingUnits) {
+            if (!newUnitIds.has(unit.id)) {
+              await unitApi.delete(unit.id);
+            }
+          }
+
+          for (const unitData of floorData.units) {
+            if (unitData.id) {
+              await unitApi.update(unitData.id, {
+                unit_number: unitData.unit_number,
+                unit_type: unitData.unit_type,
+                unit_type_ar: unitData.unit_type_ar,
+                area_sqm: unitData.area_sqm,
+                bedrooms: unitData.bedrooms,
+                bathrooms: unitData.bathrooms,
+                description: unitData.description,
+                description_ar: unitData.description_ar,
+              });
+            } else {
+              await unitApi.create({
+                floor_id: floorData.id,
+                building_id: editingBuilding.id,
+                unit_number: unitData.unit_number,
+                unit_type: unitData.unit_type,
+                unit_type_ar: unitData.unit_type_ar,
+                area_sqm: unitData.area_sqm,
+                bedrooms: unitData.bedrooms,
+                bathrooms: unitData.bathrooms,
+                description: unitData.description,
+                description_ar: unitData.description_ar,
+              });
+            }
+          }
+        } else {
+          const newFloor = await floorApi.create({
+            building_id: editingBuilding.id,
+            floor_number: floorData.floor_number,
+            name_ar: floorData.name_ar,
+            total_units: floorData.total_units,
+          });
+
+          for (const unitData of floorData.units) {
+            await unitApi.create({
+              floor_id: newFloor.id,
+              building_id: editingBuilding.id,
+              unit_number: unitData.unit_number,
+              unit_type: unitData.unit_type,
+              unit_type_ar: unitData.unit_type_ar,
+              area_sqm: unitData.area_sqm,
+              bedrooms: unitData.bedrooms,
+              bathrooms: unitData.bathrooms,
+              description: unitData.description,
+              description_ar: unitData.description_ar,
+            });
+          }
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      
+      setShowCreateForm(false);
+      setEditingBuilding(null);
+      setEditingBuildingFloors([]);
+      setEditingBuildingUnits([]);
+      
+      toast.success('تم تحديث المبنى بنجاح', {
+        description: 'تم حفظ جميع التغييرات',
+      });
+    } catch (error: any) {
+      toast.error('فشل في تحديث المبنى', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    }
+  };
+
   const handleCancel = () => {
     setShowCreateForm(false);
     setEditingBuilding(null);
+    setEditingBuildingFloors([]);
+    setEditingBuildingUnits([]);
     resetForm();
   };
 
@@ -226,6 +363,9 @@ export default function BuildingsPage() {
     mutationFn: ({ id, data }: { id: string; data: Partial<Building> }) => buildingApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
       setEditingBuilding(null);
       resetForm();
       toast.success('تم تحديث المبنى بنجاح', {
@@ -380,15 +520,30 @@ export default function BuildingsPage() {
         </div>
 
         {/* Create/Edit Form Modal */}
-        {showCreateForm && (
+        {showCreateForm && editingBuilding ? (
+          <BuildingSettingsModal
+            building={editingBuilding}
+            floors={editingBuildingFloors}
+            units={editingBuildingUnits}
+            isOpen={showCreateForm}
+            onClose={() => {
+              setShowCreateForm(false);
+              setEditingBuilding(null);
+              setEditingBuildingFloors([]);
+              setEditingBuildingUnits([]);
+            }}
+            onSubmit={handleBuildingEditSubmit}
+            isLoading={updateMutation.isPending}
+          />
+        ) : showCreateForm ? (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <Card className="glass-card max-w-2xl w-full max-h-[90vh] overflow-y-auto">
               <CardHeader>
                 <CardTitle>
-                  {editingBuilding ? 'تعديل المبنى' : 'إضافة مبنى جديد'}
+                  إضافة مبنى جديد
                 </CardTitle>
                 <CardDescription>
-                  {editingBuilding ? 'قم بتعديل بيانات المبنى' : 'أدخل بيانات المبنى الجديد'}
+                  أدخل بيانات المبنى الجديد
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -426,9 +581,9 @@ export default function BuildingsPage() {
                   <div className="flex gap-3 pt-4">
                     <Button 
                       type="submit" 
-                      loading={createMutation.isPending || updateMutation.isPending}
+                      loading={createMutation.isPending}
                     >
-                      {editingBuilding ? 'تحديث المبنى' : 'إضافة المبنى'}
+                      إضافة المبنى
                     </Button>
                     <Button type="button" variant="outline" onClick={handleCancel}>
                       إلغاء
@@ -438,7 +593,7 @@ export default function BuildingsPage() {
               </CardContent>
             </Card>
           </div>
-        )}
+        ) : null}
 
         {/* Building Creation Wizard */}
         {showWizard && (

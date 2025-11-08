@@ -9,6 +9,8 @@ import { Input } from '../ui/input';
 
 interface UnitFormModalProps {
   unit?: Unit;
+  floors?: Array<{ id: string; floor_number: number; name_ar?: string }>;
+  selectedFloorId?: string | null;
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (unitData: Partial<Unit>) => void;
@@ -17,6 +19,8 @@ interface UnitFormModalProps {
 
 export default function UnitFormModal({
   unit,
+  floors = [],
+  selectedFloorId,
   isOpen,
   onClose,
   onSubmit,
@@ -32,6 +36,7 @@ export default function UnitFormModal({
     bathrooms: '',
     description: '',
     description_ar: '',
+    floor_id: '',
   });
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export default function UnitFormModal({
         bathrooms: unit.bathrooms?.toString() || '',
         description: unit.description || '',
         description_ar: unit.description_ar || '',
+        floor_id: unit.floor_id || '',
       });
     } else {
       setFormData({
@@ -58,9 +64,10 @@ export default function UnitFormModal({
         bathrooms: '',
         description: '',
         description_ar: '',
+        floor_id: selectedFloorId || (floors.length > 0 ? floors[0].id : ''),
       });
     }
-  }, [unit]);
+  }, [unit, floors, selectedFloorId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +128,27 @@ export default function UnitFormModal({
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-4">المعلومات الأساسية</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {!unit && floors.length > 0 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      الطابق *
+                    </label>
+                    <select
+                      value={formData.floor_id}
+                      onChange={(e) => handleInputChange('floor_id', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                      required={!unit}
+                    >
+                      <option value="">اختر الطابق</option>
+                      {floors.map((floor) => (
+                        <option key={floor.id} value={floor.id}>
+                          الطابق {floor.floor_number} {floor.name_ar ? `- ${floor.name_ar}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     رقم الوحدة *

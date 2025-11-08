@@ -20,7 +20,6 @@
     "create-iraqi-payments": "ts-node src/scripts/create-iraqi-payments.ts",
     "cleanup-db": "ts-node src/scripts/cleanup-database.ts",
     "cleanup-mock": "ts-node src/scripts/cleanup-database.ts --mock-only",
-
     "test": "jest",
     "test:watch": "jest --watch",
     "lint": "eslint src/**/*.ts",
@@ -35,8 +34,11 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/multer": "^2.0.0",
     "@types/pdfkit": "^0.17.3",
     "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
@@ -45,6 +47,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
+    "multer": "^2.0.2",
     "pdfkit": "^0.17.2",
     "pg": "^8.11.3"
   },

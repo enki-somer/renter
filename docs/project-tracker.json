@@ -64,30 +64,30 @@
     },
     "phase2": {
       "name": "Rent Tracking Core",
-      "status": "completed",
+      "status": "pending",
       "startDate": "2025-09-26",
-      "completionDate": "2025-09-26",
-      "progress": 100,
+      "completionDate": null,
+      "progress": 0,
       "steps": {
         "payment_management": {
           "name": "Cash-only payment management system",
-          "status": "completed",
-          "description": "Simple cash payment collection with full/partial payment support"
+          "status": "pending",
+          "description": "Payment system to be implemented"
         },
         "payment_generation": {
           "name": "Automatic payment generation",
-          "status": "completed",
-          "description": "Monthly payment generation for active leases"
+          "status": "pending",
+          "description": "Payment system to be implemented"
         },
         "receipt_generation": {
           "name": "Receipt generation",
-          "status": "completed",
-          "description": "Arabic-supported cash receipts with transaction tracking"
+          "status": "pending",
+          "description": "Payment system to be implemented"
         },
         "payment_dashboard": {
           "name": "Payment dashboard & UI",
-          "status": "completed",
-          "description": "Complete payment management interface with Arabic support"
+          "status": "pending",
+          "description": "Payment system to be implemented"
         }
       }
     },
@@ -98,20 +98,15 @@
       "completionDate": null,
       "progress": 0,
       "steps": {
-        "carryover_review": {
-          "name": "Carryover system review and improvements",
-          "status": "in_progress",
-          "description": "Review, test, and improve the current carryover system implementation"
-        },
         "mobile_dashboard": {
-          "name": "Mobile-optimized payment dashboard",
+          "name": "Mobile-optimized dashboard",
           "status": "pending",
-          "description": "Touch-optimized dashboard with swipe gestures, offline indicators, and voice search for collectors"
+          "description": "Touch-optimized dashboard with swipe gestures, offline indicators, and voice search"
         },
         "field_collection": {
-          "name": "Field rent collection interface",
+          "name": "Field collection interface",
           "status": "pending",
-          "description": "Mobile interface with camera integration, GPS tracking, and instant receipt generation for field collection"
+          "description": "Mobile interface with camera integration, GPS tracking, and data collection features"
         },
         "offline_sync": {
           "name": "Full offline CRUD with background sync",
@@ -143,14 +138,14 @@
       "progress": 0,
       "steps": {
         "status_indicators": {
-          "name": "Payment status indicators",
+          "name": "Status indicators",
           "status": "pending",
-          "description": "Color-coded status (paid, due soon, overdue)"
+          "description": "Color-coded status indicators for leases and units"
         },
         "whatsapp_integration": {
           "name": "WhatsApp notifications",
           "status": "pending",
-          "description": "Automated rent reminders via WhatsApp"
+          "description": "Automated reminders and notifications via WhatsApp"
         },
         "push_notifications": {
           "name": "Push notifications",

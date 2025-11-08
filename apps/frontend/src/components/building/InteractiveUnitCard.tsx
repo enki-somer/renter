@@ -25,7 +25,6 @@ interface InteractiveUnitCardProps {
   onEditUnit?: (unit: Unit) => void;
   onMoreActions?: (unit: Unit) => void;
   onManageLease?: (unit: Unit, lease: any) => void;
-  onPaymentRecords?: (unit: Unit, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: Unit) => void;
 }
@@ -37,7 +36,6 @@ export default function InteractiveUnitCard({
   onEditUnit, 
   onMoreActions,
   onManageLease,
-  onPaymentRecords,
   onRenterDetails,
   onAddRenter
 }: InteractiveUnitCardProps) {

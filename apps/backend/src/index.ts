@@ -3,14 +3,19 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import path from 'path';
 
 // Import database connection and services
 import pool from './config/database';
 import { DatabaseService } from './services/database.service';
 import buildingRoutes from './routes/building.routes';
 import renterRoutes from './routes/renter.routes';
-import paymentRoutes from './routes/payment.routes';
+import collectorRoutes from './routes/collector.routes';
+import ownerRoutes from './routes/owner.routes';
+import authRoutes from './routes/auth.routes';
+import expenseRoutes from './routes/expense.routes';
 
 // Load environment variables
 dotenv.config();
@@ -42,9 +47,15 @@ if (process.env.NODE_ENV === 'production') {
   console.log('🚀 Rate limiting disabled in development mode');
 }
 
+// Cookie parser middleware
+app.use(cookieParser());
+
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Serve static files for uploaded expense receipts
+app.use('/uploads/expenses', express.static(path.join(process.cwd(), 'uploads', 'expenses')));
 
 // Logging middleware
 if (process.env.NODE_ENV !== 'production') {
@@ -81,9 +92,12 @@ app.get('/api/health', async (req, res) => {
 });
 
 // API routes
+app.use('/api', authRoutes);
 app.use('/api', buildingRoutes);
 app.use('/api', renterRoutes);
-app.use('/api', paymentRoutes);
+app.use('/api', collectorRoutes);
+app.use('/api', ownerRoutes);
+app.use('/api', expenseRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

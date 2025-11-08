@@ -71,6 +71,10 @@ export class ContractService {
         rent_type_ar: lease.rent_type_ar,
         security_deposit: lease.security_deposit,
         payment_day: lease.payment_day,
+        payment_type: lease.payment_type || 'basic',
+        promotional_rent_amount: lease.promotional_rent_amount || undefined,
+        promotional_period_months: lease.promotional_period_months || undefined,
+        regular_rent_amount: lease.regular_rent_amount || lease.rent_amount,
       },
       dates: {
         lease_start_date: lease.lease_start_date,

@@ -11,13 +11,14 @@ import {
   CreateUnitRequest,
   UpdateUnitRequest,
 } from '../types';
+import { OwnerService } from './owner.service';
 
 export class BuildingService {
   // Building CRUD operations
   static async createBuilding(data: CreateBuildingRequest): Promise<Building> {
     const query = `
-      INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, description, description_ar)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *
     `;
     
@@ -27,6 +28,7 @@ export class BuildingService {
       data.address || null,
       data.address_ar || null,
       data.total_floors,
+      data.total_area_sqm || null,
       data.description || null,
       data.description_ar || null,
     ];
@@ -311,12 +313,26 @@ export class BuildingService {
     return result.rows[0];
   }
 
-  static async getUnitsByFloorId(floorId: string): Promise<Unit[]> {
-    const query = `
-      SELECT * FROM units 
-      WHERE floor_id = $1
-      ORDER BY unit_number ASC
-    `;
+  static async getUnitsByFloorId(floorId: string, availableOnly: boolean = false): Promise<Unit[]> {
+    let query: string;
+    
+    if (availableOnly) {
+      // Only return units that don't have active leases
+      query = `
+        SELECT u.* 
+        FROM units u
+        LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
+        WHERE u.floor_id = $1 AND l.id IS NULL
+        ORDER BY u.unit_number ASC
+      `;
+    } else {
+      // Return all units
+      query = `
+        SELECT * FROM units 
+        WHERE floor_id = $1
+        ORDER BY unit_number ASC
+      `;
+    }
     
     const result = await DatabaseService.query<Unit>(query, [floorId]);
     return result.rows;
@@ -369,7 +385,7 @@ export class BuildingService {
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Bulk creation method for wizard
+  // Bulk creation method for wizard (owners are now created separately)
   static async createCompleteBuilding(buildingData: CreateBuildingRequest, floorsData: any[]): Promise<BuildingWithFloors> {
     const client = await DatabaseService.getClient();
     
@@ -378,8 +394,8 @@ export class BuildingService {
       
       // 1. Create building
       const buildingQuery = `
-        INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, description, description_ar)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         RETURNING *
       `;
       
@@ -389,6 +405,7 @@ export class BuildingService {
         buildingData.address || null,
         buildingData.address_ar || null,
         buildingData.total_floors,
+        buildingData.total_area_sqm || null,
         buildingData.description || null,
         buildingData.description_ar || null,
       ];

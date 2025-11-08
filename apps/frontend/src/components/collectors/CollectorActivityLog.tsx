@@ -1,0 +1,220 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { collectorApi } from '../../lib/api';
+import { Card } from '../ui/card';
+import { Receipt, DollarSign, Clock, CheckCircle, XCircle, Building2, User } from 'lucide-react';
+import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
+import { CollectorActivity } from '../../types';
+
+interface CollectorActivityLogProps {
+  collectorId: string;
+  month: number;
+  year: number;
+}
+
+export default function CollectorActivityLog({
+  collectorId,
+  month,
+  year,
+}: CollectorActivityLogProps) {
+  const { data: activities = [], isLoading } = useQuery<CollectorActivity[]>({
+    queryKey: ['collector-activities', collectorId, month, year],
+    queryFn: () => collectorApi.getCollectorActivities(collectorId, month, year),
+  });
+
+  const formatCurrency = (amount: number | undefined): string => {
+    if (amount === undefined || amount === null) return '0';
+    return amount.toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+  };
+
+  const formatDateTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleString('ar-IQ', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'collection':
+        return <Receipt className="w-5 h-5 text-green-600" />;
+      case 'expense':
+        return <DollarSign className="w-5 h-5 text-blue-600" />;
+      default:
+        return <Clock className="w-5 h-5 text-gray-600" />;
+    }
+  };
+
+  const getActivityColor = (type: string, status?: string) => {
+    if (type === 'collection') {
+      return 'border-green-200 bg-green-50';
+    }
+    if (type === 'expense') {
+      if (status === 'approved') return 'border-green-200 bg-green-50';
+      if (status === 'rejected') return 'border-red-200 bg-red-50';
+      return 'border-yellow-200 bg-yellow-50';
+    }
+    return 'border-gray-200 bg-gray-50';
+  };
+
+  if (isLoading) {
+    return <FullPageLoading text="جاري تحميل سجل الأنشطة..." />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {activities.length === 0 ? (
+        <Card className="p-12 text-center">
+          <Clock className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+          <h3 className="text-lg font-semibold text-gray-800 mb-2">لا توجد أنشطة</h3>
+          <p className="text-gray-600">لا توجد أنشطة مسجلة لهذا المحصل في الفترة المحددة</p>
+        </Card>
+      ) : (
+        <div className="relative">
+          {/* Timeline line */}
+          <div className="absolute right-6 top-0 bottom-0 w-0.5 bg-gray-200" />
+
+          <div className="space-y-6">
+            {activities.map((activity, index) => (
+              <div key={activity.id} className="relative flex items-start gap-4">
+                {/* Timeline dot */}
+                <div className="relative z-10 flex-shrink-0">
+                  <div
+                    className={`w-12 h-12 rounded-full flex items-center justify-center border-2 ${
+                      activity.type === 'collection'
+                        ? 'bg-green-100 border-green-400'
+                        : activity.type === 'expense'
+                        ? activity.details.status === 'approved'
+                          ? 'bg-green-100 border-green-400'
+                          : activity.details.status === 'rejected'
+                          ? 'bg-red-100 border-red-400'
+                          : 'bg-yellow-100 border-yellow-400'
+                        : 'bg-gray-100 border-gray-400'
+                    }`}
+                  >
+                    {getActivityIcon(activity.type)}
+                  </div>
+                </div>
+
+                {/* Activity card */}
+                <Card
+                  className={`flex-1 p-4 border-2 ${getActivityColor(
+                    activity.type,
+                    activity.details.status
+                  )}`}
+                >
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-gray-900 mb-1">{activity.action_ar}</h4>
+                      <p className="text-sm text-gray-600">{formatDateTime(activity.timestamp)}</p>
+                    </div>
+                  </div>
+
+                  {/* Activity details */}
+                  <div className="mt-3 space-y-2">
+                    {activity.type === 'collection' && (
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        {activity.details.receipt_number && (
+                          <div>
+                            <span className="text-gray-600">رقم الإيصال:</span>{' '}
+                            <span className="font-medium">{activity.details.receipt_number}</span>
+                          </div>
+                        )}
+                        {activity.details.amount && (
+                          <div>
+                            <span className="text-gray-600">المبلغ:</span>{' '}
+                            <span className="font-medium text-green-700">
+                              {formatCurrency(activity.details.amount)} دينار
+                            </span>
+                          </div>
+                        )}
+                        {activity.details.payment_method && (
+                          <div>
+                            <span className="text-gray-600">طريقة الدفع:</span>{' '}
+                            <span className="font-medium">{activity.details.payment_method}</span>
+                          </div>
+                        )}
+                        {activity.details.building_name_ar && (
+                          <div className="flex items-center gap-1">
+                            <Building2 className="w-4 h-4 text-gray-400" />
+                            <span className="text-gray-600">{activity.details.building_name_ar}</span>
+                          </div>
+                        )}
+                        {activity.details.unit_number && (
+                          <div>
+                            <span className="text-gray-600">الوحدة:</span>{' '}
+                            <span className="font-medium">{activity.details.unit_number}</span>
+                          </div>
+                        )}
+                        {activity.details.renter_name && (
+                          <div className="flex items-center gap-1">
+                            <User className="w-4 h-4 text-gray-400" />
+                            <span className="text-gray-600">{activity.details.renter_name}</span>
+                          </div>
+                        )}
+                        {activity.details.notes && (
+                          <div className="col-span-2">
+                            <span className="text-gray-600">ملاحظات:</span>{' '}
+                            <span className="font-medium">{activity.details.notes}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {activity.type === 'expense' && (
+                      <div className="space-y-2 text-sm">
+                        {activity.details.amount && (
+                          <div>
+                            <span className="text-gray-600">المبلغ:</span>{' '}
+                            <span className="font-medium text-blue-700">
+                              {formatCurrency(activity.details.amount)} دينار
+                            </span>
+                          </div>
+                        )}
+                        {activity.details.description && (
+                          <div>
+                            <span className="text-gray-600">الوصف:</span>{' '}
+                            <span className="font-medium">{activity.details.description}</span>
+                          </div>
+                        )}
+                        {activity.details.status && (
+                          <div>
+                            <span className="text-gray-600">الحالة:</span>{' '}
+                            <span
+                              className={`font-medium ${
+                                activity.details.status === 'approved'
+                                  ? 'text-green-700'
+                                  : activity.details.status === 'rejected'
+                                  ? 'text-red-700'
+                                  : 'text-yellow-700'
+                              }`}
+                            >
+                              {activity.details.status === 'approved'
+                                ? 'معتمد'
+                                : activity.details.status === 'rejected'
+                                ? 'مرفوض'
+                                : 'قيد المراجعة'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

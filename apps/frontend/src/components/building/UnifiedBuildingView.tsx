@@ -37,7 +37,6 @@ interface UnifiedBuildingViewProps {
   onEditUnit?: (unit: Unit) => void;
   onMoreUnitActions?: (unit: Unit) => void;
   onManageLease?: (unit: Unit, lease: any) => void;
-  onPaymentRecords?: (unit: Unit, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
 }
 
@@ -53,7 +52,6 @@ export default function UnifiedBuildingView({
   onEditUnit,
   onMoreUnitActions,
   onManageLease,
-  onPaymentRecords,
   onRenterDetails
 }: UnifiedBuildingViewProps) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -318,7 +316,6 @@ export default function UnifiedBuildingView({
               onEditUnit={onEditUnit}
               onMoreUnitActions={onMoreUnitActions}
               onManageLease={onManageLease}
-              onPaymentRecords={onPaymentRecords}
               onRenterDetails={onRenterDetails}
             />
           ))}

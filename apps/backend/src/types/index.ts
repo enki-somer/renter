@@ -7,6 +7,7 @@ export interface Building {
   address?: string;
   address_ar?: string;
   total_floors: number;
+  total_area_sqm?: number;
   description?: string;
   description_ar?: string;
   created_at: Date;
@@ -100,86 +101,14 @@ export interface Lease {
   contract_file?: string;
   notes?: string;
   notes_ar?: string;
+  payment_type?: 'basic' | 'promotional';
+  promotional_rent_amount?: number;
+  promotional_period_months?: number;
+  regular_rent_amount?: number;
   created_at: Date;
   updated_at: Date;
 }
 
-export interface CarryoverBreakdown {
-  paymentId: string;
-  periodStart: string;
-  periodEnd: string;
-  baseAmount: number;
-  paidAmount: number;
-  unpaidAmount: number;
-}
-
-export interface Payment {
-  id: string;
-  lease_id: string;
-  amount: number;
-  payment_type: 'rent' | 'deposit' | 'penalty';
-  payment_type_ar: string;
-  payment_method: 'cash' | 'bank_transfer' | 'check';
-  payment_method_ar: string;
-  payment_date: Date;
-  due_date: Date;
-  period_start: Date;
-  period_end: Date;
-  status: 'pending' | 'paid' | 'partial' | 'overdue' | 'partial_overdue';
-  status_ar: string;
-  paid_amount: number;
-  balance: number;
-  // Carryover fields for overdue rental management
-  carryover_amount: number;
-  carryover_from_payment_id?: string;
-  total_amount: number;
-  receipt_number?: string;
-  notes?: string;
-  notes_ar?: string;
-  created_at: Date;
-  updated_at: Date;
-}
-
-export interface Receipt {
-  id: string;
-  payment_id: string;
-  receipt_number: string;
-  receipt_type: 'payment' | 'refund';
-  amount: number;
-  collector_name?: string;
-  collector_name_ar?: string;
-  issued_date: Date;
-  printed_copies: number;
-  receipt_data: any; // JSONB data
-  created_at: Date;
-}
-
-export interface PaymentTransaction {
-  id: string;
-  payment_id: string;
-  receipt_id?: string;
-  amount: number;
-  transaction_date: Date;
-  payment_method: 'cash' | 'bank_transfer' | 'check';
-  payment_method_ar: string;
-  collector_name?: string;
-  notes?: string;
-  notes_ar?: string;
-  created_at: Date;
-}
-
-export interface CarryoverHistory {
-  id: string;
-  from_payment_id: string;
-  to_payment_id: string;
-  carryover_amount: number;
-  carryover_date: Date;
-  reason: string;
-  reason_ar: string;
-  notes?: string;
-  notes_ar?: string;
-  created_at: Date;
-}
 
 // Contract-related types
 export interface ContractData {
@@ -209,6 +138,10 @@ export interface ContractData {
     rent_type_ar: string;
     security_deposit?: number;
     payment_day: number;
+    payment_type?: 'basic' | 'promotional';
+    promotional_rent_amount?: number;
+    promotional_period_months?: number;
+    regular_rent_amount?: number;
   };
   dates: {
     lease_start_date: string;
@@ -232,6 +165,7 @@ export interface CreateBuildingRequest {
   address?: string;
   address_ar?: string;
   total_floors: number;
+  total_area_sqm?: number;
   description?: string;
   description_ar?: string;
 }
@@ -301,31 +235,14 @@ export interface CreateLeaseRequest {
   contract_file?: string;
   notes?: string;
   notes_ar?: string;
+  payment_type?: 'basic' | 'promotional';
+  promotional_rent_amount?: number;
+  promotional_period_months?: number;
+  regular_rent_amount?: number;
 }
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}
 
-// Payment request types
-export interface CreatePaymentRequest {
-  lease_id: string;
-  amount: number;
-  payment_type?: 'rent' | 'deposit' | 'penalty';
-  payment_type_ar?: string;
-  due_date: string; // ISO date string
-  period_start: string; // ISO date string
-  period_end: string; // ISO date string
-  notes?: string;
-  notes_ar?: string;
-}
-
-export interface UpdatePaymentRequest extends Partial<Omit<CreatePaymentRequest, 'lease_id'>> {}
-
-export interface CollectPaymentRequest {
-  payment_id: string;
-  amount_paid: number;
-  collector_name: string;
-  notes?: string;
-}
 
 // API Response types
 export interface ApiResponse<T = any> {
@@ -367,9 +284,173 @@ export interface LeaseWithRenter extends Lease {
   unit: Unit;
 }
 
-export interface PaymentWithDetails extends Payment {
-  lease: LeaseWithRenter;
-  transactions: PaymentTransaction[];
-  receipts: Receipt[];
-  carryover_breakdown?: CarryoverBreakdown[];
+// User and Collector types
+export type UserRole = 'admin' | 'collector' | 'owner';
+
+export interface User {
+  id: string;
+  email_or_phone: string;
+  password_hash?: string; // Only included when creating/updating, never in responses
+  role: UserRole;
+  status: 'active' | 'inactive';
+  name?: string;
+  phone?: string;
+  created_at: Date;
+  updated_at: Date;
 }
+
+export interface Collector extends User {
+  role: 'collector';
+  buildings?: Building[];
+  units?: UnitWithRenter[];
+  owners?: Array<{ id: string; name: string }>;
+  total_collections_amount?: number;
+  total_collections_count?: number;
+  total_expected_collection?: number;
+}
+
+export interface OwnerBuilding {
+  building: Building;
+  owner_area_sqm: number;
+  share_percentage: number;
+}
+
+export interface Owner extends User {
+  role: 'owner';
+  username?: string;
+  buildings?: Building[];
+  owner_buildings?: OwnerBuilding[];
+}
+
+export interface OwnerWithBuildings extends Owner {
+  owner_buildings: OwnerBuilding[];
+  total_area_owned?: number;
+  total_buildings_count?: number;
+  total_collections_share?: number;
+  total_expenses_share?: number;
+  net_amount?: number;
+}
+
+export interface UnitWithRenter extends Unit {
+  building_name_ar?: string;
+  floor_number?: number;
+  renter?: Renter;
+  lease?: Lease;
+  payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null;
+  advance_payment_info?: {
+    advance_period_months?: number;
+    advance_start_month?: number;
+    advance_start_year?: number;
+    original_payment_date?: Date;
+  };
+}
+
+export interface CreateCollectorRequest {
+  name: string;
+  phone?: string;
+  username: string; // email_or_phone
+  password: string;
+  building_ids?: string[];
+}
+
+export interface UpdateCollectorRequest {
+  name?: string;
+  phone?: string;
+  username?: string;
+  password?: string;
+  status?: 'active' | 'inactive';
+}
+
+export interface AssignBuildingsRequest {
+  building_ids: string[];
+}
+
+export interface CreateOwnerRequest {
+  name: string;
+  phone?: string;
+  username: string; // email_or_phone
+  password: string;
+}
+
+export interface UpdateOwnerRequest {
+  name?: string;
+  phone?: string;
+  username?: string;
+  password?: string;
+  status?: 'active' | 'inactive';
+}
+
+export interface LinkOwnerToBuildingRequest {
+  building_id: string;
+  owner_area_sqm: number;
+}
+
+export interface UpdateOwnerBuildingAreaRequest {
+  owner_area_sqm: number;
+}
+
+// Payment collection types
+export interface RecordCollectionRequest {
+  lease_id: string;
+  amount: number;
+  payment_method: 'cash' | 'bank_transfer' | 'check';
+  period_month: number;
+  period_year: number;
+  notes?: string;
+  is_advance_payment?: boolean;
+  advance_period_months?: number;
+  advance_start_month?: number;
+  advance_start_year?: number;
+}
+
+export interface CollectorDashboardResponse {
+  stats: {
+    total_expected_collection: number;
+    total_collected_amount: number;
+    remaining_amount: number;
+    collection_count: number;
+  };
+  units: UnitWithRenter[];
+}
+
+// Expense Receipt types
+export interface ExpenseReceipt {
+  id: string;
+  collector_id: string;
+  building_id?: string;
+  amount: number;
+  description?: string;
+  description_ar?: string;
+  receipt_file_url: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewed_by?: string;
+  reviewed_at?: Date;
+  review_notes?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface ExpenseReceiptWithCollector extends ExpenseReceipt {
+  collector?: {
+    id: string;
+    name: string;
+  };
+  reviewer?: {
+    id: string;
+    name: string;
+  };
+}
+
+export interface CreateExpenseReceiptRequest {
+  amount: number;
+  building_id?: string;
+  description?: string;
+  description_ar?: string;
+  receipt_file?: any; // File will be handled by multer middleware
+}
+
+export interface UpdateExpenseStatusRequest {
+  status: 'approved' | 'rejected';
+  review_notes?: string;
+}
+

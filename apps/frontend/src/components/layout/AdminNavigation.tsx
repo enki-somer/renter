@@ -1,19 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   Building2, 
   Users, 
-  Receipt, 
   BarChart3, 
   Home,
   Menu,
   X,
-  Sparkles
+  Sparkles,
+  LogOut
 } from 'lucide-react';
 import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { toast } from 'sonner';
 
 interface NavigationItem {
   name: string;
@@ -52,12 +54,20 @@ const navigationItems: NavigationItem[] = [
     gradient: 'from-violet-500 to-purple-500'
   },
   {
-    name: 'المدفوعات',
-    name_en: 'Payments',
-    href: '/payments',
-    icon: Receipt,
-    description: 'تحصيل الإيجارات والمدفوعات',
-    gradient: 'from-amber-500 to-orange-500'
+    name: 'المحصلين',
+    name_en: 'Collectors',
+    href: '/collectors',
+    icon: Users,
+    description: 'إدارة المحصلين',
+    gradient: 'from-violet-500 to-purple-500'
+  },
+  {
+    name: 'الملاك',
+    name_en: 'Owners',
+    href: '/owners',
+    icon: Users,
+    description: 'إدارة الملاك',
+    gradient: 'from-emerald-500 to-teal-500'
   },
   {
     name: 'التقارير',
@@ -72,7 +82,18 @@ const navigationItems: NavigationItem[] = [
 
 export default function AdminNavigation() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success('تم تسجيل الخروج بنجاح');
+    } catch (error) {
+      toast.error('فشل تسجيل الخروج');
+    }
+  };
 
   return (
     <>
@@ -120,6 +141,24 @@ export default function AdminNavigation() {
                 <span className="text-sm text-gray-300 font-medium mt-1">
                   Legal Consulting and Services Co
                 </span>
+              </div>
+              
+              {/* User Info and Logout */}
+              <div className="flex items-center gap-4 ml-8">
+                {user && (
+                  <div className="text-right text-sm">
+                    <div className="text-white font-medium">{user.name || user.email_or_phone}</div>
+                    <div className="text-gray-300 text-xs">{user.role === 'admin' ? 'مدير' : user.role === 'collector' ? 'محصل' : 'مالك'}</div>
+                  </div>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200"
+                  title="تسجيل الخروج"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden xl:inline">تسجيل الخروج</span>
+                </button>
               </div>
             </div>
             

@@ -105,3 +105,6 @@ Thumbs.db
 
 # Turbo
 .turbo
+
+# Mobile app (excluded from build and git)
+apps/mobile/

@@ -1,0 +1,214 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Users } from 'lucide-react';
+import { collectorApi, buildingApi } from '../../lib/api';
+import { Collector, Building } from '../../types';
+import { Button } from '../../components/ui/button';
+import AdminLayout from '../../components/layout/AdminLayout';
+import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
+import CollectorForm from '../../components/forms/CollectorForm';
+import CollectorMasterList from '../../components/collectors/CollectorMasterList';
+import CollectorDetailView from '../../components/collectors/CollectorDetailView';
+import { toast } from 'sonner';
+
+export default function CollectorsPage() {
+  const queryClient = useQueryClient();
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingCollector, setEditingCollector] = useState<Collector | null>(null);
+  const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
+  const [selectedCollectorId, setSelectedCollectorId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Get current month/year for default filter
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+
+  // Fetch collectors with month/year filter
+  const { data: collectors = [], isLoading, error } = useQuery({
+    queryKey: ['collectors', selectedMonth, selectedYear],
+    queryFn: () => collectorApi.getAll(selectedMonth, selectedYear),
+  });
+
+  // Fetch buildings for building assignment modal
+  const { data: buildings = [] } = useQuery({
+    queryKey: ['buildings'],
+    queryFn: buildingApi.getAll,
+  });
+
+  // Get selected collector
+  const selectedCollector = collectors.find((c) => c.id === selectedCollectorId) || null;
+
+  const handleSelectCollector = (collectorId: string) => {
+    setSelectedCollectorId(collectorId);
+  };
+
+  const handleEdit = (collector: Collector) => {
+    setEditingCollector(collector);
+    setShowCreateForm(true);
+  };
+
+  const handleManageBuildings = (collector: Collector) => {
+    setManagingBuildings(collector);
+  };
+
+  const handleAssignBuildings = async (buildingIds: string[]) => {
+    if (!managingBuildings) return;
+
+    try {
+      await collectorApi.assignBuildings(managingBuildings.id, buildingIds);
+      queryClient.invalidateQueries({ queryKey: ['collectors'] });
+      toast.success('تم تحديث المباني المخصصة بنجاح');
+      // Update local state to reflect changes immediately
+      setManagingBuildings({
+        ...managingBuildings,
+        buildings: buildings.filter((b) => buildingIds.includes(b.id)),
+      });
+    } catch (error: any) {
+      console.error('Error assigning buildings:', error);
+      toast.error(error.response?.data?.message_ar || 'فشل في تحديث المباني');
+    }
+  };
+
+  if (isLoading) {
+    return <FullPageLoading text="جاري تحميل المحصلين..." />;
+  }
+
+  if (error) {
+    return <FullPageLoading text="جاري إعادة المحاولة..." />;
+  }
+
+  return (
+    <AdminLayout>
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-gray-800 to-gray-900 shadow-2xl border-b-4 border-primary">
+          <div className="max-w-full mx-auto px-6 py-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center ml-4 shadow-lg">
+                  <Users className="w-8 h-8 text-white" />
+                </div>
+                <div>
+                  <h1 className="text-3xl font-bold text-white">لوحة تحكم المحصلين</h1>
+                  <p className="text-gray-300 mt-1 text-lg">
+                    إدارة المحصلين والمباني المخصصة والأنشطة
+                  </p>
+                </div>
+              </div>
+              <Button
+                onClick={() => setShowCreateForm(true)}
+                className="bg-primary hover:bg-primary/90 text-white"
+              >
+                <Plus className="w-5 h-5 ml-2" />
+                إضافة محصل
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content - Master-Detail Layout */}
+        <div className="flex h-[calc(100vh-140px)] overflow-hidden">
+          {/* Left Panel - Collector List */}
+          <CollectorMasterList
+            collectors={collectors}
+            selectedCollectorId={selectedCollectorId}
+            onSelectCollector={handleSelectCollector}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+          />
+
+          {/* Right Panel - Detail View */}
+          <CollectorDetailView
+            collector={selectedCollector}
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+            onMonthChange={setSelectedMonth}
+            onYearChange={setSelectedYear}
+          />
+        </div>
+
+        {/* Create/Edit Collector Modal */}
+        {(showCreateForm || editingCollector) && (
+          <CollectorForm
+            collector={editingCollector || undefined}
+            onClose={() => {
+              setShowCreateForm(false);
+              setEditingCollector(null);
+            }}
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ['collectors'] });
+              setShowCreateForm(false);
+              setEditingCollector(null);
+            }}
+          />
+        )}
+
+        {/* Manage Buildings Modal */}
+        {managingBuildings && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="w-full max-w-md bg-white rounded-lg shadow-xl">
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    إدارة مباني {managingBuildings.name}
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setManagingBuildings(null)}
+                    className="h-8 w-8 p-0"
+                  >
+                    <Plus className="h-4 w-4 rotate-45" />
+                  </Button>
+                </div>
+
+                <div className="space-y-4 max-h-96 overflow-y-auto">
+                  {buildings.length === 0 ? (
+                    <p className="text-gray-500 text-sm text-center py-4">لا توجد مباني متاحة</p>
+                  ) : (
+                    buildings.map((building) => {
+                      const isAssigned = managingBuildings.buildings?.some(
+                        (b) => b.id === building.id
+                      );
+                      return (
+                        <label
+                          key={building.id}
+                          className="flex items-center gap-3 p-3 hover:bg-gray-100 rounded cursor-pointer border border-gray-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isAssigned}
+                            onChange={async () => {
+                              const currentIds = managingBuildings.buildings?.map((b) => b.id) || [];
+                              const newIds = isAssigned
+                                ? currentIds.filter((id) => id !== building.id)
+                                : [...currentIds, building.id];
+                              await handleAssignBuildings(newIds);
+                            }}
+                            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                          />
+                          <span className="text-sm text-gray-700 flex-1">{building.name_ar}</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="mt-6 flex justify-end">
+                  <Button variant="outline" onClick={() => setManagingBuildings(null)}>
+                    إغلاق
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </AdminLayout>
+  );
+}

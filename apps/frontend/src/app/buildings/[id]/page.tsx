@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { buildingApi, unitApi, leaseApi } from '../../../lib/api';
+import { buildingApi, unitApi, leaseApi, floorApi } from '../../../lib/api';
 import { Building, Floor, Unit } from '../../../types';
 import { Button } from '../../../components/ui/button';
 import AdminLayout from '../../../components/layout/AdminLayout';
@@ -12,9 +12,11 @@ import UnifiedBuildingView from '../../../components/building/UnifiedBuildingVie
 import UnitDetailsModal from '../../../components/building/UnitDetailsModal';
 import UnitFormModal from '../../../components/building/UnitFormModal';
 import BuildingSettingsModal from '../../../components/building/BuildingSettingsModal';
+import FloorFormModal from '../../../components/building/FloorFormModal';
 import RenterSelectionModal from '../../../components/building/RenterSelectionModal';
 import LeaseForm from '../../../components/forms/LeaseForm';
 import { ArrowLeft, X } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function BuildingDetailPage() {
   const params = useParams();
@@ -28,9 +30,11 @@ export default function BuildingDetailPage() {
   const [showBuildingSettings, setShowBuildingSettings] = useState(false);
   const [showRenterSelection, setShowRenterSelection] = useState(false);
   const [showLeaseForm, setShowLeaseForm] = useState(false);
+  const [showFloorForm, setShowFloorForm] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
   const [selectedRenter, setSelectedRenter] = useState<any>(null);
   const [selectedFloorId, setSelectedFloorId] = useState<string | null>(null);
+  const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
 
   // Fetch building with details
   const { data: building, isLoading, error } = useQuery({
@@ -49,14 +53,84 @@ export default function BuildingDetailPage() {
     staleTime: 0,
   });
 
+  // Create floor mutation
+  const createFloorMutation = useMutation({
+    mutationFn: (data: any) => floorApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      setShowFloorForm(false);
+      setSelectedFloor(null);
+      toast.success('تم إنشاء الطابق بنجاح', {
+        description: 'تم إضافة الطابق الجديد',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في إنشاء الطابق', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Update floor mutation
+  const updateFloorMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      floorApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      setShowFloorForm(false);
+      setSelectedFloor(null);
+      toast.success('تم تحديث الطابق بنجاح', {
+        description: 'تم حفظ التغييرات على بيانات الطابق',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في تحديث الطابق', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Create unit mutation
+  const createUnitMutation = useMutation({
+    mutationFn: (data: any) => unitApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
+      setShowUnitForm(false);
+      setSelectedUnit(null);
+      setSelectedFloorId(null);
+      toast.success('تم إنشاء الوحدة بنجاح', {
+        description: 'تم إضافة الوحدة الجديدة',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في إنشاء الوحدة', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
   // Update unit mutation
   const updateUnitMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Unit> }) => 
       unitApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
       setShowUnitForm(false);
       setSelectedUnit(null);
+      toast.success('تم تحديث الوحدة بنجاح', {
+        description: 'تم حفظ التغييرات على بيانات الوحدة',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في تحديث الوحدة', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
     },
   });
 
@@ -66,6 +140,9 @@ export default function BuildingDetailPage() {
       buildingApi.update(buildingId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
       setShowBuildingSettings(false);
     },
   });
@@ -93,6 +170,7 @@ export default function BuildingDetailPage() {
       id: occupiedUnitData.lease_id,
       unit_id: occupiedUnitData.id,
       renter_id: occupiedUnitData.renter_id,
+      building_id: buildingId, // Add building_id
       rent_amount: occupiedUnitData.rent_amount,
       rent_type: occupiedUnitData.rent_type,
       rent_type_ar: occupiedUnitData.rent_type_ar,
@@ -141,23 +219,166 @@ export default function BuildingDetailPage() {
       });
     } else {
       // Create new unit
-      console.log('Create new unit:', unitData, 'for floor:', selectedFloorId);
-      // TODO: Implement create unit functionality
+      const floorId = (unitData as any).floor_id || selectedFloorId;
+      if (!floorId) {
+        toast.error('خطأ', {
+          description: 'يرجى تحديد الطابق للوحدة الجديدة',
+        });
+        return;
+      }
+      
+      // Find the floor to get building_id
+      const floor = building?.floors?.find(f => f.id === floorId);
+      if (!floor) {
+        toast.error('خطأ', {
+          description: 'لم يتم العثور على الطابق المحدد',
+        });
+        return;
+      }
+      
+      createUnitMutation.mutate({
+        ...unitData,
+        floor_id: floorId,
+        building_id: buildingId,
+      });
     }
   };
 
-  const handleBuildingSettingsSubmit = (buildingData: Partial<Building>) => {
-    updateBuildingMutation.mutate(buildingData);
+  const handleBuildingSettingsSubmit = async (data: {
+    building: Partial<Building>;
+    floors: Array<{
+      id?: string;
+      floor_number: number;
+      name_ar: string;
+      total_units: number;
+      units: Array<{
+        id?: string;
+        unit_number: string;
+        unit_type: 'apartment' | 'shop' | 'office';
+        unit_type_ar: string;
+        area_sqm?: number;
+        bedrooms?: number;
+        bathrooms?: number;
+        description?: string;
+        description_ar?: string;
+      }>;
+    }>;
+  }) => {
+    try {
+      // 1. Update building info
+      await updateBuildingMutation.mutateAsync(data.building);
+
+      // 2. Sync floors and units
+      const existingFloorIds = new Set(floors.map(f => f.id).filter(Boolean));
+      const newFloorIds = new Set(data.floors.map(f => f.id).filter(Boolean) as string[]);
+      
+      // Delete floors that were removed
+      for (const floor of floors) {
+        if (floor.id && !newFloorIds.has(floor.id)) {
+          await floorApi.delete(floor.id);
+        }
+      }
+
+      // Process each floor
+      for (const floorData of data.floors) {
+        if (floorData.id) {
+          // Update existing floor
+          await floorApi.update(floorData.id, {
+            floor_number: floorData.floor_number,
+            name_ar: floorData.name_ar,
+            total_units: floorData.total_units,
+          });
+
+          // Sync units for this floor
+          const existingUnits = units.filter(u => u.floor_id === floorData.id);
+          const existingUnitIds = new Set(existingUnits.map(u => u.id));
+          const newUnitIds = new Set(floorData.units.map(u => u.id).filter(Boolean) as string[]);
+
+          // Delete units that were removed
+          for (const unit of existingUnits) {
+            if (!newUnitIds.has(unit.id)) {
+              await unitApi.delete(unit.id);
+            }
+          }
+
+          // Update or create units
+          for (const unitData of floorData.units) {
+            if (unitData.id) {
+              // Update existing unit
+              await unitApi.update(unitData.id, {
+                unit_number: unitData.unit_number,
+                unit_type: unitData.unit_type,
+                unit_type_ar: unitData.unit_type_ar,
+                area_sqm: unitData.area_sqm,
+                bedrooms: unitData.bedrooms,
+                bathrooms: unitData.bathrooms,
+                description: unitData.description,
+                description_ar: unitData.description_ar,
+              });
+            } else {
+              // Create new unit
+              await unitApi.create({
+                floor_id: floorData.id,
+                building_id: buildingId,
+                unit_number: unitData.unit_number,
+                unit_type: unitData.unit_type,
+                unit_type_ar: unitData.unit_type_ar,
+                area_sqm: unitData.area_sqm,
+                bedrooms: unitData.bedrooms,
+                bathrooms: unitData.bathrooms,
+                description: unitData.description,
+                description_ar: unitData.description_ar,
+              });
+            }
+          }
+        } else {
+          // Create new floor
+          const newFloor = await floorApi.create({
+            building_id: buildingId,
+            floor_number: floorData.floor_number,
+            name_ar: floorData.name_ar,
+            total_units: floorData.total_units,
+          });
+
+          // Create units for new floor
+          for (const unitData of floorData.units) {
+            await unitApi.create({
+              floor_id: newFloor.id,
+              building_id: buildingId,
+              unit_number: unitData.unit_number,
+              unit_type: unitData.unit_type,
+              unit_type_ar: unitData.unit_type_ar,
+              area_sqm: unitData.area_sqm,
+              bedrooms: unitData.bedrooms,
+              bathrooms: unitData.bathrooms,
+              description: unitData.description,
+              description_ar: unitData.description_ar,
+            });
+          }
+        }
+      }
+
+      // Invalidate all queries to refresh UI
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
+      queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+
+      toast.success('تم تحديث المبنى بنجاح', {
+        description: 'تم حفظ جميع التغييرات على المبنى والطوابق والوحدات',
+      });
+    } catch (error: any) {
+      toast.error('فشل في تحديث المبنى', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+      throw error;
+    }
   };
 
   const handleManageLease = (unit: Unit, lease: any) => {
     console.log('Manage lease for unit:', unit.id, 'lease:', lease.id);
     // TODO: Implement lease management
-  };
-
-  const handlePaymentRecords = (unit: Unit, lease: any) => {
-    console.log('View payment records for unit:', unit.id, 'lease:', lease.id);
-    // TODO: Implement payment records view
   };
 
   const handleRenterDetails = (renter: any) => {
@@ -185,8 +406,24 @@ export default function BuildingDetailPage() {
   };
 
   const handleFloorSettings = (floorId: string) => {
-    console.log('Floor settings for floor:', floorId);
-    // TODO: Implement floor settings
+    const floor = building?.floors?.find(f => f.id === floorId);
+    if (floor) {
+      setSelectedFloor(floor);
+      setShowFloorForm(true);
+    }
+  };
+
+  const handleFloorFormSubmit = (floorData: any) => {
+    if (selectedFloor) {
+      // Update existing floor
+      updateFloorMutation.mutate({
+        id: selectedFloor.id,
+        data: floorData
+      });
+    } else {
+      // Create new floor
+      createFloorMutation.mutate(floorData);
+    }
   };
 
   if (isLoading) {
@@ -270,7 +507,6 @@ export default function BuildingDetailPage() {
             onEditUnit={handleEditUnit}
             onMoreUnitActions={handleMoreUnitActions}
             onManageLease={handleManageLease}
-            onPaymentRecords={handlePaymentRecords}
             onRenterDetails={handleRenterDetails}
           />
           </div>
@@ -289,7 +525,6 @@ export default function BuildingDetailPage() {
                 setSelectedUnit(null);
               }}
               onManageLease={handleManageLease}
-              onPaymentRecords={handlePaymentRecords}
               onRenterDetails={handleRenterDetails}
             />
           );
@@ -298,6 +533,8 @@ export default function BuildingDetailPage() {
         {showUnitForm && (
           <UnitFormModal
             unit={selectedUnit || undefined}
+            floors={building?.floors || []}
+            selectedFloorId={selectedFloorId}
             isOpen={showUnitForm}
             onClose={() => {
               setShowUnitForm(false);
@@ -305,17 +542,34 @@ export default function BuildingDetailPage() {
               setSelectedFloorId(null);
             }}
             onSubmit={handleUnitFormSubmit}
-            isLoading={updateUnitMutation.isPending}
+            isLoading={updateUnitMutation.isPending || createUnitMutation.isPending}
           />
         )}
 
         {showBuildingSettings && building && (
           <BuildingSettingsModal
             building={building}
+            floors={floors}
+            units={uniqueUnits}
             isOpen={showBuildingSettings}
             onClose={() => setShowBuildingSettings(false)}
             onSubmit={handleBuildingSettingsSubmit}
             isLoading={updateBuildingMutation.isPending}
+          />
+        )}
+
+        {/* Floor Form Modal */}
+        {showFloorForm && building && (
+          <FloorFormModal
+            floor={selectedFloor || undefined}
+            buildingId={buildingId}
+            isOpen={showFloorForm}
+            onClose={() => {
+              setShowFloorForm(false);
+              setSelectedFloor(null);
+            }}
+            onSubmit={handleFloorFormSubmit}
+            isLoading={updateFloorMutation.isPending || createFloorMutation.isPending}
           />
         )}
 

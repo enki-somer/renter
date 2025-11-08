@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { RenterService } from '../services/renter.service';
+import { PaymentService } from '../services/payment.service';
 import { ApiResponse, RenterResponse } from '../types';
 
 export class RenterController {
@@ -327,6 +328,64 @@ export class RenterController {
         error: error.message,
         message: 'Failed to fetch renter leases',
         message_ar: 'فشل في استرجاع عقود إيجار المستأجر',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
+
+  static async getPaymentsByRenterId(req: Request, res: Response) {
+    try {
+      const { renterId } = req.params;
+      const payments = await PaymentService.getPaymentsByRenterId(renterId);
+      
+      const response: ApiResponse = {
+        success: true,
+        data: payments,
+        message: 'Renter payments retrieved successfully',
+        message_ar: 'تم استرجاع مدفوعات المستأجر بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error fetching renter payments:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to fetch renter payments',
+        message_ar: 'فشل في استرجاع مدفوعات المستأجر',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
+
+  static async getReceiptsByRenterId(req: Request, res: Response) {
+    try {
+      const { renterId } = req.params;
+      const receipts = await PaymentService.getReceiptsByRenterId(renterId);
+      
+      const response: ApiResponse = {
+        success: true,
+        data: receipts,
+        message: 'Renter receipts retrieved successfully',
+        message_ar: 'تم استرجاع إيصالات المستأجر بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error fetching renter receipts:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to fetch renter receipts',
+        message_ar: 'فشل في استرجاع إيصالات المستأجر',
         timestamp: new Date().toISOString(),
       };
       

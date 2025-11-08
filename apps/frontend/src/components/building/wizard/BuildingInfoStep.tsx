@@ -12,7 +12,7 @@ interface BuildingInfoStepProps {
 }
 
 export default function BuildingInfoStep({ state, updateBuilding, setErrors }: BuildingInfoStepProps) {
-  const handleInputChange = (field: keyof WizardBuilding, value: string | number) => {
+  const handleInputChange = (field: keyof WizardBuilding, value: string | number | undefined) => {
     updateBuilding({ [field]: value });
     
     // Clear error when user starts typing
@@ -74,6 +74,18 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
               required
             />
           </div>
+
+          <div>
+            <Input
+              label="المساحة الإجمالية (م²)"
+              type="number"
+              min="0"
+              step="0.01"
+              value={state.building.total_area_sqm || ''}
+              onChange={(e) => handleInputChange('total_area_sqm', parseFloat(e.target.value) || undefined)}
+              placeholder="أدخل المساحة الإجمالية بالمتر المربع"
+            />
+          </div>
         </div>
       </div>
 
@@ -119,11 +131,16 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
             </span>
           </div>
           
-          
           {state.building.address_ar && (
             <div className="flex items-center text-sm text-gray-500">
               <MapPin className="w-4 h-4 ml-1" />
               <span>{state.building.address_ar}</span>
+            </div>
+          )}
+          
+          {state.building.total_area_sqm && (
+            <div className="text-sm text-gray-500 mt-2">
+              المساحة الإجمالية: {state.building.total_area_sqm} م²
             </div>
           )}
           

@@ -37,7 +37,6 @@ interface FloorAccordionProps {
   onEditUnit?: (unit: any) => void;
   onMoreUnitActions?: (unit: any) => void;
   onManageLease?: (unit: any, lease: any) => void;
-  onPaymentRecords?: (unit: any, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: any) => void;
 }
@@ -53,7 +52,6 @@ export default function FloorAccordion({
   onEditUnit,
   onMoreUnitActions,
   onManageLease,
-  onPaymentRecords,
   onRenterDetails,
   onAddRenter
 }: FloorAccordionProps) {
@@ -257,7 +255,6 @@ export default function FloorAccordion({
                     onEditUnit={onEditUnit}
                     onMoreActions={onMoreUnitActions}
                     onManageLease={onManageLease}
-                    onPaymentRecords={onPaymentRecords}
                     onRenterDetails={onRenterDetails}
                     onAddRenter={onAddRenter}
                   />

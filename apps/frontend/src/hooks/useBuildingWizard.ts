@@ -433,7 +433,12 @@ export const useBuildingWizard = () => {
       }));
 
       await createBuildingMutation.mutateAsync({
-        building: state.building,
+        building: {
+          name_ar: state.building.name_ar,
+          address_ar: state.building.address_ar,
+          total_floors: state.building.total_floors,
+          description_ar: state.building.description_ar,
+        },
         floors: floorsData,
       });
       

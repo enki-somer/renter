@@ -197,6 +197,41 @@ router.post(
     body('notes_ar')
       .optional()
       .trim(),
+    body('payment_type')
+      .optional()
+      .isIn(['basic', 'promotional'])
+      .withMessage('Payment type must be basic or promotional'),
+    body('promotional_rent_amount')
+      .optional()
+      .custom((value, { req }) => {
+        if (req.body.payment_type === 'promotional' && (value === undefined || value === null)) {
+          throw new Error('Promotional rent amount is required when payment type is promotional');
+        }
+        if (value !== undefined && value !== null) {
+          if (isNaN(value) || parseFloat(value) < 0) {
+            throw new Error('Promotional rent amount must be a positive number');
+          }
+        }
+        return true;
+      }),
+    body('promotional_period_months')
+      .optional()
+      .custom((value, { req }) => {
+        if (req.body.payment_type === 'promotional' && (value === undefined || value === null)) {
+          throw new Error('Promotional period months is required when payment type is promotional');
+        }
+        if (value !== undefined && value !== null) {
+          if (!Number.isInteger(Number(value)) || Number(value) < 1) {
+            throw new Error('Promotional period months must be a positive integer');
+          }
+        }
+        return true;
+      }),
+    body('regular_rent_amount')
+      .optional()
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Regular rent amount must be a positive number'),
   ],
   validateRequest,
   RenterController.createLease
@@ -235,6 +270,28 @@ router.get(
   ],
   validateRequest,
   RenterController.getLeasesByRenterId
+);
+
+router.get(
+  '/renters/:renterId/payments',
+  [
+    param('renterId')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+  ],
+  validateRequest,
+  RenterController.getPaymentsByRenterId
+);
+
+router.get(
+  '/renters/:renterId/receipts',
+  [
+    param('renterId')
+      .isUUID()
+      .withMessage('Invalid renter ID format'),
+  ],
+  validateRequest,
+  RenterController.getReceiptsByRenterId
 );
 
 router.put(
@@ -288,6 +345,41 @@ router.put(
     body('notes_ar')
       .optional()
       .trim(),
+    body('payment_type')
+      .optional()
+      .isIn(['basic', 'promotional'])
+      .withMessage('Payment type must be basic or promotional'),
+    body('promotional_rent_amount')
+      .optional()
+      .custom((value, { req }) => {
+        if (req.body.payment_type === 'promotional' && (value === undefined || value === null)) {
+          throw new Error('Promotional rent amount is required when payment type is promotional');
+        }
+        if (value !== undefined && value !== null) {
+          if (isNaN(value) || parseFloat(value) < 0) {
+            throw new Error('Promotional rent amount must be a positive number');
+          }
+        }
+        return true;
+      }),
+    body('promotional_period_months')
+      .optional()
+      .custom((value, { req }) => {
+        if (req.body.payment_type === 'promotional' && (value === undefined || value === null)) {
+          throw new Error('Promotional period months is required when payment type is promotional');
+        }
+        if (value !== undefined && value !== null) {
+          if (!Number.isInteger(Number(value)) || Number(value) < 1) {
+            throw new Error('Promotional period months must be a positive integer');
+          }
+        }
+        return true;
+      }),
+    body('regular_rent_amount')
+      .optional()
+      .isNumeric({ no_symbols: false })
+      .isFloat({ min: 0 })
+      .withMessage('Regular rent amount must be a positive number'),
   ],
   validateRequest,
   RenterController.updateLease

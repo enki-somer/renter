@@ -1,0 +1,216 @@
+'use client';
+
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { UnitWithRenter } from '@/types';
+import { collectorApi } from '@/lib/api';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { X, AlertTriangle, CheckCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import ReceiptPrint from './ReceiptPrint';
+
+interface CollectionConfirmationDialogProps {
+  unit: UnitWithRenter;
+  amount: number;
+  paymentMethod: 'cash' | 'bank_transfer' | 'check';
+  notes: string;
+  month: number;
+  year: number;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export default function CollectionConfirmationDialog({
+  unit,
+  amount,
+  paymentMethod,
+  notes,
+  month,
+  year,
+  onClose,
+  onConfirm,
+}: CollectionConfirmationDialogProps) {
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [receiptData, setReceiptData] = useState<any>(null);
+
+  const collectionMutation = useMutation({
+    mutationFn: () =>
+      collectorApi.recordCollection({
+        lease_id: unit.lease!.id,
+        amount,
+        payment_method: paymentMethod,
+        period_month: month,
+        period_year: year,
+        notes: notes || undefined,
+      }),
+    onSuccess: (data) => {
+      setReceiptData(data);
+      setShowReceipt(true);
+      onConfirm();
+      toast.success('تم تسجيل التحصيل بنجاح');
+    },
+    onError: (error: any) => {
+      toast.error(error.message || 'فشل في تسجيل التحصيل');
+    },
+  });
+
+  const handleConfirm = () => {
+    collectionMutation.mutate();
+  };
+
+  const formatCurrency = (amount: number | undefined): string => {
+    if (amount === undefined || amount === null) return '0';
+    return amount.toLocaleString('en-US', { 
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0 
+    });
+  };
+
+  const paymentMethodAr =
+    paymentMethod === 'cash'
+      ? 'نقدي'
+      : paymentMethod === 'bank_transfer'
+      ? 'تحويل بنكي'
+      : 'شيك';
+
+  if (showReceipt && receiptData) {
+    return (
+      <ReceiptPrint
+        receipt={receiptData.receipt}
+        unit={unit}
+        amount={amount}
+        paymentMethod={paymentMethodAr}
+        onClose={() => {
+          setShowReceipt(false);
+          onClose();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <Card className="w-full max-w-2xl bg-white">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-yellow-600" />
+              </div>
+              <div>
+                <CardTitle>تأكيد التحصيل</CardTitle>
+                <CardDescription>يرجى مراجعة التفاصيل قبل التأكيد</CardDescription>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="border-gray-300"
+              disabled={collectionMutation.isPending}
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Warning */}
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5" />
+              <div>
+                <p className="font-semibold text-yellow-900 mb-1">تحذير مهم</p>
+                <p className="text-sm text-yellow-800">
+                  يرجى التأكد من صحة المبلغ والمستأجر قبل التأكيد. لا يمكن التراجع عن هذه العملية بعد التأكيد.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Collection Details */}
+          <div className="bg-gray-50 rounded-lg p-4 space-y-4">
+            <h3 className="font-semibold text-gray-900 mb-4">تفاصيل التحصيل</h3>
+            
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-gray-600">المبنى:</span>
+                <span className="mr-2 font-medium">{unit.building_name_ar || 'غير محدد'}</span>
+              </div>
+              <div>
+                <span className="text-gray-600">الوحدة:</span>
+                <span className="mr-2 font-medium">
+                  {unit.unit_number}
+                  {unit.floor_number !== undefined && ` (طابق ${unit.floor_number})`}
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-600">المستأجر:</span>
+                <span className="mr-2 font-medium text-lg">{unit.renter?.name || 'لا يوجد'}</span>
+              </div>
+              <div>
+                <span className="text-gray-600">الهاتف:</span>
+                <span className="mr-2 font-medium">{unit.renter?.phone || '-'}</span>
+              </div>
+              <div>
+                <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
+                <span className="mr-2 font-medium">
+                  {formatCurrency(unit.lease?.rent_amount)} دينار
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-600">المبلغ المحصل:</span>
+                <span className="mr-2 font-medium text-lg text-primary">
+                  {formatCurrency(amount)} دينار
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-600">طريقة الدفع:</span>
+                <span className="mr-2 font-medium">{paymentMethodAr}</span>
+              </div>
+              <div>
+                <span className="text-gray-600">الفترة:</span>
+                <span className="mr-2 font-medium">{month}/{year}</span>
+              </div>
+              {notes && (
+                <div className="col-span-2">
+                  <span className="text-gray-600">ملاحظات:</span>
+                  <span className="mr-2 font-medium">{notes}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 justify-end pt-4 border-t">
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={collectionMutation.isPending}
+            >
+              إلغاء
+            </Button>
+            <Button
+              onClick={handleConfirm}
+              className="bg-primary hover:bg-primary/90 text-white"
+              disabled={collectionMutation.isPending}
+            >
+              {collectionMutation.isPending ? (
+                <>
+                  <span className="animate-spin mr-2">⏳</span>
+                  جاري المعالجة...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  تأكيد التحصيل
+                </>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+

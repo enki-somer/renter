@@ -22,10 +22,18 @@ export interface WizardUnit {
   height?: number;
 }
 
+export interface WizardOwner {
+  name: string;
+  phone?: string;
+  username: string;
+  password: string;
+}
+
 export interface WizardBuilding {
   name_ar: string;
   address_ar: string;
   total_floors: number;
+  total_area_sqm?: number;
   description_ar: string;
 }
 

@@ -24,7 +24,6 @@ interface UnitDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onManageLease?: (unit: Unit, lease: Lease) => void;
-  onPaymentRecords?: (unit: Unit, lease: Lease) => void;
   onRenterDetails?: (renter: Renter) => void;
 }
 
@@ -35,7 +34,6 @@ export default function UnitDetailsModal({
   isOpen,
   onClose,
   onManageLease,
-  onPaymentRecords,
   onRenterDetails
 }: UnitDetailsModalProps) {
   if (!isOpen) return null;
@@ -234,21 +232,13 @@ export default function UnitDetailsModal({
               </Card>
 
               {/* Action Buttons */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <Button
                   onClick={() => onManageLease?.(unit, lease)}
                   className="flex items-center gap-2"
                 >
                   <FileText className="w-4 h-4" />
                   إدارة العقد
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => onPaymentRecords?.(unit, lease)}
-                  className="flex items-center gap-2"
-                >
-                  <FileText className="w-4 h-4" />
-                  سجل المدفوعات
                 </Button>
                 <Button
                   variant="outline"

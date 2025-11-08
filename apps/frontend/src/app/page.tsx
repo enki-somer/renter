@@ -3,9 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { healthApi } from '../lib/api';
 import Link from 'next/link';
-import { Building2, Users, Receipt, BarChart3 } from 'lucide-react';
+import { Building2, Users, BarChart3 } from 'lucide-react';
 import AdminLayout from '../components/layout/AdminLayout';
 import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
+import ProtectedRoute from '../components/auth/ProtectedRoute';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Home() {
   // Check API health
@@ -29,7 +31,8 @@ export default function Home() {
   }
 
   return (
-    <AdminLayout>
+    <ProtectedRoute allowedRoles={['admin']}>
+      <AdminLayout>
       <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-8 min-h-screen -mt-6">
       <div className="max-w-4xl mx-auto">
         <header className="text-center mb-12">
@@ -77,15 +80,6 @@ export default function Home() {
               <span className="text-xs text-green-400 font-medium">✓ مدمج</span>
             </div>
 
-            <Link 
-              href="/payments" 
-              className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group hover-lift"
-            >
-              <Receipt className="h-12 w-12 text-purple-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-              <h3 className="text-lg font-semibold text-white">المدفوعات</h3>
-              <p className="text-sm text-gray-300 mt-1">تحصيل الإيجارات النقدية</p>
-              <span className="text-xs text-green-400 font-medium">✓ جاهز</span>
-            </Link>
 
             <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg opacity-50">
               <BarChart3 className="h-12 w-12 text-orange-400 mx-auto mb-3" />
@@ -159,6 +153,7 @@ export default function Home() {
         </footer>
       </div>
       </div>
-    </AdminLayout>
+      </AdminLayout>
+    </ProtectedRoute>
   );
 }

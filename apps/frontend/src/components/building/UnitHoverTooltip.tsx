@@ -9,11 +9,8 @@ import {
   DollarSign,
   Calendar,
   Clock,
-  CheckCircle,
-  AlertCircle,
   Eye,
   Edit,
-  FileText,
   X
 } from 'lucide-react';
 import { Unit, Renter, Lease } from '../../types';
@@ -28,7 +25,6 @@ interface UnitHoverTooltipProps {
   onClose: () => void;
   onViewDetails?: (unit: Unit) => void;
   onManageLease?: (unit: Unit, lease: Lease) => void;
-  onPaymentRecords?: (unit: Unit, lease: Lease) => void;
   onRenterDetails?: (renter: Renter) => void;
 }
 
@@ -40,7 +36,6 @@ export default function UnitHoverTooltip({
   onClose,
   onViewDetails,
   onManageLease,
-  onPaymentRecords,
   onRenterDetails
 }: UnitHoverTooltipProps) {
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -77,16 +72,6 @@ export default function UnitHoverTooltip({
     }
   };
 
-  const getPaymentStatus = () => {
-    // This would be calculated based on payment history
-    // For now, we'll assume it's up to date
-    return {
-      status: 'up-to-date' as const,
-      nextPayment: new Date(),
-      lastPayment: new Date()
-    };
-  };
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -101,8 +86,6 @@ export default function UnitHoverTooltip({
       day: 'numeric'
     });
   };
-
-  const paymentStatus = getPaymentStatus();
 
   return (
     <div
@@ -199,40 +182,6 @@ export default function UnitHoverTooltip({
           </div>
         </div>
 
-        {/* Payment Status */}
-        <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-          <div className="flex items-center gap-2 mb-2">
-            <CheckCircle className="w-4 h-4 text-green-600" />
-            <span className="font-medium text-gray-900">حالة الدفع</span>
-          </div>
-          
-          <div className="space-y-1 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">الحالة:</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                paymentStatus.status === 'up-to-date' 
-                  ? 'bg-green-100 text-green-800'
-                  : paymentStatus.status === 'pending'
-                  ? 'bg-yellow-100 text-yellow-800'
-                  : 'bg-red-100 text-red-800'
-              }`}>
-                {paymentStatus.status === 'up-to-date' ? 'محدث' :
-                 paymentStatus.status === 'pending' ? 'معلق' : 'متأخر'}
-              </span>
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">آخر دفع:</span>
-              <span>{formatDate(paymentStatus.lastPayment)}</span>
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">الدفعة التالية:</span>
-              <span>{formatDate(paymentStatus.nextPayment)}</span>
-            </div>
-          </div>
-        </div>
-
         {/* Quick Actions */}
         <div className="flex gap-2">
           <Button
@@ -266,21 +215,6 @@ export default function UnitHoverTooltip({
         </div>
         
         <div className="flex gap-2 mt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              console.log('Payment records clicked:', unit, lease);
-              onPaymentRecords?.(unit, lease);
-            }}
-            className="flex-1 flex items-center gap-2"
-          >
-            <FileText className="w-4 h-4" />
-            سجل المدفوعات
-          </Button>
-          
           <Button
             variant="outline"
             size="sm"

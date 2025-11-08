@@ -36,6 +36,10 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     status_ar: lease?.status_ar || 'نشط',
     notes: lease?.notes || '',
     notes_ar: lease?.notes_ar || '',
+    payment_type: lease?.payment_type || 'basic',
+    promotional_rent_amount: lease?.promotional_rent_amount || '',
+    promotional_period_months: lease?.promotional_period_months || '',
+    regular_rent_amount: lease?.regular_rent_amount || lease?.rent_amount || '',
   });
 
   // Hierarchical selection state
@@ -63,11 +67,40 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     enabled: !!selectedBuildingId,
   });
 
+  // Fetch occupied units to calculate floor occupancy
+  const { data: occupiedUnitsForFloors = [] } = useQuery({
+    queryKey: ['units', 'occupied'],
+    queryFn: leaseApi.getOccupiedUnits,
+    enabled: !!selectedBuildingId, // Fetch when building is selected
+  });
+
+  // Fetch all units for selected building to calculate floor occupancy
+  const { data: allBuildingUnits = [] } = useQuery({
+    queryKey: ['units', 'building', selectedBuildingId, floors.length],
+    queryFn: async () => {
+      if (!floors.length) return [];
+      // Fetch units for all floors in the building
+      const unitsPromises = floors.map(floor => 
+        unitApi.getByFloorId(floor.id, false) // Get all units, not just available
+      );
+      const unitsArrays = await Promise.all(unitsPromises);
+      return unitsArrays.flat();
+    },
+    enabled: !!selectedBuildingId && floors.length > 0,
+  });
+
   // Fetch units for selected floor
   const { data: units = [] } = useQuery({
-    queryKey: ['units', selectedFloorId],
-    queryFn: () => unitApi.getByFloorId(selectedFloorId),
+    queryKey: ['units', selectedFloorId, isEditing ? 'all' : 'available'],
+    queryFn: () => unitApi.getByFloorId(selectedFloorId, !isEditing), // Only filter available units when creating new lease
     enabled: !!selectedFloorId,
+  });
+
+  // Fetch occupied units for validation when editing
+  const { data: occupiedUnits = [] } = useQuery({
+    queryKey: ['units', 'occupied'],
+    queryFn: leaseApi.getOccupiedUnits,
+    enabled: isEditing, // Only fetch when editing to validate unit selection
   });
 
   // Create lease mutation
@@ -147,6 +180,40 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     }
   }, [formData.status]);
 
+  // Clear promotional fields when switching to basic payment type
+  useEffect(() => {
+    if (formData.payment_type === 'basic') {
+      setFormData(prev => ({
+        ...prev,
+        promotional_rent_amount: '',
+        promotional_period_months: '',
+        regular_rent_amount: prev.rent_amount || '',
+      }));
+    }
+  }, [formData.payment_type]);
+
+  // Initialize building and floor when editing a lease
+  useEffect(() => {
+    if (isEditing && lease?.unit_id && buildings.length > 0 && !selectedBuildingId) {
+      // Find the unit's building and floor by searching through all buildings
+      const findUnitLocation = async () => {
+        for (const building of buildings) {
+          const buildingFloors = await floorApi.getByBuildingId(building.id);
+          for (const floor of buildingFloors) {
+            const floorUnits = await unitApi.getByFloorId(floor.id, false);
+            const unit = floorUnits.find(u => u.id === lease.unit_id);
+            if (unit) {
+              setSelectedBuildingId(building.id);
+              setSelectedFloorId(floor.id);
+              return;
+            }
+          }
+        }
+      };
+      findUnitLocation();
+    }
+  }, [isEditing, lease?.unit_id, buildings, selectedBuildingId]);
+
   const handleInputChange = (field: keyof LeaseFormData, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear error when user starts typing
@@ -174,7 +241,27 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
 
   // Handle unit selection
   const handleUnitChange = (unitId: string) => {
+    // When editing, check if the selected unit is occupied (unless it's the current unit)
+    if (isEditing && lease && unitId !== lease.unit_id) {
+      const isOccupied = occupiedUnits.some(ou => ou.id === unitId || ou.unit_id === unitId);
+      if (isOccupied) {
+        setErrors(prev => ({
+          ...prev,
+          unit_id: 'هذه الوحدة مؤجرة حالياً. يرجى اختيار وحدة متاحة',
+        }));
+        return;
+      }
+    }
+    
     setFormData(prev => ({ ...prev, unit_id: unitId }));
+    // Clear unit error when valid unit is selected
+    if (errors.unit_id) {
+      setErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors.unit_id;
+        return newErrors;
+      });
+    }
   };
 
   const validateForm = (): boolean => {
@@ -189,13 +276,36 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     }
     if (!formData.unit_id) {
       newErrors.unit_id = 'يجب اختيار وحدة';
+    } else if (isEditing && lease && formData.unit_id !== lease.unit_id) {
+      // When editing, validate that selected unit is not occupied (unless it's the current unit)
+      const isOccupied = occupiedUnits.some(ou => ou.id === formData.unit_id || ou.unit_id === formData.unit_id);
+      if (isOccupied) {
+        newErrors.unit_id = 'هذه الوحدة مؤجرة حالياً. يرجى اختيار وحدة متاحة';
+      }
     }
     if (!formData.renter_id) {
       newErrors.renter_id = 'يجب اختيار مستأجر';
     }
-    if (!formData.rent_amount || Number(formData.rent_amount) <= 0) {
-      newErrors.rent_amount = 'يجب إدخال مبلغ الإيجار';
+    
+    // Payment type validation
+    if (formData.payment_type === 'basic') {
+      // Basic mode: rent_amount is required
+      if (!formData.rent_amount || Number(formData.rent_amount) <= 0) {
+        newErrors.rent_amount = 'يجب إدخال مبلغ الإيجار';
+      }
+    } else if (formData.payment_type === 'promotional') {
+      // Promotional mode: promotional fields are required
+      if (!formData.promotional_rent_amount || Number(formData.promotional_rent_amount) <= 0) {
+        newErrors.promotional_rent_amount = 'يجب إدخال مبلغ الإيجار الترويجي';
+      }
+      if (!formData.promotional_period_months || Number(formData.promotional_period_months) < 1) {
+        newErrors.promotional_period_months = 'يجب إدخال عدد الأشهر الترويجية';
+      }
+      if (!formData.regular_rent_amount || Number(formData.regular_rent_amount) <= 0) {
+        newErrors.regular_rent_amount = 'يجب إدخال مبلغ الإيجار العادي';
+      }
     }
+    
     if (!formData.lease_start_date) {
       newErrors.lease_start_date = 'يجب تحديد تاريخ بداية العقد';
     }
@@ -227,7 +337,9 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     const apiData: CreateLeaseRequest = {
       unit_id: formData.unit_id,
       renter_id: formData.renter_id,
-      rent_amount: Number(formData.rent_amount),
+      rent_amount: formData.payment_type === 'basic' 
+        ? Number(formData.rent_amount) 
+        : Number(formData.regular_rent_amount || formData.rent_amount),
       rent_type: formData.rent_type,
       rent_type_ar: formData.rent_type_ar,
       security_deposit: formData.security_deposit ? Number(formData.security_deposit) : undefined,
@@ -238,6 +350,16 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
       status_ar: formData.status_ar,
       notes: formData.notes || undefined,
       notes_ar: formData.notes_ar || undefined,
+      payment_type: formData.payment_type,
+      promotional_rent_amount: formData.payment_type === 'promotional' && formData.promotional_rent_amount 
+        ? Number(formData.promotional_rent_amount) 
+        : undefined,
+      promotional_period_months: formData.payment_type === 'promotional' && formData.promotional_period_months 
+        ? Number(formData.promotional_period_months) 
+        : undefined,
+      regular_rent_amount: formData.payment_type === 'basic' 
+        ? Number(formData.rent_amount) 
+        : Number(formData.regular_rent_amount || formData.rent_amount),
     };
 
     try {
@@ -257,6 +379,20 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
   const selectedBuilding = buildings.find(b => b.id === selectedBuildingId);
   const selectedFloor = floors.find(f => f.id === selectedFloorId);
   const selectedUnit = units.find((u: Unit) => u.id === formData.unit_id);
+
+  // Calculate floor occupancy status
+  const getFloorOccupancyStatus = (floorId: string) => {
+    const floorUnits = allBuildingUnits.filter(u => u.floor_id === floorId);
+    const occupiedCount = floorUnits.filter(u => 
+      occupiedUnitsForFloors.some(ou => ou.id === u.id || ou.unit_id === u.id)
+    ).length;
+    const totalUnits = floorUnits.length;
+    
+    if (totalUnits === 0) return { status: 'empty', text: 'لا توجد وحدات', icon: '⚪' };
+    if (occupiedCount === totalUnits) return { status: 'full', text: 'ممتلئ', icon: '🔴' };
+    if (occupiedCount > 0) return { status: 'partial', text: `جزئي (${occupiedCount}/${totalUnits})`, icon: '🟡' };
+    return { status: 'available', text: 'متاح', icon: '🟢' };
+  };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -332,12 +468,23 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                     disabled={isLoading || !selectedBuildingId}
                   >
                     <option value="">اختر الطابق</option>
-                    {floors.map((floor) => (
-                      <option key={floor.id} value={floor.id}>
-                        الطابق {floor.floor_number} {floor.name_ar && `- ${floor.name_ar}`}
-                      </option>
-                    ))}
+                    {floors.map((floor) => {
+                      const occupancy = getFloorOccupancyStatus(floor.id);
+                      return (
+                        <option key={floor.id} value={floor.id}>
+                          {occupancy.icon} الطابق {floor.floor_number} {floor.name_ar && `- ${floor.name_ar}`} ({occupancy.text})
+                        </option>
+                      );
+                    })}
                   </select>
+                  {errors.floor_id && (
+                    <p className="mt-2 text-sm text-red-600 font-medium flex items-center">
+                      <svg className="w-4 h-4 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
+                      {errors.floor_id}
+                    </p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
@@ -353,11 +500,24 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                     disabled={isLoading || !selectedFloorId || !!unitId}
                   >
                     <option value="">اختر الوحدة</option>
-                    {units.map((unit: Unit) => (
-                      <option key={unit.id} value={unit.id}>
-                        وحدة {unit.unit_number} ({unit.unit_type_ar})
-                      </option>
-                    ))}
+                    {units.map((unit: Unit) => {
+                      // When editing, check if unit is occupied (unless it's the current unit)
+                      const isOccupied = isEditing && lease && unit.id !== lease.unit_id 
+                        ? occupiedUnits.some(ou => ou.id === unit.id || ou.unit_id === unit.id)
+                        : false;
+                      
+                      return (
+                        <option 
+                          key={unit.id} 
+                          value={unit.id}
+                          disabled={isOccupied}
+                          className={isOccupied ? 'text-gray-400 bg-gray-100' : ''}
+                        >
+                          {isOccupied ? '🚫 ' : ''}وحدة {unit.unit_number} ({unit.unit_type_ar})
+                          {isOccupied ? ' - مؤجرة' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                   {errors.unit_id && (
                     <p className="mt-2 text-sm text-red-600 font-medium flex items-center">
@@ -365,6 +525,11 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                         <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                       </svg>
                       {errors.unit_id}
+                    </p>
+                  )}
+                  {isEditing && units.length > 0 && (
+                    <p className="mt-2 text-xs text-gray-500">
+                      الوحدات المؤجرة معطلة ولا يمكن اختيارها
                     </p>
                   )}
                 </div>
@@ -427,69 +592,209 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
               )}
             </div>
 
+            {/* Payment Type Selection */}
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                <DollarSign className="w-5 h-5 ml-2 text-gray-600" />
+                نوع الدفع
+              </h3>
+              <div className="flex gap-6">
+                <label className="flex items-center cursor-pointer">
+                  <input
+                    type="radio"
+                    name="payment_type"
+                    value="basic"
+                    checked={formData.payment_type === 'basic'}
+                    onChange={(e) => handleInputChange('payment_type', e.target.value)}
+                    className="w-5 h-5 text-primary focus:ring-primary"
+                    disabled={isLoading}
+                  />
+                  <span className="mr-3 text-gray-900 font-medium">عقد أساسي</span>
+                  <span className="text-sm text-gray-600">(مبلغ واحد للعقد كامل)</span>
+                </label>
+                <label className="flex items-center cursor-pointer">
+                  <input
+                    type="radio"
+                    name="payment_type"
+                    value="promotional"
+                    checked={formData.payment_type === 'promotional'}
+                    onChange={(e) => handleInputChange('payment_type', e.target.value)}
+                    className="w-5 h-5 text-primary focus:ring-primary"
+                    disabled={isLoading}
+                  />
+                  <span className="mr-3 text-gray-900 font-medium">عقد ترويجي</span>
+                  <span className="text-sm text-gray-600">(مبلغ مخفض لفترة محددة ثم العودة للمبلغ الأصلي)</span>
+                </label>
+              </div>
+            </div>
+
             {/* Financial Information */}
             <div>
               <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
                 <DollarSign className="w-5 h-5 ml-2 text-gray-600" />
                 المعلومات المالية
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    مبلغ الإيجار (مطلوب) *
-                  </label>
-                  <FormattedCurrencyInput
-                    value={formData.rent_amount}
-                    onChange={(value) => handleInputChange('rent_amount', value)}
-                    className={`text-left ${errors.rent_amount ? 'border-red-300' : ''}`}
-                    placeholder="1,500"
-                    disabled={isLoading}
-                    dir="ltr"
-                    min={0}
-                    step={0.01}
-                  />
-                  {errors.rent_amount && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center">
-                      <AlertTriangle className="w-4 h-4 ml-1" />
-                      {errors.rent_amount}
-                    </p>
-                  )}
-                </div>
+              {formData.payment_type === 'basic' ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      مبلغ الإيجار (مطلوب) *
+                    </label>
+                    <FormattedCurrencyInput
+                      value={formData.rent_amount}
+                      onChange={(value) => handleInputChange('rent_amount', value)}
+                      className={`text-left ${errors.rent_amount ? 'border-red-300' : ''}`}
+                      placeholder="1,500"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min={0}
+                      step={0.01}
+                    />
+                    {errors.rent_amount && (
+                      <p className="mt-1 text-sm text-red-600 flex items-center">
+                        <AlertTriangle className="w-4 h-4 ml-1" />
+                        {errors.rent_amount}
+                      </p>
+                    )}
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    نوع الإيجار
-                  </label>
-                  <select
-                    value={formData.rent_type}
-                    onChange={(e) => handleInputChange('rent_type', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-right"
-                    disabled={isLoading}
-                  >
-                    {RENT_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label_ar}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      نوع الإيجار
+                    </label>
+                    <select
+                      value={formData.rent_type}
+                      onChange={(e) => handleInputChange('rent_type', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-right"
+                      disabled={isLoading}
+                    >
+                      {RENT_TYPES.map((type) => (
+                        <option key={type.value} value={type.value}>
+                          {type.label_ar}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    مبلغ التأمين
-                  </label>
-                  <FormattedCurrencyInput
-                    value={formData.security_deposit}
-                    onChange={(value) => handleInputChange('security_deposit', value)}
-                    className="text-left"
-                    placeholder="3,000"
-                    disabled={isLoading}
-                    dir="ltr"
-                    min={0}
-                    step={0.01}
-                  />
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      مبلغ التأمين
+                    </label>
+                    <FormattedCurrencyInput
+                      value={formData.security_deposit}
+                      onChange={(value) => handleInputChange('security_deposit', value)}
+                      className="text-left"
+                      placeholder="3,000"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min={0}
+                      step={0.01}
+                    />
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      مبلغ الإيجار الترويجي (مطلوب) *
+                    </label>
+                    <FormattedCurrencyInput
+                      value={formData.promotional_rent_amount}
+                      onChange={(value) => handleInputChange('promotional_rent_amount', value)}
+                      className={`text-left ${errors.promotional_rent_amount ? 'border-red-300' : ''}`}
+                      placeholder="100,000"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min={0}
+                      step={0.01}
+                    />
+                    {errors.promotional_rent_amount && (
+                      <p className="mt-1 text-sm text-red-600 flex items-center">
+                        <AlertTriangle className="w-4 h-4 ml-1" />
+                        {errors.promotional_rent_amount}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      عدد الأشهر الترويجية (مطلوب) *
+                    </label>
+                    <Input
+                      type="number"
+                      value={formData.promotional_period_months}
+                      onChange={(e) => handleInputChange('promotional_period_months', Number(e.target.value))}
+                      className={`text-left ${errors.promotional_period_months ? 'border-red-300' : ''}`}
+                      placeholder="3"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min="1"
+                    />
+                    {errors.promotional_period_months && (
+                      <p className="mt-1 text-sm text-red-600 flex items-center">
+                        <AlertTriangle className="w-4 h-4 ml-1" />
+                        {errors.promotional_period_months}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      مبلغ الإيجار العادي (مطلوب) *
+                    </label>
+                    <FormattedCurrencyInput
+                      value={formData.regular_rent_amount}
+                      onChange={(value) => handleInputChange('regular_rent_amount', value)}
+                      className={`text-left ${errors.regular_rent_amount ? 'border-red-300' : ''}`}
+                      placeholder="150,000"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min={0}
+                      step={0.01}
+                    />
+                    {errors.regular_rent_amount && (
+                      <p className="mt-1 text-sm text-red-600 flex items-center">
+                        <AlertTriangle className="w-4 h-4 ml-1" />
+                        {errors.regular_rent_amount}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      نوع الإيجار
+                    </label>
+                    <select
+                      value={formData.rent_type}
+                      onChange={(e) => handleInputChange('rent_type', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-right"
+                      disabled={isLoading}
+                    >
+                      {RENT_TYPES.map((type) => (
+                        <option key={type.value} value={type.value}>
+                          {type.label_ar}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      مبلغ التأمين
+                    </label>
+                    <FormattedCurrencyInput
+                      value={formData.security_deposit}
+                      onChange={(value) => handleInputChange('security_deposit', value)}
+                      className="text-left"
+                      placeholder="3,000"
+                      disabled={isLoading}
+                      dir="ltr"
+                      min={0}
+                      step={0.01}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Date and Payment Information */}

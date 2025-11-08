@@ -17,12 +17,16 @@ import {
   CreateLeaseRequest,
   UpdateLeaseRequest,
   ApiResponse,
-  PaymentWithDetails,
-  CollectPaymentRequest,
-  GeneratePaymentsRequest,
-  PaymentStats,
-  Receipt,
-  CarryoverHistory,
+  Collector,
+  CreateCollectorRequest,
+  UpdateCollectorRequest,
+  AssignBuildingsRequest,
+  Owner,
+  RecordCollectionRequest,
+  CollectorDashboardResponse,
+  PaymentReceipt,
+  ExpenseReceipt,
+  UnitWithRenter,
   Payment,
 } from '../types';
 
@@ -33,6 +37,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true, // Important for cookies
 });
 
 // Request interceptor for debugging
@@ -48,7 +53,24 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, JSON.stringify(error.response?.data, null, 2));
+    const url = error.config?.url || '';
+    const isAuthCheck = url.includes('/auth/me');
+    const isLoginAttempt = url.includes('/auth/login');
+    
+    // Don't log errors for auth checks or login attempts (expected user errors)
+    // These are handled by the UI components
+    if (!isAuthCheck && !isLoginAttempt) {
+      console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, JSON.stringify(error.response?.data, null, 2));
+    }
+    
+    // Handle 401 errors - redirect to login (but not for /auth/me calls or login attempts)
+    if (error.response?.status === 401 && typeof window !== 'undefined') {
+      // Don't redirect if we're checking auth status, attempting login, or already on login page
+      if (!isAuthCheck && !isLoginAttempt && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    
     return Promise.reject(error);
   }
 );
@@ -169,8 +191,14 @@ export const floorApi = {
 // Unit API
 export const unitApi = {
   // Get units by floor ID
-  getByFloorId: async (floorId: string): Promise<Unit[]> => {
-    const response = await api.get<ApiResponse<Unit[]>>(`/floors/${floorId}/units`);
+  getByFloorId: async (floorId: string, availableOnly: boolean = false): Promise<Unit[]> => {
+    const params = new URLSearchParams();
+    if (availableOnly) {
+      params.append('available_only', 'true');
+    }
+    const queryString = params.toString();
+    const url = `/floors/${floorId}/units${queryString ? `?${queryString}` : ''}`;
+    const response = await api.get<ApiResponse<Unit[]>>(url);
     return response.data.data || [];
   },
 
@@ -342,215 +370,483 @@ export const leaseApi = {
   },
 };
 
-// Payment API
-export const paymentApi = {
-  // Generate monthly payments
-  generatePayments: async (data: GeneratePaymentsRequest): Promise<PaymentWithDetails[]> => {
-    const response = await api.post<ApiResponse<PaymentWithDetails[]>>('/payments/generate', data);
-    if (!response.data.data) {
-      throw new Error('Failed to generate payments');
-    }
-    return response.data.data;
-  },
-
-  // Generate payments for all months in a lease
-  generateAllLeasePayments: async (leaseId: string): Promise<Payment[]> => {
-    const response = await api.post<ApiResponse<Payment[]>>(`/payments/generate-lease/${leaseId}`);
-    if (!response.data.data) {
-      throw new Error('Failed to generate lease payments');
-    }
-    return response.data.data;
-  },
-
-  // Collect cash payment
-  collectPayment: async (data: CollectPaymentRequest): Promise<any> => {
-    const response = await api.post<ApiResponse<any>>('/payments/collect', data);
-    if (!response.data.data) {
-      throw new Error('Failed to collect payment');
-    }
-    return response.data.data;
-  },
-
-  // Get all payments with filters (grouped by lease)
-  getAllGrouped: async (filters?: {
-    status?: string;
-    month?: number;
-    year?: number;
-    building_id?: string;
-  }): Promise<PaymentWithDetails[]> => {
-    const params = new URLSearchParams();
-    if (filters?.status) params.append('status', filters.status);
-    if (filters?.month) params.append('month', filters.month.toString());
-    if (filters?.year) params.append('year', filters.year.toString());
-    if (filters?.building_id) params.append('building_id', filters.building_id);
-
-    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments/grouped?${params.toString()}`);
-    return response.data.data || [];
-  },
-
-  // Get all payments with filters (individual payments)
-  getAll: async (filters?: {
-    status?: string;
-    month?: number;
-    year?: number;
-    building_id?: string;
-  }): Promise<PaymentWithDetails[]> => {
-    const params = new URLSearchParams();
-    if (filters?.status) params.append('status', filters.status);
-    if (filters?.month) params.append('month', filters.month.toString());
-    if (filters?.year) params.append('year', filters.year.toString());
-    if (filters?.building_id) params.append('building_id', filters.building_id);
-
-    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments?${params.toString()}`);
-    return response.data.data || [];
-  },
-
-  // Get payments due
-  getPaymentsDue: async (month?: number, year?: number): Promise<PaymentWithDetails[]> => {
-    const params = new URLSearchParams();
-    if (month) params.append('month', month.toString());
-    if (year) params.append('year', year.toString());
-
-    const response = await api.get<ApiResponse<PaymentWithDetails[]>>(`/payments/due?${params.toString()}`);
-    return response.data.data || [];
-  },
-
-  // Get overdue payments
-  getOverduePayments: async (): Promise<PaymentWithDetails[]> => {
-    const response = await api.get<ApiResponse<PaymentWithDetails[]>>('/payments/overdue');
-    return response.data.data || [];
-  },
-
-  // Get payment statistics
-  getStats: async (month?: number, year?: number): Promise<PaymentStats> => {
-    const params = new URLSearchParams();
-    if (month) params.append('month', month.toString());
-    if (year) params.append('year', year.toString());
-
-    const response = await api.get<ApiResponse<PaymentStats>>(`/payments/stats?${params.toString()}`);
-    if (!response.data.data) {
-      throw new Error('Failed to fetch payment statistics');
-    }
-    return response.data.data;
-  },
-
-  // Get payment dashboard data
-  getDashboard: async (month?: number, year?: number): Promise<any> => {
-    const params = new URLSearchParams();
-    if (month) params.append('month', month.toString());
-    if (year) params.append('year', year.toString());
-
-    const response = await api.get<ApiResponse<any>>(`/payments/dashboard?${params.toString()}`);
-    if (!response.data.data) {
-      throw new Error('Failed to fetch dashboard data');
-    }
-    return response.data.data;
-  },
-
-  // ===========================================
-  // CARRYOVER SYSTEM API
-  // ===========================================
-
-  // Collect carryover payment using FIFO logic
-  collectCarryoverPayment: async (data: {
-    leaseId: string;
-    amountPaid: number;
-    collectorName: string;
-    notes?: string;
-  }): Promise<{
-    appliedPayments: Array<{paymentId: string, appliedAmount: number, isFullyPaid: boolean}>;
-    remainingAmount: number;
-    receipts: Receipt[];
-  }> => {
-    try {
-      const response = await api.post<ApiResponse<any>>('/payments/collect-carryover', data, {
-        timeout: 30000 // 30 second timeout
-      });
-      if (!response.data.success || !response.data.data) {
-        throw new Error(response.data.message || 'Failed to collect carryover payment');
-      }
-      return response.data.data;
-    } catch (error: any) {
-      console.error('Carryover payment error:', error);
-      if (error.code === 'ECONNABORTED') {
-        throw new Error('Request timeout - please try again');
-      }
-      throw new Error(error.response?.data?.message || error.message || 'Failed to collect carryover payment');
-    }
-  },
-
-  // Get carryover breakdown for a specific payment
-  getCarryoverBreakdown: async (paymentId: string): Promise<any[]> => {
-    const response = await api.get<ApiResponse<any[]>>(`/payments/${paymentId}/carryover-breakdown`);
-    return response.data.data || [];
-  },
-
-  // Get carryover history for a payment
-  getCarryoverHistory: async (paymentId: string): Promise<CarryoverHistory[]> => {
-    const response = await api.get<ApiResponse<CarryoverHistory[]>>(`/payments/${paymentId}/carryover-history`);
-    return response.data.data || [];
-  },
-
-  // Get receipt by ID
-  getReceiptById: async (receiptId: string): Promise<Receipt> => {
-    const response = await api.get<ApiResponse<Receipt>>(`/receipts/${receiptId}`);
-    if (!response.data.data) {
-      throw new Error('Failed to fetch receipt');
-    }
-    return response.data.data;
-  },
-
-  // Get lease summary with carryover information
-  getLeaseSummary: async (leaseId: string): Promise<{
-    lease_id: string;
-    renter_info: {
-      name: string;
-      name_ar: string;
-      unit_number: string;
-      building_name: string;
-      building_name_ar: string;
-    };
-    financial_summary: {
-      total_due: number;
-      total_paid: number;
-      total_balance: number;
-      total_carryover: number;
-      total_penalty: number;
-      collection_rate: number;
-    };
-    payment_counts: {
-      total_payments: number;
-      paid_payments: number;
-      overdue_payments: number;
-      partial_payments: number;
-    };
-    payments: Payment[];
-  }> => {
-    const response = await api.get<ApiResponse<any>>(`/payments/lease/${leaseId}/summary`);
-    if (!response.data.data) {
-      throw new Error('Failed to fetch lease summary');
-    }
-    return response.data.data;
-  },
-};
-
-// Receipt API
-export const receiptApi = {
-  // Get receipt by ID
-  getById: async (id: string): Promise<Receipt> => {
-    const response = await api.get<ApiResponse<Receipt>>(`/receipts/${id}`);
-    if (!response.data.data) {
-      throw new Error('Failed to fetch receipt');
-    }
-    return response.data.data;
-  },
-};
 
 // Health check
 export const healthApi = {
   check: async () => {
     const response = await api.get('/health');
     return response.data;
+  },
+};
+
+// Collector API
+export const collectorApi = {
+  // Get all collectors with optional month/year filter
+  getAll: async (month?: number, year?: number): Promise<Collector[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/collectors${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<Collector[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Create new collector
+  create: async (data: CreateCollectorRequest): Promise<Collector> => {
+    const response = await api.post<ApiResponse<Collector>>('/collectors', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create collector');
+    }
+    return response.data.data;
+  },
+
+  // Get collector by ID
+  getById: async (id: string, month?: number, year?: number): Promise<Collector> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/collectors/${id}${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<Collector>>(url);
+    if (!response.data.data) {
+      throw new Error('Collector not found');
+    }
+    return response.data.data;
+  },
+
+  // Update collector
+  update: async (id: string, data: UpdateCollectorRequest): Promise<Collector> => {
+    const response = await api.put<ApiResponse<Collector>>(`/collectors/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update collector');
+    }
+    return response.data.data;
+  },
+
+  // Assign buildings to collector
+  assignBuildings: async (collectorId: string, buildingIds: string[]): Promise<Collector> => {
+    const response = await api.post<ApiResponse<Collector>>(
+      `/collectors/${collectorId}/buildings`,
+      { building_ids: buildingIds }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to assign buildings');
+    }
+    return response.data.data;
+  },
+
+  // Unassign building from collector
+  unassignBuilding: async (collectorId: string, buildingId: string): Promise<Collector> => {
+    const response = await api.delete<ApiResponse<Collector>>(
+      `/collectors/${collectorId}/buildings/${buildingId}`
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to unassign building');
+    }
+    return response.data.data;
+  },
+
+  // Get collector statistics
+  getStats: async (collectorId: string, month?: number, year?: number): Promise<{
+    total_collections_amount: number;
+    total_collections_count: number;
+  }> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/collectors/${collectorId}/stats${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<{
+      total_collections_amount: number;
+      total_collections_count: number;
+    }>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get collector stats');
+    }
+    return response.data.data;
+  },
+
+  // Get current collector's units
+  getMyUnits: async (month?: number, year?: number): Promise<UnitWithRenter[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/collectors/me/units${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<UnitWithRenter[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get current collector's dashboard
+  getMyDashboard: async (month?: number, year?: number): Promise<CollectorDashboardResponse> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/collectors/me/dashboard${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<CollectorDashboardResponse>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get dashboard');
+    }
+    return response.data.data;
+  },
+
+  // Record a payment collection
+  recordCollection: async (data: RecordCollectionRequest): Promise<{
+    payment: any;
+    receipt: PaymentReceipt;
+    transaction_id: string;
+  }> => {
+    const response = await api.post<ApiResponse<{
+      payment: any;
+      receipt: PaymentReceipt;
+      transaction_id: string;
+    }>>('/collectors/me/collections', data);
+    if (!response.data.data) {
+      throw new Error('Failed to record collection');
+    }
+    return response.data.data;
+  },
+
+  // Record admin collection (supports advance payments)
+  recordAdminCollection: async (data: RecordCollectionRequest): Promise<{
+    payment: any;
+    receipt: PaymentReceipt;
+    transaction_id: string;
+    future_payments?: any[];
+  }> => {
+    const response = await api.post<ApiResponse<{
+      payment: any;
+      receipt: PaymentReceipt;
+      transaction_id: string;
+      future_payments?: any[];
+    }>>('/admin/collections', data);
+    if (!response.data.data) {
+      throw new Error('Failed to record collection');
+    }
+    return response.data.data;
+  },
+
+  // Get receipts for a lease
+  getReceiptsByLease: async (leaseId: string): Promise<PaymentReceipt[]> => {
+    const response = await api.get<ApiResponse<PaymentReceipt[]>>(`/collectors/me/receipts/${leaseId}`);
+    return response.data.data || [];
+  },
+
+  // Admin methods
+  // Get all receipts for a collector
+  getCollectorReceipts: async (collectorId: string, month?: number, year?: number): Promise<any[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/admin/collectors/${collectorId}/receipts${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get expenses for a collector grouped by building
+  getCollectorExpenses: async (collectorId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/admin/collectors/${collectorId}/expenses`);
+    return response.data.data || [];
+  },
+
+  // Get activity log for a collector
+  getCollectorActivities: async (collectorId: string, month?: number, year?: number): Promise<any[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/admin/collectors/${collectorId}/activities${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get building-level statistics for a collector
+  getCollectorBuildingStats: async (collectorId: string, month?: number, year?: number): Promise<any[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/admin/collectors/${collectorId}/buildings/stats${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+};
+
+// Expense API
+export const expenseApi = {
+  // Upload expense receipt
+  uploadExpense: async (formData: FormData): Promise<ExpenseReceipt> => {
+    const response = await api.post<ApiResponse<ExpenseReceipt>>(
+      '/collectors/me/expenses',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to upload expense');
+    }
+    return response.data.data;
+  },
+
+  // Get collector's expenses
+  getMyExpenses: async (): Promise<ExpenseReceipt[]> => {
+    const response = await api.get<ApiResponse<ExpenseReceipt[]>>('/collectors/me/expenses');
+    return response.data.data || [];
+  },
+
+  // Admin: Approve expense
+  approveExpense: async (id: string, reviewNotes?: string): Promise<ExpenseReceipt> => {
+    const response = await api.put<ApiResponse<ExpenseReceipt>>(
+      `/admin/expenses/${id}/approve`,
+      { review_notes: reviewNotes || undefined }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to approve expense');
+    }
+    return response.data.data;
+  },
+
+  // Admin: Reject expense
+  rejectExpense: async (id: string, reviewNotes?: string): Promise<ExpenseReceipt> => {
+    const response = await api.put<ApiResponse<ExpenseReceipt>>(
+      `/admin/expenses/${id}/reject`,
+      { review_notes: reviewNotes || undefined }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to reject expense');
+    }
+    return response.data.data;
+  },
+};
+
+// Payment API
+export const paymentApi = {
+  // Get payments by renter ID
+  getByRenterId: async (renterId: string): Promise<Payment[]> => {
+    const response = await api.get<ApiResponse<Payment[]>>(`/renters/${renterId}/payments`);
+    return response.data.data || [];
+  },
+  // Get receipts by renter ID
+  getReceiptsByRenterId: async (renterId: string): Promise<PaymentReceipt[]> => {
+    const response = await api.get<ApiResponse<PaymentReceipt[]>>(`/renters/${renterId}/receipts`);
+    return response.data.data || [];
+  },
+};
+
+// Owner API
+export const ownerApi = {
+  // Get all owners
+  getAll: async (): Promise<Owner[]> => {
+    const response = await api.get<ApiResponse<Owner[]>>('/owners');
+    return response.data.data || [];
+  },
+
+  // Get owner by ID
+  getById: async (id: string): Promise<Owner> => {
+    const response = await api.get<ApiResponse<Owner>>(`/owners/${id}`);
+    if (!response.data.data) {
+      throw new Error('Owner not found');
+    }
+    return response.data.data;
+  },
+
+  // Create owner
+  create: async (data: {
+    name: string;
+    phone?: string;
+    username: string;
+    password: string;
+  }): Promise<Owner> => {
+    const response = await api.post<ApiResponse<Owner>>('/owners', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create owner');
+    }
+    return response.data.data;
+  },
+
+  // Update owner
+  update: async (id: string, data: {
+    name?: string;
+    phone?: string;
+    username?: string;
+    password?: string;
+    status?: 'active' | 'inactive';
+  }): Promise<Owner> => {
+    const response = await api.put<ApiResponse<Owner>>(`/owners/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update owner');
+    }
+    return response.data.data;
+  },
+
+  // Delete owner
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/owners/${id}`);
+  },
+
+  // Link owner to building
+  linkToBuilding: async (ownerId: string, buildingId: string, areaSqm: number): Promise<void> => {
+    await api.post(`/owners/${ownerId}/buildings`, {
+      building_id: buildingId,
+      owner_area_sqm: areaSqm,
+    });
+  },
+
+  // Unlink owner from building
+  unlinkFromBuilding: async (ownerId: string, buildingId: string): Promise<void> => {
+    await api.delete(`/owners/${ownerId}/buildings/${buildingId}`);
+  },
+
+  // Update owner's area in building
+  updateBuildingArea: async (ownerId: string, buildingId: string, areaSqm: number): Promise<void> => {
+    await api.put(`/owners/${ownerId}/buildings/${buildingId}`, {
+      owner_area_sqm: areaSqm,
+    });
+  },
+
+  // Get owner's buildings
+  getBuildings: async (ownerId: string) => {
+    const response = await api.get<ApiResponse<any[]>>(`/owners/${ownerId}/buildings`);
+    return response.data.data || [];
+  },
+
+  // Get current owner's dashboard
+  getMyDashboard: async (month?: number, year?: number) => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/owners/me/dashboard${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get dashboard');
+    }
+    return response.data.data;
+  },
+
+  // Get building details for current owner
+  getBuildingDetails: async (buildingId: string) => {
+    const response = await api.get<ApiResponse<any>>(`/owners/me/buildings/${buildingId}/details`);
+    if (!response.data.data) {
+      throw new Error('Building not found');
+    }
+    return response.data.data;
+  },
+
+  // Get audit trail for current owner
+  getAuditTrail: async (month?: number, year?: number) => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/owners/me/audit-trail${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get financial summary for current owner
+  getFinancialSummary: async (month?: number, year?: number) => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/owners/me/financial-summary${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get financial summary');
+    }
+    return response.data.data;
+  },
+
+  // Get payment receipts for current owner
+  getReceipts: async (month?: number, year?: number) => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/owners/me/receipts${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get expense receipts for current owner
+  getExpenseReceipts: async (month?: number, year?: number) => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    
+    const queryString = params.toString();
+    const url = `/owners/me/expense-receipts${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+};
+
+// Auth API
+export const authApi = {
+  // Login
+  login: async (emailOrPhone: string, password: string) => {
+    const response = await api.post<ApiResponse<{ user: any }>>('/auth/login', {
+      email_or_phone: emailOrPhone,
+      password,
+    });
+    return response.data.data;
+  },
+
+  // Logout
+  logout: async () => {
+    await api.post('/auth/logout');
+  },
+
+  // Get current user
+  getMe: async () => {
+    try {
+      const response = await api.get<ApiResponse<{ user: any }>>('/auth/me');
+      return response.data.data?.user;
+    } catch (error: any) {
+      // Return null if not authenticated (401 is expected)
+      if (error.response?.status === 401) {
+        return null;
+      }
+      throw error;
+    }
+  },
+
+  // Get user's buildings
+  getMyBuildings: async () => {
+    const response = await api.get<ApiResponse<Building[]>>('/auth/my-buildings');
+    return response.data.data || [];
   },
 };
 

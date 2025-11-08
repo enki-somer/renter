@@ -1,6 +1,5 @@
 import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
-import { PaymentService } from './payment.service';
 import {
   Renter,
   RenterResponse,
@@ -224,20 +223,27 @@ export class RenterService {
 
   // Lease CRUD operations
   static async createLease(data: CreateLeaseRequest): Promise<Lease> {
+    // Determine payment type and regular rent amount
+    const paymentType = data.payment_type || 'basic';
+    const regularRentAmount = data.regular_rent_amount ?? data.rent_amount;
+    // For backward compatibility, rent_amount should equal regular_rent_amount
+    const rentAmount = regularRentAmount;
+    
     const query = `
       INSERT INTO leases (
         unit_id, renter_id, rent_amount, rent_type, rent_type_ar,
         security_deposit, lease_start_date, lease_end_date, 
-        payment_day, status, status_ar, contract_file, notes, notes_ar
+        payment_day, status, status_ar, contract_file, notes, notes_ar,
+        payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
       RETURNING *
     `;
     
     const values = [
       data.unit_id,
       data.renter_id,
-      data.rent_amount,
+      rentAmount,
       data.rent_type || 'monthly',
       data.rent_type_ar || 'شهري',
       data.security_deposit || 0,
@@ -249,6 +255,10 @@ export class RenterService {
       data.contract_file || null,
       data.notes || null,
       data.notes_ar || null,
+      paymentType,
+      data.promotional_rent_amount || null,
+      data.promotional_period_months || null,
+      regularRentAmount,
     ];
 
     const result = await DatabaseService.query<Lease>(query, values);
@@ -261,16 +271,6 @@ export class RenterService {
     } catch (error) {
       console.error('Error generating contract data:', error);
       // Don't fail the lease creation if contract generation fails
-    }
-
-    // Automatically generate payments for all months in the lease period
-    try {
-      console.log(`🔄 Auto-generating payments for new lease ${newLease.id}...`);
-      const generatedPayments = await PaymentService.generateAllLeasePayments(newLease.id);
-      console.log(`✅ Auto-generated ${generatedPayments.length} payments for lease ${newLease.id}`);
-    } catch (error) {
-      console.error('Error auto-generating payments:', error);
-      // Don't fail the lease creation if payment generation fails
     }
 
     return newLease;
@@ -355,13 +355,51 @@ export class RenterService {
     const values = [];
     let paramCount = 1;
 
-    // Build dynamic update query
+    // Handle payment type update logic
+    if (data.payment_type !== undefined) {
+      fields.push(`payment_type = $${paramCount++}`);
+      values.push(data.payment_type);
+      
+      // If switching to basic, clear promotional fields
+      if (data.payment_type === 'basic') {
+        fields.push(`promotional_rent_amount = $${paramCount++}`);
+        values.push(null);
+        fields.push(`promotional_period_months = $${paramCount++}`);
+        values.push(null);
+      }
+    }
+    
+    // Handle regular_rent_amount (use rent_amount if regular_rent_amount not provided)
+    if (data.regular_rent_amount !== undefined) {
+      fields.push(`regular_rent_amount = $${paramCount++}`);
+      values.push(data.regular_rent_amount);
+    } else if (data.rent_amount !== undefined) {
+      // If rent_amount is updated but regular_rent_amount is not, update regular_rent_amount too
+      fields.push(`regular_rent_amount = $${paramCount++}`);
+      values.push(data.rent_amount);
+    }
+
+    // Build dynamic update query for other fields
     Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined) {
+      if (value !== undefined && 
+          key !== 'payment_type' && 
+          key !== 'regular_rent_amount' && 
+          key !== 'promotional_rent_amount' && 
+          key !== 'promotional_period_months') {
         fields.push(`${key} = $${paramCount++}`);
         values.push(value);
       }
     });
+    
+    // Handle promotional fields
+    if (data.promotional_rent_amount !== undefined) {
+      fields.push(`promotional_rent_amount = $${paramCount++}`);
+      values.push(data.promotional_rent_amount);
+    }
+    if (data.promotional_period_months !== undefined) {
+      fields.push(`promotional_period_months = $${paramCount++}`);
+      values.push(data.promotional_period_months);
+    }
 
     if (fields.length === 0) {
       return this.getLeaseById(id);

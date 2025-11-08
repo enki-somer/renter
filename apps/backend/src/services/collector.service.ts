@@ -1,0 +1,1060 @@
+import bcrypt from 'bcryptjs';
+import { DatabaseService } from './database.service';
+import {
+  Collector,
+  User,
+  CreateCollectorRequest,
+  UpdateCollectorRequest,
+  AssignBuildingsRequest,
+  Building,
+  UnitWithRenter,
+} from '../types';
+
+export class CollectorService {
+  /**
+   * Check if payment_transactions table exists
+   */
+  private static async paymentTableExists(): Promise<boolean> {
+    try {
+      const query = `
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.tables 
+          WHERE table_name = 'payment_transactions'
+        ) as exists;
+      `;
+      const result = await DatabaseService.query<{ exists: boolean }>(query);
+      return result.rows[0]?.exists ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Create a new collector user
+   */
+  static async createCollector(data: CreateCollectorRequest): Promise<Collector> {
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      // Hash password
+      const passwordHash = await bcrypt.hash(data.password, 10);
+
+      // Create user with collector role
+      const createUserQuery = `
+        INSERT INTO users (email_or_phone, password_hash, role, status, name, phone)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, email_or_phone, role, status, name, phone, created_at, updated_at
+      `;
+      
+      const userResult = await client.query<User>(createUserQuery, [
+        data.username,
+        passwordHash,
+        'collector',
+        'active',
+        data.name,
+        data.phone || null,
+      ]);
+
+      const user = userResult.rows[0];
+
+      // Assign buildings if provided
+      if (data.building_ids && data.building_ids.length > 0) {
+        await this.assignBuildingsToCollector(user.id, data.building_ids, client);
+      }
+
+      await client.query('COMMIT');
+
+      // Fetch collector with buildings
+      return (await this.getCollectorById(user.id)) as Collector;
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Get units and renters for a collector's buildings
+   */
+  static async getCollectorUnitsAndRenters(collectorId: string, month?: number, year?: number): Promise<UnitWithRenter[]> {
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    // Check if payments table exists
+    const paymentTableExists = await this.paymentTableExists();
+    
+    let query: string;
+    let params: any[];
+
+    if (paymentTableExists) {
+      // Query with payment status check
+      query = `
+        SELECT
+          u.id,
+          u.floor_id,
+          u.building_id,
+          u.unit_number,
+          u.unit_display_name,
+          u.unit_type,
+          u.unit_type_ar,
+          u.area_sqm,
+          u.bedrooms,
+          u.bathrooms,
+          u.description,
+          u.description_ar,
+          u.position_x,
+          u.position_y,
+          u.width,
+          u.height,
+          u.created_at,
+          u.updated_at,
+          b.name_ar as building_name_ar,
+          f.floor_number,
+          CASE WHEN l.id IS NOT NULL THEN
+            json_build_object(
+              'id', l.id::text,
+              'rent_amount', l.rent_amount,
+              'rent_type', l.rent_type,
+              'rent_type_ar', l.rent_type_ar,
+              'status', l.status,
+              'status_ar', l.status_ar,
+              'lease_start_date', l.lease_start_date::text,
+              'lease_end_date', CASE WHEN l.lease_end_date IS NOT NULL THEN l.lease_end_date::text ELSE NULL END,
+              'payment_day', l.payment_day,
+              'security_deposit', l.security_deposit,
+              'notes', l.notes,
+              'notes_ar', l.notes_ar,
+              'contract_file', l.contract_file,
+              'created_at', l.created_at::text,
+              'updated_at', l.updated_at::text
+            )::jsonb
+          ELSE NULL END as lease,
+          CASE WHEN r.id IS NOT NULL THEN
+            json_build_object(
+              'id', r.id::text,
+              'name', r.name,
+              'phone', r.phone,
+              'email', r.email,
+              'national_id', r.national_id,
+              'address', r.address,
+              'address_ar', r.address_ar,
+              'emergency_contact_name', r.emergency_contact_name,
+              'emergency_contact_phone', r.emergency_contact_phone,
+              'notes', r.notes,
+              'notes_ar', r.notes_ar,
+              'created_at', r.created_at::text,
+              'updated_at', r.updated_at::text
+            )::jsonb
+          ELSE NULL END as renter,
+          CASE 
+            WHEN l.id IS NOT NULL THEN
+              CASE 
+                WHEN EXISTS (
+                  SELECT 1 FROM payments p 
+                  WHERE p.lease_id = l.id 
+                  AND EXTRACT(MONTH FROM p.period_start) = $2
+                  AND EXTRACT(YEAR FROM p.period_start) = $3
+                  AND p.status = 'paid'
+                ) THEN 'paid'
+                WHEN EXISTS (
+                  SELECT 1 FROM payments p 
+                  WHERE p.lease_id = l.id 
+                  AND (
+                    (EXTRACT(MONTH FROM p.period_start) = $2 AND EXTRACT(YEAR FROM p.period_start) = $3 AND p.advance_payment_id IS NOT NULL)
+                    OR (
+                      p.is_advance_payment = TRUE
+                      AND p.advance_start_month IS NOT NULL
+                      AND p.advance_start_year IS NOT NULL
+                      AND p.advance_period_months IS NOT NULL
+                      AND (
+                        (p.advance_start_year < $3) OR
+                        (p.advance_start_year = $3 AND p.advance_start_month <= $2)
+                      )
+                      AND (
+                        CASE 
+                          WHEN p.advance_start_year = $3 THEN ($2 - p.advance_start_month + 1)
+                          ELSE (12 - p.advance_start_month + 1) + ($2 - 1) + (($3 - p.advance_start_year - 1) * 12)
+                        END
+                      ) <= p.advance_period_months
+                    )
+                  )
+                ) THEN 'paid_advance'
+                WHEN EXISTS (
+                  SELECT 1 FROM payments p 
+                  WHERE p.lease_id = l.id 
+                  AND EXTRACT(MONTH FROM p.period_start) = $2
+                  AND EXTRACT(YEAR FROM p.period_start) = $3
+                  AND p.status IN ('partial', 'partial_overdue')
+                ) THEN 'partial'
+                ELSE 'unpaid'
+              END
+            ELSE NULL
+          END as payment_status
+        FROM units u
+        INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
+        INNER JOIN buildings b ON b.id = u.building_id
+        INNER JOIN floors f ON f.id = u.floor_id
+        LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
+        LEFT JOIN renters r ON l.renter_id = r.id
+        WHERE cb.collector_id = $1
+        ORDER BY b.name_ar ASC, f.floor_number ASC, u.unit_number ASC
+      `;
+      params = [collectorId, targetMonth, targetYear];
+    } else {
+      // Query without payment status (default to unpaid if unit has lease)
+      query = `
+        SELECT
+          u.id,
+          u.floor_id,
+          u.building_id,
+          u.unit_number,
+          u.unit_display_name,
+          u.unit_type,
+          u.unit_type_ar,
+          u.area_sqm,
+          u.bedrooms,
+          u.bathrooms,
+          u.description,
+          u.description_ar,
+          u.position_x,
+          u.position_y,
+          u.width,
+          u.height,
+          u.created_at,
+          u.updated_at,
+          b.name_ar as building_name_ar,
+          f.floor_number,
+          CASE WHEN l.id IS NOT NULL THEN
+            json_build_object(
+              'id', l.id::text,
+              'rent_amount', l.rent_amount,
+              'rent_type', l.rent_type,
+              'rent_type_ar', l.rent_type_ar,
+              'status', l.status,
+              'status_ar', l.status_ar,
+              'lease_start_date', l.lease_start_date::text,
+              'lease_end_date', CASE WHEN l.lease_end_date IS NOT NULL THEN l.lease_end_date::text ELSE NULL END,
+              'payment_day', l.payment_day,
+              'security_deposit', l.security_deposit,
+              'notes', l.notes,
+              'notes_ar', l.notes_ar,
+              'contract_file', l.contract_file,
+              'created_at', l.created_at::text,
+              'updated_at', l.updated_at::text
+            )::jsonb
+          ELSE NULL END as lease,
+          CASE WHEN r.id IS NOT NULL THEN
+            json_build_object(
+              'id', r.id::text,
+              'name', r.name,
+              'phone', r.phone,
+              'email', r.email,
+              'national_id', r.national_id,
+              'address', r.address,
+              'address_ar', r.address_ar,
+              'emergency_contact_name', r.emergency_contact_name,
+              'emergency_contact_phone', r.emergency_contact_phone,
+              'notes', r.notes,
+              'notes_ar', r.notes_ar,
+              'created_at', r.created_at::text,
+              'updated_at', r.updated_at::text
+            )::jsonb
+          ELSE NULL END as renter,
+          CASE WHEN l.id IS NOT NULL THEN 'unpaid' ELSE NULL END as payment_status
+        FROM units u
+        INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
+        INNER JOIN buildings b ON b.id = u.building_id
+        INNER JOIN floors f ON f.id = u.floor_id
+        LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
+        LEFT JOIN renters r ON l.renter_id = r.id
+        WHERE cb.collector_id = $1
+        ORDER BY b.name_ar ASC, f.floor_number ASC, u.unit_number ASC
+      `;
+      params = [collectorId];
+    }
+
+    const result = await DatabaseService.query<any>(query, params);
+    
+    // Parse JSONB fields to objects
+    return result.rows.map((row: any) => ({
+      ...row,
+      lease: row.lease ? (typeof row.lease === 'string' ? JSON.parse(row.lease) : row.lease) : undefined,
+      renter: row.renter ? (typeof row.renter === 'string' ? JSON.parse(row.renter) : row.renter) : undefined,
+      payment_status: row.payment_status || (row.lease ? 'unpaid' : null),
+    })) as UnitWithRenter[];
+  }
+
+  /**
+   * Get all collectors with their buildings and stats
+   */
+  static async getAllCollectors(month?: number, year?: number): Promise<Collector[]> {
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1; // 1-12
+    const targetYear = year ?? now.getFullYear();
+
+    const paymentTableExists = await this.paymentTableExists();
+    
+    let query: string;
+    let params: any[];
+
+    if (paymentTableExists) {
+      // Query with payment statistics
+      query = `
+        SELECT 
+          u.id,
+          u.email_or_phone as username,
+          u.role,
+          u.status,
+          u.name,
+          u.phone,
+          u.created_at,
+          u.updated_at,
+          COALESCE(
+            SUM(CASE 
+              WHEN pt.collector_id = u.id 
+              AND EXTRACT(MONTH FROM pt.transaction_date) = $1 
+              AND EXTRACT(YEAR FROM pt.transaction_date) = $2
+              THEN pt.amount ELSE 0 END
+            ), 0
+          ) as total_collections_amount,
+          COUNT(DISTINCT CASE 
+            WHEN pt.collector_id = u.id 
+            AND EXTRACT(MONTH FROM pt.transaction_date) = $1 
+            AND EXTRACT(YEAR FROM pt.transaction_date) = $2
+            THEN pt.id END
+          ) as total_collections_count
+        FROM users u
+        LEFT JOIN payment_transactions pt ON pt.collector_id = u.id
+        WHERE u.role = 'collector'
+        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.created_at, u.updated_at
+        ORDER BY u.name ASC
+      `;
+      params = [targetMonth, targetYear];
+    } else {
+      // Query without payment statistics (return 0 for stats)
+      query = `
+        SELECT 
+          u.id,
+          u.email_or_phone as username,
+          u.role,
+          u.status,
+          u.name,
+          u.phone,
+          u.created_at,
+          u.updated_at,
+          0 as total_collections_amount,
+          0 as total_collections_count
+        FROM users u
+        WHERE u.role = 'collector'
+        ORDER BY u.name ASC
+      `;
+      params = [];
+    }
+
+    const result = await DatabaseService.query<Collector & { username: string }>(query, params);
+    
+    // Fetch buildings for each collector
+    const collectors = await Promise.all(
+      result.rows.map(async (row) => {
+        const buildings = await this.getCollectorBuildings(row.id);
+        const units = await this.getCollectorUnitsAndRenters(row.id, targetMonth, targetYear);
+        const { owners, total_expected_collection } = await this.getCollectorOwnersAndExpectedCollection(row.id);
+        return {
+          ...row,
+          username: row.username,
+          buildings,
+          units,
+          owners,
+          total_expected_collection,
+        } as Collector;
+      })
+    );
+
+    return collectors;
+  }
+
+  /**
+   * Get collector by ID with buildings and stats
+   */
+  static async getCollectorById(id: string, month?: number, year?: number): Promise<Collector | null> {
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    const paymentTableExists = await this.paymentTableExists();
+    
+    let query: string;
+    let params: any[];
+
+    if (paymentTableExists) {
+      // Query with payment statistics
+      query = `
+        SELECT 
+          u.id,
+          u.email_or_phone as username,
+          u.role,
+          u.status,
+          u.name,
+          u.phone,
+          u.created_at,
+          u.updated_at,
+          COALESCE(
+            SUM(CASE 
+              WHEN pt.collector_id = u.id 
+              AND EXTRACT(MONTH FROM pt.transaction_date) = $2 
+              AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+              THEN pt.amount ELSE 0 END
+            ), 0
+          ) as total_collections_amount,
+          COUNT(DISTINCT CASE 
+            WHEN pt.collector_id = u.id 
+            AND EXTRACT(MONTH FROM pt.transaction_date) = $2 
+            AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+            THEN pt.id END
+          ) as total_collections_count
+        FROM users u
+        LEFT JOIN payment_transactions pt ON pt.collector_id = u.id
+        WHERE u.id = $1 AND u.role = 'collector'
+        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.created_at, u.updated_at
+      `;
+      params = [id, targetMonth, targetYear];
+    } else {
+      // Query without payment statistics (return 0 for stats)
+      query = `
+        SELECT 
+          u.id,
+          u.email_or_phone as username,
+          u.role,
+          u.status,
+          u.name,
+          u.phone,
+          u.created_at,
+          u.updated_at,
+          0 as total_collections_amount,
+          0 as total_collections_count
+        FROM users u
+        WHERE u.id = $1 AND u.role = 'collector'
+      `;
+      params = [id];
+    }
+
+    const result = await DatabaseService.query<Collector & { username: string }>(query, params);
+    
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const collector = result.rows[0];
+    const buildings = await this.getCollectorBuildings(id);
+    const units = await this.getCollectorUnitsAndRenters(id, targetMonth, targetYear);
+    const { owners, total_expected_collection } = await this.getCollectorOwnersAndExpectedCollection(id);
+
+    return {
+      ...collector,
+      username: collector.username,
+      buildings,
+      units,
+      owners,
+      total_expected_collection,
+    } as Collector;
+  }
+
+  /**
+   * Get owners for collector's buildings and calculate expected collection
+   */
+  static async getCollectorOwnersAndExpectedCollection(collectorId: string): Promise<{
+    owners: Array<{ id: string; name: string }>;
+    total_expected_collection: number;
+  }> {
+    // Get owners from collector's buildings
+    const ownersQuery = `
+      SELECT DISTINCT
+        u.id,
+        u.name
+      FROM users u
+      INNER JOIN building_owners bo ON bo.owner_id = u.id
+      INNER JOIN collector_buildings cb ON cb.building_id = bo.building_id
+      WHERE cb.collector_id = $1 AND u.role = 'owner'
+      ORDER BY u.name ASC
+    `;
+
+    // Calculate total expected collection (sum of all active lease rent amounts)
+    const expectedCollectionQuery = `
+      SELECT COALESCE(SUM(l.rent_amount), 0) as total_expected_collection
+      FROM leases l
+      INNER JOIN units u ON u.id = l.unit_id
+      INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
+      WHERE cb.collector_id = $1 AND l.status = 'active'
+    `;
+
+    const [ownersResult, expectedResult] = await Promise.all([
+      DatabaseService.query<{ id: string; name: string }>(ownersQuery, [collectorId]),
+      DatabaseService.query<{ total_expected_collection: string }>(expectedCollectionQuery, [collectorId]),
+    ]);
+
+    return {
+      owners: ownersResult.rows,
+      total_expected_collection: parseFloat(expectedResult.rows[0]?.total_expected_collection || '0'),
+    };
+  }
+
+  /**
+   * Get buildings assigned to a collector
+   */
+  static async getCollectorBuildings(collectorId: string): Promise<Building[]> {
+    const query = `
+      SELECT b.*
+      FROM buildings b
+      INNER JOIN collector_buildings cb ON cb.building_id = b.id
+      WHERE cb.collector_id = $1
+      ORDER BY b.name_ar ASC
+    `;
+
+    const result = await DatabaseService.query<Building>(query, [collectorId]);
+    return result.rows;
+  }
+
+  /**
+   * Assign buildings to a collector
+   */
+  static async assignBuildings(collectorId: string, buildingIds: string[]): Promise<void> {
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      await this.assignBuildingsToCollector(collectorId, buildingIds, client);
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Internal method to assign buildings (used in transaction)
+   */
+  private static async assignBuildingsToCollector(
+    collectorId: string,
+    buildingIds: string[],
+    client: any
+  ): Promise<void> {
+    // Remove existing assignments for this collector
+    await client.query('DELETE FROM collector_buildings WHERE collector_id = $1', [collectorId]);
+
+    // Insert new assignments
+    if (buildingIds.length > 0) {
+      const values = buildingIds.map((_, index) => 
+        `($1, $${index + 2})`
+      ).join(', ');
+
+      const params = [collectorId, ...buildingIds];
+      const query = `
+        INSERT INTO collector_buildings (collector_id, building_id)
+        VALUES ${values}
+        ON CONFLICT (collector_id, building_id) DO NOTHING
+      `;
+
+      await client.query(query, params);
+    }
+  }
+
+  /**
+   * Unassign a building from a collector
+   */
+  static async unassignBuilding(collectorId: string, buildingId: string): Promise<void> {
+    const query = `
+      DELETE FROM collector_buildings
+      WHERE collector_id = $1 AND building_id = $2
+    `;
+
+    await DatabaseService.query(query, [collectorId, buildingId]);
+  }
+
+  /**
+   * Update collector information
+   */
+  static async updateCollector(id: string, data: UpdateCollectorRequest): Promise<Collector> {
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      const updates: string[] = [];
+      const values: any[] = [];
+      let paramIndex = 1;
+
+      if (data.name !== undefined) {
+        updates.push(`name = $${paramIndex++}`);
+        values.push(data.name);
+      }
+
+      if (data.phone !== undefined) {
+        updates.push(`phone = $${paramIndex++}`);
+        values.push(data.phone);
+      }
+
+      if (data.username !== undefined) {
+        updates.push(`email_or_phone = $${paramIndex++}`);
+        values.push(data.username);
+      }
+
+      if (data.password !== undefined) {
+        const passwordHash = await bcrypt.hash(data.password, 10);
+        updates.push(`password_hash = $${paramIndex++}`);
+        values.push(passwordHash);
+      }
+
+      if (data.status !== undefined) {
+        updates.push(`status = $${paramIndex++}`);
+        values.push(data.status);
+      }
+
+      if (updates.length === 0) {
+        throw new Error('No fields to update');
+      }
+
+      values.push(id);
+      const query = `
+        UPDATE users
+        SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $${paramIndex} AND role = 'collector'
+        RETURNING id, email_or_phone, role, status, name, phone, created_at, updated_at
+      `;
+
+      await client.query(query, values);
+      await client.query('COMMIT');
+
+      return (await this.getCollectorById(id)) as Collector;
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Get collector statistics for a specific month/year
+   */
+  static async getCollectorStats(collectorId: string, month?: number, year?: number): Promise<{
+    total_collections_amount: number;
+    total_collections_count: number;
+  }> {
+    const paymentTableExists = await this.paymentTableExists();
+    
+    if (!paymentTableExists) {
+      return {
+        total_collections_amount: 0,
+        total_collections_count: 0,
+      };
+    }
+
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    const query = `
+      SELECT 
+        COALESCE(SUM(pt.amount), 0) as total_collections_amount,
+        COUNT(DISTINCT pt.id) as total_collections_count
+      FROM payment_transactions pt
+      WHERE pt.collector_id = $1
+        AND EXTRACT(MONTH FROM pt.transaction_date) = $2
+        AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+    `;
+
+    const result = await DatabaseService.query<{
+      total_collections_amount: string;
+      total_collections_count: string;
+    }>(query, [collectorId, targetMonth, targetYear]);
+
+    return {
+      total_collections_amount: parseFloat(result.rows[0]?.total_collections_amount || '0'),
+      total_collections_count: parseInt(result.rows[0]?.total_collections_count || '0', 10),
+    };
+  }
+
+  /**
+   * Get all receipts for a collector with building/unit/renter info
+   */
+  static async getCollectorReceipts(
+    collectorId: string,
+    month?: number,
+    year?: number
+  ): Promise<any[]> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      return [];
+    }
+
+    const receiptsTableExists = await DatabaseService.query<{ exists: boolean }>(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.tables 
+        WHERE table_name = 'receipts'
+      ) as exists
+    `);
+
+    if (!receiptsTableExists.rows[0]?.exists) {
+      return [];
+    }
+
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    const query = `
+      SELECT 
+        r.id,
+        r.receipt_number,
+        r.amount,
+        r.collector_name,
+        r.collector_name_ar,
+        r.issued_date,
+        r.receipt_data,
+        p.id as payment_id,
+        p.collector_id,
+        p.payment_method,
+        p.payment_method_ar,
+        l.id as lease_id,
+        l.rent_amount,
+        u.id as unit_id,
+        u.unit_number,
+        u.unit_type_ar,
+        b.id as building_id,
+        b.name_ar as building_name_ar,
+        f.floor_number,
+        ren.id as renter_id,
+        ren.name as renter_name,
+        ren.phone as renter_phone
+      FROM receipts r
+      INNER JOIN payments p ON p.id = r.payment_id
+      INNER JOIN leases l ON l.id = p.lease_id
+      INNER JOIN units u ON u.id = l.unit_id
+      INNER JOIN buildings b ON b.id = u.building_id
+      LEFT JOIN floors f ON f.id = u.floor_id
+      LEFT JOIN renters ren ON ren.id = l.renter_id
+      WHERE p.collector_id = $1
+        AND EXTRACT(MONTH FROM r.issued_date) = $2
+        AND EXTRACT(YEAR FROM r.issued_date) = $3
+      ORDER BY r.issued_date DESC
+    `;
+
+    const result = await DatabaseService.query(query, [collectorId, targetMonth, targetYear]);
+    return result.rows;
+  }
+
+  /**
+   * Get expenses for a collector grouped by building
+   * Note: Expenses don't have direct building association, so we return all expenses
+   * with collector's buildings list for frontend grouping
+   */
+  static async getCollectorExpensesByBuilding(collectorId: string): Promise<any[]> {
+    // Get all expenses for the collector
+    const expensesQuery = `
+      SELECT 
+        er.*
+      FROM expense_receipts er
+      WHERE er.collector_id = $1
+      ORDER BY er.created_at DESC
+    `;
+
+    // Get collector's buildings
+    const buildingsQuery = `
+      SELECT 
+        b.id as building_id,
+        b.name_ar as building_name_ar
+      FROM buildings b
+      INNER JOIN collector_buildings cb ON cb.building_id = b.id
+      WHERE cb.collector_id = $1
+      ORDER BY b.name_ar ASC
+    `;
+
+    const [expensesResult, buildingsResult] = await Promise.all([
+      DatabaseService.query(expensesQuery, [collectorId]),
+      DatabaseService.query(buildingsQuery, [collectorId]),
+    ]);
+
+    const buildings = buildingsResult.rows;
+    
+    // Group expenses by building - since expenses don't have building_id,
+    // we'll create a structure with all buildings and their total expenses
+    // For now, expenses are not building-specific, so we'll return:
+    // 1. All expenses (general/not building-specific)
+    // 2. Per-building summary (for future building-specific expenses)
+    
+    const grouped: Record<string, any> = {};
+    
+    // Initialize building groups
+    buildings.forEach((building: any) => {
+      grouped[building.building_id] = {
+        building_id: building.building_id,
+        building_name_ar: building.building_name_ar,
+        expenses: [],
+        total_amount: 0,
+        approved_amount: 0,
+        pending_amount: 0,
+        rejected_amount: 0,
+      };
+    });
+
+    // Add a general expenses group
+    grouped['general'] = {
+      building_id: 'general',
+      building_name_ar: 'مصروفات عامة',
+      expenses: [],
+      total_amount: 0,
+      approved_amount: 0,
+      pending_amount: 0,
+      rejected_amount: 0,
+    };
+
+    // Add all expenses to general group (since they don't have building association)
+    expensesResult.rows.forEach((expense: any) => {
+      grouped['general'].expenses.push(expense);
+      grouped['general'].total_amount += parseFloat(expense.amount || 0);
+      
+      if (expense.status === 'approved') {
+        grouped['general'].approved_amount += parseFloat(expense.amount || 0);
+      } else if (expense.status === 'pending') {
+        grouped['general'].pending_amount += parseFloat(expense.amount || 0);
+      } else if (expense.status === 'rejected') {
+        grouped['general'].rejected_amount += parseFloat(expense.amount || 0);
+      }
+    });
+
+    return Object.values(grouped);
+  }
+
+  /**
+   * Get activity log for a collector
+   */
+  static async getCollectorActivities(
+    collectorId: string,
+    month?: number,
+    year?: number
+  ): Promise<any[]> {
+    const activities: any[] = [];
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    const paymentTableExists = await this.paymentTableExists();
+    
+    // Get collection activities (from payment_transactions)
+    if (paymentTableExists) {
+      const collectionsQuery = `
+        SELECT 
+          pt.id,
+          pt.transaction_date as timestamp,
+          'collection' as type,
+          'تم تسجيل تحصيل' as action_ar,
+          'Collection recorded' as action,
+          pt.amount,
+          pt.payment_method_ar,
+          pt.notes,
+          r.receipt_number,
+          u.unit_number,
+          b.name_ar as building_name_ar,
+          ren.name as renter_name
+        FROM payment_transactions pt
+        LEFT JOIN receipts r ON r.id = pt.receipt_id
+        LEFT JOIN payments p ON p.id = pt.payment_id
+        LEFT JOIN leases l ON l.id = p.lease_id
+        LEFT JOIN units u ON u.id = l.unit_id
+        LEFT JOIN buildings b ON b.id = u.building_id
+        LEFT JOIN renters ren ON ren.id = l.renter_id
+        WHERE pt.collector_id = $1
+          AND EXTRACT(MONTH FROM pt.transaction_date) = $2
+          AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+        ORDER BY pt.transaction_date DESC
+      `;
+
+      const collectionsResult = await DatabaseService.query(
+        collectionsQuery,
+        [collectorId, targetMonth, targetYear]
+      );
+
+      collectionsResult.rows.forEach((row: any) => {
+        activities.push({
+          id: `collection-${row.id}`,
+          type: 'collection',
+          action: row.action,
+          action_ar: row.action_ar,
+          timestamp: row.timestamp,
+          details: {
+            receipt_number: row.receipt_number,
+            amount: row.amount,
+            payment_method: row.payment_method_ar,
+            unit_number: row.unit_number,
+            building_name_ar: row.building_name_ar,
+            renter_name: row.renter_name,
+            notes: row.notes,
+          },
+        });
+      });
+    }
+
+    // Get expense activities
+    const expensesQuery = `
+      SELECT 
+        er.id,
+        er.created_at as timestamp,
+        CASE 
+          WHEN er.status = 'approved' THEN 'تمت الموافقة على المصروف'
+          WHEN er.status = 'rejected' THEN 'تم رفض المصروف'
+          ELSE 'تم إضافة مصروف'
+        END as action_ar,
+        CASE 
+          WHEN er.status = 'approved' THEN 'Expense approved'
+          WHEN er.status = 'rejected' THEN 'Expense rejected'
+          ELSE 'Expense submitted'
+        END as action,
+        er.amount,
+        er.description_ar,
+        er.status,
+        er.reviewed_at
+      FROM expense_receipts er
+      WHERE er.collector_id = $1
+        AND (
+          EXTRACT(MONTH FROM er.created_at) = $2 AND EXTRACT(YEAR FROM er.created_at) = $3
+          OR (er.reviewed_at IS NOT NULL AND EXTRACT(MONTH FROM er.reviewed_at) = $2 AND EXTRACT(YEAR FROM er.reviewed_at) = $3)
+        )
+      ORDER BY COALESCE(er.reviewed_at, er.created_at) DESC
+    `;
+
+    const expensesResult = await DatabaseService.query(
+      expensesQuery,
+      [collectorId, targetMonth, targetYear]
+    );
+
+    expensesResult.rows.forEach((row: any) => {
+      activities.push({
+        id: `expense-${row.id}`,
+        type: 'expense',
+        action: row.action,
+        action_ar: row.action_ar,
+        timestamp: row.reviewed_at || row.timestamp,
+        details: {
+          amount: row.amount,
+          description: row.description_ar,
+          status: row.status,
+        },
+      });
+    });
+
+    // Sort by timestamp descending
+    activities.sort((a, b) => 
+      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+
+    return activities;
+  }
+
+  /**
+   * Get building-level statistics for a collector
+   */
+  static async getBuildingStatsForCollector(
+    collectorId: string,
+    month?: number,
+    year?: number
+  ): Promise<any[]> {
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    const paymentTableExists = await this.paymentTableExists();
+
+    // Get expected rent per building (sum of all active lease rents)
+    const expectedRentQuery = `
+      SELECT 
+        b.id as building_id,
+        b.name_ar as building_name_ar,
+        COALESCE(SUM(l.rent_amount), 0) as expected_rent
+      FROM buildings b
+      INNER JOIN collector_buildings cb ON cb.building_id = b.id
+      INNER JOIN units u ON u.building_id = b.id
+      LEFT JOIN leases l ON l.unit_id = u.id AND l.status = 'active'
+      WHERE cb.collector_id = $1
+      GROUP BY b.id, b.name_ar
+      ORDER BY b.name_ar ASC
+    `;
+
+    const expectedResult = await DatabaseService.query(expectedRentQuery, [collectorId]);
+
+    // Get collected amounts per building
+    let collectedQuery = '';
+    if (paymentTableExists) {
+      collectedQuery = `
+        SELECT 
+          b.id as building_id,
+          COALESCE(SUM(pt.amount), 0) as collected_amount
+        FROM buildings b
+        INNER JOIN collector_buildings cb ON cb.building_id = b.id
+        INNER JOIN units u ON u.building_id = b.id
+        INNER JOIN leases l ON l.unit_id = u.id
+        INNER JOIN payments p ON p.lease_id = l.id
+        INNER JOIN payment_transactions pt ON pt.payment_id = p.id
+        WHERE cb.collector_id = $1
+          AND pt.collector_id = $1
+          AND EXTRACT(MONTH FROM pt.transaction_date) = $2
+          AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+        GROUP BY b.id
+      `;
+    }
+
+    // Get expenses per building
+    const expensesQuery = `
+      SELECT 
+        b.id as building_id,
+        COALESCE(SUM(CASE WHEN er.status = 'approved' THEN er.amount ELSE 0 END), 0) as expenses
+      FROM buildings b
+      INNER JOIN collector_buildings cb ON cb.building_id = b.id
+      INNER JOIN expense_receipts er ON er.collector_id = cb.collector_id
+      WHERE cb.collector_id = $1
+        AND EXTRACT(MONTH FROM er.created_at) = $2
+        AND EXTRACT(YEAR FROM er.created_at) = $3
+      GROUP BY b.id
+    `;
+
+    const [collectedResult, expensesResult] = await Promise.all([
+      paymentTableExists 
+        ? DatabaseService.query(collectedQuery, [collectorId, targetMonth, targetYear])
+        : Promise.resolve({ rows: [] }),
+      DatabaseService.query(expensesQuery, [collectorId, targetMonth, targetYear]),
+    ]);
+
+    // Create maps for quick lookup
+    const collectedMap = new Map(
+      collectedResult.rows.map((r: any) => [r.building_id, parseFloat(r.collected_amount || 0)])
+    );
+    const expensesMap = new Map(
+      expensesResult.rows.map((r: any) => [r.building_id, parseFloat(r.expenses || 0)])
+    );
+
+    // Combine results
+    return expectedResult.rows.map((row: any) => {
+      const buildingId = row.building_id;
+      const expectedRent = parseFloat(row.expected_rent || 0);
+      const collectedAmount = collectedMap.get(buildingId) || 0;
+      const expenses = expensesMap.get(buildingId) || 0;
+      const netRevenue = collectedAmount - expenses;
+      const collectionRate = expectedRent > 0 ? (collectedAmount / expectedRent) * 100 : 0;
+
+      return {
+        building_id: buildingId,
+        building_name_ar: row.building_name_ar,
+        expected_rent: expectedRent,
+        collected_amount: collectedAmount,
+        expenses: expenses,
+        net_revenue: netRevenue,
+        collection_rate: collectionRate,
+      };
+    });
+  }
+}
+

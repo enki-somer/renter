@@ -1,0 +1,200 @@
+-- Ensure Payment Functions and Triggers Exist
+-- This script creates/updates all payment-related database functions and triggers
+-- It's idempotent (safe to run multiple times)
+-- UTF-8 encoding required
+
+-- ===========================================
+-- 1. CREATE OR REPLACE FUNCTION: update_payment_status()
+-- ===========================================
+CREATE OR REPLACE FUNCTION update_payment_status()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Calculate if payment is overdue (5-day grace period)
+  IF NEW.due_date < CURRENT_DATE - INTERVAL '5 days' THEN
+    -- Payment is overdue
+    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+      NEW.status = 'paid';
+      NEW.status_ar = 'مدفوع';
+    ELSIF NEW.paid_amount > 0 THEN
+      NEW.status = 'partial_overdue';
+      NEW.status_ar = 'جزئي متأخر';
+    ELSE
+      NEW.status = 'overdue';
+      NEW.status_ar = 'متأخر';
+    END IF;
+  ELSE
+    -- Payment is not overdue
+    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+      NEW.status = 'paid';
+      NEW.status_ar = 'مدفوع';
+    ELSIF NEW.paid_amount > 0 THEN
+      NEW.status = 'partial';
+      NEW.status_ar = 'جزئي';
+    ELSE
+      NEW.status = 'pending';
+      NEW.status_ar = 'معلق';
+    END IF;
+  END IF;
+  
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ===========================================
+-- 2. CREATE OR REPLACE FUNCTION: validate_carryover_logic()
+-- ===========================================
+CREATE OR REPLACE FUNCTION validate_carryover_logic()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- If carryover_amount > 0, ensure carryover_from_payment_id is set
+  IF NEW.carryover_amount > 0 AND NEW.carryover_from_payment_id IS NULL THEN
+    RAISE EXCEPTION 'Carryover amount > 0 but no source payment specified';
+  END IF;
+  
+  -- If carryover_from_payment_id is set, ensure carryover_amount > 0
+  IF NEW.carryover_from_payment_id IS NOT NULL AND NEW.carryover_amount = 0 THEN
+    RAISE EXCEPTION 'Source payment specified but carryover amount is 0';
+  END IF;
+  
+  -- Ensure carryover doesn't reference itself
+  IF NEW.carryover_from_payment_id = NEW.id THEN
+    RAISE EXCEPTION 'Payment cannot carryover from itself';
+  END IF;
+  
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ===========================================
+-- 3. CREATE OR REPLACE FUNCTION: update_updated_at_column()
+-- ===========================================
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ===========================================
+-- 4. CREATE TRIGGERS (only if payments table exists)
+-- ===========================================
+DO $$ 
+BEGIN
+    -- Only create triggers if payments table exists
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'payments') THEN
+        -- Drop existing triggers if they exist
+        DROP TRIGGER IF EXISTS trigger_update_payment_status ON payments;
+        DROP TRIGGER IF EXISTS trigger_validate_carryover_logic ON payments;
+        DROP TRIGGER IF EXISTS update_payments_updated_at ON payments;
+
+        -- Create trigger for automatic payment status updates
+        EXECUTE '
+        CREATE TRIGGER trigger_update_payment_status
+          BEFORE INSERT OR UPDATE ON payments
+          FOR EACH ROW
+          EXECUTE FUNCTION update_payment_status()';
+
+        -- Create trigger for carryover validation
+        EXECUTE '
+        CREATE TRIGGER trigger_validate_carryover_logic
+          BEFORE INSERT OR UPDATE ON payments
+          FOR EACH ROW
+          EXECUTE FUNCTION validate_carryover_logic()';
+
+        -- Create trigger for updated_at timestamp
+        EXECUTE '
+        CREATE TRIGGER update_payments_updated_at
+          BEFORE UPDATE ON payments
+          FOR EACH ROW
+          EXECUTE FUNCTION update_updated_at_column()';
+    ELSE
+        RAISE NOTICE 'Payments table does not exist. Triggers will not be created.';
+    END IF;
+END $$;
+
+-- ===========================================
+-- 5. CREATE INDEXES FOR PERFORMANCE (if tables exist)
+-- ===========================================
+DO $$ 
+BEGIN
+    -- Only create indexes if payments table exists
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'payments') THEN
+        -- Payment status and balance index
+        CREATE INDEX IF NOT EXISTS idx_payments_status_balance ON payments(status, balance);
+        
+        -- Carryover source index
+        CREATE INDEX IF NOT EXISTS idx_payments_carryover_source ON payments(carryover_from_payment_id) WHERE carryover_from_payment_id IS NOT NULL;
+        
+        -- Lease ID index (for quick lookups)
+        CREATE INDEX IF NOT EXISTS idx_payments_lease_id ON payments(lease_id);
+        
+        -- Due date index (for overdue queries)
+        CREATE INDEX IF NOT EXISTS idx_payments_due_date ON payments(due_date);
+        
+        -- Status index
+        CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+        
+        -- Payment date index
+        CREATE INDEX IF NOT EXISTS idx_payments_payment_date ON payments(payment_date);
+        
+        -- Period start index (for period-based queries)
+        CREATE INDEX IF NOT EXISTS idx_payments_period_start ON payments(period_start);
+        
+        -- Collector ID index (if column exists)
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns 
+            WHERE table_name = 'payments' AND column_name = 'collector_id'
+        ) THEN
+            CREATE INDEX IF NOT EXISTS idx_payments_collector_id ON payments(collector_id) WHERE collector_id IS NOT NULL;
+        END IF;
+    END IF;
+    
+    -- Indexes for payment_transactions table
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'payment_transactions') THEN
+        CREATE INDEX IF NOT EXISTS idx_payment_transactions_payment_id ON payment_transactions(payment_id);
+        CREATE INDEX IF NOT EXISTS idx_payment_transactions_transaction_date ON payment_transactions(transaction_date);
+        
+        -- Collector ID index (if column exists)
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns 
+            WHERE table_name = 'payment_transactions' AND column_name = 'collector_id'
+        ) THEN
+            CREATE INDEX IF NOT EXISTS idx_payment_transactions_collector_id ON payment_transactions(collector_id) WHERE collector_id IS NOT NULL;
+        END IF;
+    END IF;
+    
+    -- Indexes for receipts table
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'receipts') THEN
+        CREATE INDEX IF NOT EXISTS idx_receipts_receipt_number ON receipts(receipt_number);
+        CREATE INDEX IF NOT EXISTS idx_receipts_payment_id ON receipts(payment_id);
+        CREATE INDEX IF NOT EXISTS idx_receipts_issued_date ON receipts(issued_date);
+    END IF;
+END $$;
+
+-- ===========================================
+-- 6. ADD COMMENTS FOR DOCUMENTATION
+-- ===========================================
+DO $$ 
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'update_payment_status') THEN
+        COMMENT ON FUNCTION update_payment_status() IS 
+        'Automatically updates payment status based on due date and paid amount. Status values: pending, paid, partial, overdue, partial_overdue';
+    END IF;
+    
+    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'validate_carryover_logic') THEN
+        COMMENT ON FUNCTION validate_carryover_logic() IS 
+        'Validates carryover logic to prevent circular references and inconsistencies. Ensures carryover_amount > 0 has a source payment.';
+    END IF;
+    
+    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'update_updated_at_column') THEN
+        COMMENT ON FUNCTION update_updated_at_column() IS 
+        'Automatically updates the updated_at timestamp column when a row is updated.';
+    END IF;
+END $$;
+
+-- ===========================================
+-- SUCCESS MESSAGE
+-- ===========================================
+SELECT 'Payment functions and triggers created/updated successfully!' as result;
+

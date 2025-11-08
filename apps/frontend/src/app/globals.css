@@ -641,11 +641,14 @@ body {
   }
   
   .receipt-template, 
-  .receipt-template * {
+  .receipt-template *,
+  .thermal-receipt,
+  .thermal-receipt * {
     visibility: visible;
   }
   
-  .receipt-template {
+  .receipt-template,
+  .thermal-receipt {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
@@ -671,7 +674,8 @@ body {
   }
   
   /* Ensure proper page breaks */
-  .receipt-template {
+  .receipt-template,
+  .thermal-receipt {
     page-break-inside: avoid;
   }
   
@@ -682,21 +686,26 @@ body {
   }
   
   /* Ensure text is black for printing */
-  .receipt-template * {
+  .receipt-template *,
+  .thermal-receipt * {
     color: black !important;
     background: transparent !important;
   }
   
   /* Remove any background colors or gradients */
   .receipt-template,
-  .receipt-template * {
+  .receipt-template *,
+  .thermal-receipt,
+  .thermal-receipt * {
     background: white !important;
     background-image: none !important;
   }
   
   /* Ensure borders are visible */
   .receipt-template .border-black,
-  .receipt-template .border-gray-300 {
+  .receipt-template .border-gray-300,
+  .thermal-receipt .border-black,
+  .thermal-receipt .border-gray-300 {
     border-color: black !important;
   }
   
@@ -721,5 +730,92 @@ body {
   /* Ensure signature lines are visible */
   .receipt-template .border-b {
     border-bottom: 1px solid black !important;
+  }
+}
+
+/* Thermal Printer Styles (80mm width) */
+@media print {
+  .thermal-receipt {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 8px !important;
+  }
+  
+  .thermal-receipt .receipt-content {
+    padding: 4px !important;
+  }
+  
+  /* Compact font sizes for thermal */
+  .thermal-receipt h1 {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+    margin-bottom: 4px !important;
+  }
+  
+  .thermal-receipt h2,
+  .thermal-receipt h3 {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+  
+  .thermal-receipt p,
+  .thermal-receipt span,
+  .thermal-receipt div {
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+  }
+  
+  .thermal-receipt .receipt-header {
+    margin-bottom: 8px !important;
+    padding-bottom: 6px !important;
+  }
+  
+  .thermal-receipt .receipt-section {
+    margin-bottom: 8px !important;
+  }
+  
+  .thermal-receipt .receipt-footer {
+    margin-top: 8px !important;
+    padding-top: 6px !important;
+  }
+  
+  /* Optimize spacing for thermal */
+  .thermal-receipt .space-y-1 > * + * {
+    margin-top: 2px !important;
+  }
+  
+  .thermal-receipt .space-y-2 > * + * {
+    margin-top: 4px !important;
+  }
+  
+  /* Page setup for thermal printer */
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+  
+  /* High contrast for thermal paper */
+  .thermal-receipt {
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+  
+  .thermal-receipt * {
+    color: #000000 !important;
+    background: transparent !important;
+  }
+  
+  /* Ensure borders print clearly */
+  .thermal-receipt .border-black,
+  .thermal-receipt .border-t,
+  .thermal-receipt .border-b {
+    border-color: #000000 !important;
+    border-width: 1px !important;
+  }
+  
+  .thermal-receipt .border-t-2,
+  .thermal-receipt .border-b-2 {
+    border-width: 2px !important;
   }
 }

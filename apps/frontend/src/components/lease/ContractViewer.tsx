@@ -234,26 +234,114 @@ export default function ContractViewer({ leaseId, onClose, onEdit }: ContractVie
             <h3 className="text-lg font-bold mb-3 border-b border-gray-300 pb-1">
               التفاصيل المالية / Financial Details
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-white rounded-lg p-4 border border-blue-100">
-                <p className="text-sm text-gray-600 mb-1">مبلغ الإيجار الشهري / Monthly Rent</p>
-                <p className="text-2xl font-bold text-blue-800">{contractData.financial.rent_amount.toLocaleString()} دينار</p>
-              </div>
-              <div className="bg-white rounded-lg p-4 border border-blue-100">
-                <p className="text-sm text-gray-600 mb-1">نوع الإيجار / Rent Type</p>
-                <p className="text-lg font-semibold text-gray-900">{contractData.financial.rent_type_ar}</p>
-              </div>
-              {contractData.financial.security_deposit && (
-                <div className="bg-white rounded-lg p-4 border border-blue-100">
-                  <p className="text-sm text-gray-600 mb-1">مبلغ التأمين / Security Deposit</p>
-                  <p className="text-xl font-bold text-blue-800">{contractData.financial.security_deposit.toLocaleString()} دينار</p>
+            {contractData.financial.payment_type === 'promotional' ? (
+              <div className="space-y-4">
+                {/* Payment Type Badge */}
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+                  <p className="text-sm font-semibold text-yellow-800">
+                    عقد ترويجي / Promotional Lease
+                  </p>
+                  <p className="text-xs text-yellow-700 mt-1">
+                    مبلغ مخفض للفترة الأولى ثم العودة للمبلغ الأصلي / Discounted rate for initial period then regular rate
+                  </p>
                 </div>
-              )}
-              <div className="bg-white rounded-lg p-4 border border-blue-100">
-                <p className="text-sm text-gray-600 mb-1">يوم الدفع / Payment Day</p>
-                <p className="text-lg font-semibold text-gray-900">{contractData.financial.payment_day} من كل شهر</p>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Promotional Rent Amount */}
+                  <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-lg p-4 border-2 border-yellow-300">
+                    <p className="text-sm text-gray-700 mb-1">مبلغ الإيجار الترويجي / Promotional Rent</p>
+                    <p className="text-2xl font-bold text-yellow-800">
+                      {contractData.financial.promotional_rent_amount?.toLocaleString() || 'N/A'} دينار
+                    </p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      للأشهر {contractData.financial.promotional_period_months || 'N/A'} الأولى / For first {contractData.financial.promotional_period_months || 'N/A'} months
+                    </p>
+                  </div>
+                  
+                  {/* Regular Rent Amount */}
+                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border-2 border-blue-300">
+                    <p className="text-sm text-gray-700 mb-1">مبلغ الإيجار العادي / Regular Rent</p>
+                    <p className="text-2xl font-bold text-blue-800">
+                      {contractData.financial.regular_rent_amount?.toLocaleString() || contractData.financial.rent_amount.toLocaleString()} دينار
+                    </p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      بعد الفترة الترويجية / After promotional period
+                    </p>
+                  </div>
+                  
+                  {/* Promotional Period */}
+                  <div className="bg-white rounded-lg p-4 border border-gray-200">
+                    <p className="text-sm text-gray-600 mb-1">الفترة الترويجية / Promotional Period</p>
+                    <p className="text-lg font-semibold text-gray-900">
+                      {contractData.financial.promotional_period_months || 'N/A'} شهر
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">الأشهر الأولى من العقد / First months of lease</p>
+                  </div>
+                  
+                  {/* Payment Day */}
+                  <div className="bg-white rounded-lg p-4 border border-gray-200">
+                    <p className="text-sm text-gray-600 mb-1">يوم الدفع / Payment Day</p>
+                    <p className="text-lg font-semibold text-gray-900">
+                      {contractData.financial.payment_day} من كل شهر
+                    </p>
+                  </div>
+                  
+                  {/* Rent Type */}
+                  <div className="bg-white rounded-lg p-4 border border-gray-200">
+                    <p className="text-sm text-gray-600 mb-1">نوع الإيجار / Rent Type</p>
+                    <p className="text-lg font-semibold text-gray-900">{contractData.financial.rent_type_ar}</p>
+                  </div>
+                  
+                  {/* Security Deposit */}
+                  {contractData.financial.security_deposit && (
+                    <div className="bg-white rounded-lg p-4 border border-gray-200">
+                      <p className="text-sm text-gray-600 mb-1">مبلغ التأمين / Security Deposit</p>
+                      <p className="text-xl font-bold text-blue-800">{contractData.financial.security_deposit.toLocaleString()} دينار</p>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Payment Schedule Summary */}
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200 mt-4">
+                  <p className="text-sm font-semibold text-gray-900 mb-2">جدول الدفع / Payment Schedule</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-700">الأشهر {contractData.financial.promotional_period_months || 'N/A'} الأولى / First {contractData.financial.promotional_period_months || 'N/A'} months:</span>
+                      <span className="font-semibold text-yellow-700">
+                        {contractData.financial.promotional_rent_amount?.toLocaleString() || 'N/A'} دينار
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center border-t border-gray-300 pt-2">
+                      <span className="text-gray-700">بعد الفترة الترويجية / After promotional period:</span>
+                      <span className="font-semibold text-blue-700">
+                        {contractData.financial.regular_rent_amount?.toLocaleString() || contractData.financial.rent_amount.toLocaleString()} دينار
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-white rounded-lg p-4 border border-blue-100">
+                  <p className="text-sm text-gray-600 mb-1">مبلغ الإيجار الشهري / Monthly Rent</p>
+                  <p className="text-2xl font-bold text-blue-800">{contractData.financial.rent_amount.toLocaleString()} دينار</p>
+                </div>
+                <div className="bg-white rounded-lg p-4 border border-blue-100">
+                  <p className="text-sm text-gray-600 mb-1">نوع الإيجار / Rent Type</p>
+                  <p className="text-lg font-semibold text-gray-900">{contractData.financial.rent_type_ar}</p>
+                </div>
+                {contractData.financial.security_deposit && (
+                  <div className="bg-white rounded-lg p-4 border border-blue-100">
+                    <p className="text-sm text-gray-600 mb-1">مبلغ التأمين / Security Deposit</p>
+                    <p className="text-xl font-bold text-blue-800">{contractData.financial.security_deposit.toLocaleString()} دينار</p>
+                  </div>
+                )}
+                <div className="bg-white rounded-lg p-4 border border-blue-100">
+                  <p className="text-sm text-gray-600 mb-1">يوم الدفع / Payment Day</p>
+                  <p className="text-lg font-semibold text-gray-900">{contractData.financial.payment_day} من كل شهر</p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Contract Dates */}

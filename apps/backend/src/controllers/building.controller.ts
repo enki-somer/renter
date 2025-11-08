@@ -382,7 +382,8 @@ export class BuildingController {
   static async getUnitsByFloorId(req: Request, res: Response) {
     try {
       const { floorId } = req.params;
-      const units = await BuildingService.getUnitsByFloorId(floorId);
+      const availableOnly = req.query.available_only === 'true';
+      const units = await BuildingService.getUnitsByFloorId(floorId, availableOnly);
       
       const response: ApiResponse = {
         success: true,
@@ -485,7 +486,7 @@ export class BuildingController {
     }
   }
 
-  // Bulk creation endpoint for wizard
+  // Bulk creation endpoint for wizard (owners are now created separately)
   static async createCompleteBuilding(req: Request, res: Response) {
     try {
       const { building, floors } = req.body;

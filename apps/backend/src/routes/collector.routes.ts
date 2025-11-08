@@ -1,0 +1,214 @@
+import { Router } from 'express';
+import { CollectorController } from '../controllers/collector.controller';
+import { body, param, query } from 'express-validator';
+import { validateRequest } from '../middleware/validation.middleware';
+import { authenticate, requireRole } from '../middleware/auth.middleware';
+
+const router = Router();
+
+// Collector routes
+router.get(
+  '/collectors',
+  [
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getAllCollectors
+);
+
+router.post(
+  '/collectors',
+  [
+    body('name').notEmpty().withMessage('Name is required'),
+    body('username').notEmpty().withMessage('Username is required'),
+    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+    body('phone').optional().isMobilePhone('any').withMessage('Invalid phone number'),
+    body('building_ids').optional().isArray().withMessage('building_ids must be an array'),
+  ],
+  validateRequest,
+  CollectorController.createCollector
+);
+
+router.get(
+  '/collectors/:id',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorById
+);
+
+router.put(
+  '/collectors/:id',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    body('name').optional().notEmpty().withMessage('Name cannot be empty'),
+    body('username').optional().notEmpty().withMessage('Username cannot be empty'),
+    body('password').optional().isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+    body('phone').optional().isMobilePhone('any').withMessage('Invalid phone number'),
+    body('status').optional().isIn(['active', 'inactive']).withMessage('Status must be active or inactive'),
+  ],
+  validateRequest,
+  CollectorController.updateCollector
+);
+
+router.post(
+  '/collectors/:id/buildings',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    body('building_ids').isArray({ min: 0 }).withMessage('building_ids must be an array'),
+    body('building_ids.*').isUUID().withMessage('All building IDs must be valid UUIDs'),
+  ],
+  validateRequest,
+  CollectorController.assignBuildings
+);
+
+router.delete(
+  '/collectors/:id/buildings/:buildingId',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    param('buildingId').isUUID().withMessage('Invalid building ID'),
+  ],
+  validateRequest,
+  CollectorController.unassignBuilding
+);
+
+router.get(
+  '/collectors/:id/stats',
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorStats
+);
+
+// Collector self-service routes (require authentication)
+router.get(
+  '/collectors/me/units',
+  authenticate,
+  requireRole('collector'),
+  [
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getMyUnits
+);
+
+router.get(
+  '/collectors/me/dashboard',
+  authenticate,
+  requireRole('collector'),
+  [
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getMyDashboard
+);
+
+router.post(
+  '/collectors/me/collections',
+  authenticate,
+  requireRole('collector'),
+  [
+    body('lease_id').isUUID().withMessage('lease_id must be a valid UUID'),
+    body('amount').isFloat({ min: 0.01 }).withMessage('amount must be a positive number'),
+    body('payment_method').isIn(['cash', 'bank_transfer', 'check']).withMessage('payment_method must be cash, bank_transfer, or check'),
+    body('period_month').isInt({ min: 1, max: 12 }).withMessage('period_month must be between 1 and 12'),
+    body('period_year').isInt({ min: 2000 }).withMessage('period_year must be a valid year'),
+    body('notes').optional().isString().withMessage('notes must be a string'),
+  ],
+  validateRequest,
+  CollectorController.recordCollection
+);
+
+router.get(
+  '/collectors/me/receipts/:leaseId',
+  authenticate,
+  requireRole('collector'),
+  [
+    param('leaseId').isUUID().withMessage('Invalid lease ID'),
+  ],
+  validateRequest,
+  CollectorController.getReceiptsByLease
+);
+
+router.post(
+  '/admin/collections',
+  authenticate,
+  requireRole('admin'),
+  [
+    body('lease_id').isUUID().withMessage('lease_id must be a valid UUID'),
+    body('amount').isFloat({ min: 0.01 }).withMessage('amount must be a positive number'),
+    body('payment_method').isIn(['cash', 'bank_transfer', 'check']).withMessage('payment_method must be cash, bank_transfer, or check'),
+    body('period_month').isInt({ min: 1, max: 12 }).withMessage('period_month must be between 1 and 12'),
+    body('period_year').isInt({ min: 2000 }).withMessage('period_year must be a valid year'),
+    body('notes').optional().isString().withMessage('notes must be a string'),
+    body('is_advance_payment').optional().isBoolean().withMessage('is_advance_payment must be a boolean'),
+    body('advance_period_months').optional().isInt({ min: 1, max: 12 }).withMessage('advance_period_months must be between 1 and 12'),
+    body('advance_start_month').optional().isInt({ min: 1, max: 12 }).withMessage('advance_start_month must be between 1 and 12'),
+    body('advance_start_year').optional().isInt({ min: 2000 }).withMessage('advance_start_year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.recordAdminCollection
+);
+
+// Admin routes for collector details
+router.get(
+  '/admin/collectors/:id/receipts',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorReceipts
+);
+
+router.get(
+  '/admin/collectors/:id/expenses',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorExpenses
+);
+
+router.get(
+  '/admin/collectors/:id/activities',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorActivities
+);
+
+router.get(
+  '/admin/collectors/:id/buildings/stats',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+  ],
+  validateRequest,
+  CollectorController.getCollectorBuildingStats
+);
+
+export default router;
+

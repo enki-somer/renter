@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { Plus, Search, Edit, Trash2, User, Phone, Mail, MapPin, Calendar, Hash, FileText } from 'lucide-react';
 import { renterApi } from '../../lib/api';
 import { Renter } from '../../types';
@@ -19,6 +20,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
 
 export default function RentersPage() {
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingRenter, setEditingRenter] = useState<Renter | null>(null);
@@ -218,9 +220,10 @@ export default function RentersPage() {
                   {filteredRenters.map((renter, index) => (
                     <TableRow 
                       key={renter.id}
-                      className={`hover:bg-gray-700 transition-colors duration-200 ${
+                      className={`hover:bg-gray-700 transition-colors duration-200 cursor-pointer ${
                         index % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'
                       }`}
+                      onClick={() => router.push(`/renters/${renter.id}`)}
                     >
                       {/* Profile Picture */}
                       <TableCell className="py-3 px-3 border-l-2 border-gray-600">
@@ -338,7 +341,7 @@ export default function RentersPage() {
                       
                       {/* Actions */}
                       <TableCell className="py-3 px-3">
-                        <div className="flex items-center justify-center space-x-1 space-x-reverse">
+                        <div className="flex items-center justify-center space-x-1 space-x-reverse" onClick={(e) => e.stopPropagation()}>
                           <Button
                             size="sm"
                             variant="outline"

@@ -7,6 +7,7 @@ export interface Building {
   address?: string;
   address_ar?: string;
   total_floors: number;
+  total_area_sqm?: number;
   description?: string;
   description_ar?: string;
   created_at: string;
@@ -110,6 +111,7 @@ export interface Renter {
 }
 
 export interface Lease {
+  building_id: string;
   id: string;
   unit_id: string;
   renter_id: string;
@@ -125,6 +127,10 @@ export interface Lease {
   contract_file?: string;
   notes?: string;
   notes_ar?: string;
+  payment_type?: 'basic' | 'promotional';
+  promotional_rent_amount?: number;
+  promotional_period_months?: number;
+  regular_rent_amount?: number;
   created_at: string;
   updated_at: string;
   renter?: Renter;
@@ -258,6 +264,10 @@ export interface CreateLeaseRequest {
   contract_file?: string;
   notes?: string;
   notes_ar?: string;
+  payment_type?: 'basic' | 'promotional';
+  promotional_rent_amount?: number;
+  promotional_period_months?: number;
+  regular_rent_amount?: number;
 }
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}
@@ -292,6 +302,10 @@ export interface LeaseFormData {
   status_ar: string;
   notes: string;
   notes_ar: string;
+  payment_type: 'basic' | 'promotional';
+  promotional_rent_amount: number | '';
+  promotional_period_months: number | '';
+  regular_rent_amount: number | '';
 }
 
 // Unit type options
@@ -314,156 +328,260 @@ export const LEASE_STATUS = [
   { value: 'terminated', label: 'Terminated', label_ar: 'مفسوخ' },
 ] as const;
 
-// Payment-related types
-export interface CarryoverBreakdown {
-  paymentId: string;
-  periodStart: string;
-  periodEnd: string;
-  baseAmount: number;
-  paidAmount: number;
-  unpaidAmount: number;
+// User and Collector types
+export type UserRole = 'admin' | 'collector' | 'owner';
+
+export interface User {
+  id: string;
+  email_or_phone: string;
+  role: UserRole;
+  status: 'active' | 'inactive';
+  name?: string;
+  phone?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Collector {
+  id: string;
+  name: string;
+  phone?: string;
+  username: string;
+  role: 'collector';
+  status: 'active' | 'inactive';
+  buildings?: Building[];
+  units?: UnitWithRenter[];
+  owners?: Array<{ id: string; name: string }>;
+  total_collections_amount?: number;
+  total_collections_count?: number;
+  total_expected_collection?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OwnerBuilding {
+  building: Building;
+  owner_area_sqm: number;
+  share_percentage: number;
+}
+
+export interface Owner {
+  id: string;
+  name?: string;
+  phone?: string;
+  username?: string;
+  role: 'owner';
+  status: 'active' | 'inactive';
+  buildings?: Building[];
+  owner_buildings?: OwnerBuilding[];
+  total_area_owned?: number;
+  total_buildings_count?: number;
+  total_collections_share?: number;
+  total_expenses_share?: number;
+  net_amount?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UnitWithRenter extends Unit {
+  building_name_ar?: string;
+  floor_number?: number;
+  renter?: Renter;
+  lease?: Lease;
+  payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null;
+  advance_payment_info?: {
+    advance_period_months?: number;
+    advance_start_month?: number;
+    advance_start_year?: number;
+    original_payment_date?: string;
+  };
+}
+
+export interface CreateCollectorRequest {
+  name: string;
+  phone?: string;
+  username: string;
+  password: string;
+  building_ids?: string[];
+}
+
+export interface UpdateCollectorRequest {
+  name?: string;
+  phone?: string;
+  username?: string;
+  password?: string;
+  status?: 'active' | 'inactive';
+}
+
+export interface AssignBuildingsRequest {
+  building_ids: string[];
+}
+
+// Payment collection types
+export interface RecordCollectionRequest {
+  lease_id: string;
+  amount: number;
+  payment_method: 'cash' | 'bank_transfer' | 'check';
+  period_month: number;
+  period_year: number;
+  notes?: string;
+  is_advance_payment?: boolean;
+  advance_period_months?: number;
+  advance_start_month?: number;
+  advance_start_year?: number;
+}
+
+export interface CollectorDashboardResponse {
+  stats: {
+    total_expected_collection: number;
+    total_collected_amount: number;
+    remaining_amount: number;
+    collection_count: number;
+  };
+  units: UnitWithRenter[];
+}
+
+export interface PaymentReceipt {
+  id: string;
+  payment_id: string;
+  receipt_number: string;
+  amount: number;
+  collector_name: string;
+  collector_name_ar: string;
+  receipt_data: {
+    lease_id: string;
+    amount: number;
+    payment_method: string;
+    payment_method_ar: string;
+    collector_id: string;
+    collector_name: string;
+    period_month: number;
+    period_year: number;
+    notes?: string;
+  };
+  issued_date: string;
 }
 
 export interface Payment {
   id: string;
   lease_id: string;
   amount: number;
-  payment_type: 'rent' | 'deposit' | 'penalty';
-  payment_type_ar: string;
-  payment_method: 'cash' | 'bank_transfer' | 'check';
-  payment_method_ar: string;
+  paid_amount: number;
+  status: string;
+  status_ar: string;
+  payment_type?: string;
+  payment_type_ar?: string;
+  payment_method?: string;
+  payment_method_ar?: string;
   payment_date: string;
   due_date: string;
   period_start: string;
   period_end: string;
-  status: 'pending' | 'paid' | 'partial' | 'overdue' | 'partial_overdue';
-  status_ar: string;
-  paid_amount: number;
-  balance: number;
-  // Carryover fields for overdue rental management
-  carryover_amount: number;
-  carryover_from_payment_id?: string;
-  penalty_amount: number;
-  total_amount: number;
-  receipt_number?: string;
-  notes?: string;
-  notes_ar?: string;
+  is_advance_payment?: boolean;
+  advance_payment_id?: string;
+  advance_start_month?: number;
+  advance_start_year?: number;
+  advance_period_months?: number;
+  created_at?: string;
+}
+
+// Expense Receipt types
+export interface ExpenseReceipt {
+  id: string;
+  collector_id: string;
+  building_id?: string;
+  amount: number;
+  description?: string;
+  description_ar?: string;
+  receipt_file_url: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewed_by?: string;
+  reviewed_at?: string;
+  review_notes?: string;
   created_at: string;
   updated_at: string;
 }
 
-export interface PaymentTransaction {
-  id: string;
-  payment_id: string;
-  receipt_id?: string;
-  amount: number;
-  transaction_date: string;
-  payment_method: 'cash' | 'bank_transfer' | 'check';
-  payment_method_ar: string;
-  collector_name?: string;
-  notes?: string;
-  notes_ar?: string;
-  created_at: string;
-}
-
-export interface CarryoverHistory {
-  to_period_start: any;
-  to_period_end: any;
-  from_period_end: any;
-  from_period_start: any;
-  id: string;
-  from_payment_id: string;
-  to_payment_id: string;
-  carryover_amount: number;
-  penalty_amount: number;
-  carryover_date: string;
-  reason: string;
-  reason_ar: string;
-  notes?: string;
-  notes_ar?: string;
-  created_at: string;
-}
-
-export interface Receipt {
-  id: string;
-  payment_id: string;
-  receipt_number: string;
-  receipt_type: 'payment' | 'refund';
-  amount: number;
-  collector_name?: string;
-  collector_name_ar?: string;
-  issued_date: string;
-  printed_copies: number;
-  receipt_data: any;
-  created_at: string;
-}
-
-export interface PaymentWithDetails extends Payment {
-  lease: {
-    renter: {
-      name: string;
-      name_ar?: string;
-      phone?: string;
-    };
-    unit: {
-      unit_number: string;
-      unit_type_ar: string;
-    };
-    building: {
-      name: string;
-      name_ar: string;
-    };
-    rent_amount: number;
-    rent_type: string;
-    rent_type_ar: string;
+export interface ExpenseReceiptWithCollector extends ExpenseReceipt {
+  collector?: {
+    id: string;
+    name: string;
   };
-  renter_name: string;
-  renter_name_ar?: string;
-  renter_phone?: string;
+  reviewer?: {
+    id: string;
+    name: string;
+  };
+}
+
+// Collector detail types for admin view
+export interface CollectorDetail {
+  collector: Collector;
+  receipts: CollectorReceipt[];
+  expenses: CollectorExpenseGroup[];
+  activities: CollectorActivity[];
+  buildingStats: BuildingStats[];
+}
+
+export interface CollectorReceipt {
+  id: string;
+  receipt_number: string;
+  amount: number;
+  collector_name: string;
+  collector_name_ar: string;
+  issued_date: string;
+  receipt_data: any;
+  payment_id: string;
+  collector_id: string;
+  payment_method: string;
+  payment_method_ar: string;
+  lease_id: string;
+  rent_amount: number;
+  unit_id: string;
   unit_number: string;
   unit_type_ar: string;
-  building_name: string;
-  building_name_ar?: string;
-  floor_number: number;
-  transactions: PaymentTransaction[];
-  receipts: Receipt[];
-  carryover_breakdown?: CarryoverBreakdown[];
+  building_id: string;
+  building_name_ar: string;
+  floor_number?: number;
+  renter_id?: string;
+  renter_name?: string;
+  renter_phone?: string;
 }
 
-// Payment request types
-export interface CollectPaymentRequest {
-  payment_id: string;
-  amount_paid: number;
-  collector_name: string;
-  notes?: string;
+export interface CollectorExpenseGroup {
+  building_id: string;
+  building_name_ar: string;
+  expenses: ExpenseReceipt[];
+  total_amount: number;
+  approved_amount: number;
+  pending_amount: number;
+  rejected_amount: number;
 }
 
-export interface GeneratePaymentsRequest {
-  month?: number;
-  year?: number;
+export interface CollectorActivity {
+  id: string;
+  type: 'collection' | 'expense';
+  action: string;
+  action_ar: string;
+  timestamp: string;
+  details: {
+    receipt_number?: string;
+    amount?: number;
+    payment_method?: string;
+    unit_number?: string;
+    building_name_ar?: string;
+    renter_name?: string;
+    notes?: string;
+    description?: string;
+    status?: string;
+  };
 }
 
-// Payment statistics
-export interface PaymentStats {
-  totalDue: number;
-  totalCollected: number;
-  totalOverdue: number;
-  totalPending: number;
-  collectionRate: number;
+export interface BuildingStats {
+  building_id: string;
+  building_name_ar: string;
+  expected_rent: number;
+  collected_amount: number;
+  expenses: number;
+  net_revenue: number;
+  collection_rate: number;
 }
-
-// Payment status options
-export const PAYMENT_STATUS = [
-  { value: 'pending', label: 'Pending', label_ar: 'معلق', color: 'yellow' },
-  { value: 'paid', label: 'Paid', label_ar: 'مدفوع', color: 'green' },
-  { value: 'partial', label: 'Partial', label_ar: 'جزئي', color: 'blue' },
-  { value: 'partial_overdue', label: 'Partial Overdue', label_ar: 'جزئي متأخر', color: 'orange' },
-  { value: 'overdue', label: 'Overdue', label_ar: 'متأخر', color: 'red' },
-] as const;
-
-// Payment method options
-export const PAYMENT_METHODS = [
-  { value: 'cash', label: 'Cash', label_ar: 'نقدي' },
-  { value: 'bank_transfer', label: 'Bank Transfer', label_ar: 'حوالة بنكية' },
-  { value: 'check', label: 'Check', label_ar: 'شيك' },
-] as const;

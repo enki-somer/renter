@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { BuildingController } from '../controllers/building.controller';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation.middleware';
 
 const router = Router();
@@ -106,7 +106,10 @@ router.post(
 
 router.get(
   '/floors/:floorId/units',
-  [param('floorId').isUUID().withMessage('Invalid floor ID')],
+  [
+    param('floorId').isUUID().withMessage('Invalid floor ID'),
+    query('available_only').optional().isBoolean().withMessage('available_only must be a boolean'),
+  ],
   validateRequest,
   BuildingController.getUnitsByFloorId
 );
