@@ -34,9 +34,8 @@ RUN npm run build
 # Make start script executable
 RUN chmod +x start.sh
 
-# Create uploads directory and declare as volume for persistent storage
+# Create uploads directory (will be mounted as volume in Coolify)
 RUN mkdir -p /app/uploads/expenses /app/uploads/profiles
-VOLUME ["/app/uploads"]
 
 # Expose ports
 EXPOSE 3000 5000

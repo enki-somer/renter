@@ -164,7 +164,12 @@ export default function AdminCollectionConfirmationDialog({
         calcMonth -= 12;
         calcYear += 1;
       }
-      details.push(calculateRentAmountForPeriod(lease, calcMonth, calcYear));
+      const periodInfo = calculateRentAmountForPeriod(lease, calcMonth, calcYear);
+      details.push({
+        month: calcMonth,
+        year: calcYear,
+        ...periodInfo
+      });
     }
     return details;
   }, [isAdvancePayment, advancePeriodMonths, month, year, lease, isInsuranceCollection]);
