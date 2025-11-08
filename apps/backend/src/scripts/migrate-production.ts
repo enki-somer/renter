@@ -16,10 +16,33 @@ class ProductionMigrator {
     console.log('🚀 Starting production database migration...');
     console.log(`📄 Migration file: ${this.migrationFilePath}`);
     
+    // Show connection details (without password)
+    const dbHost = process.env.DB_HOST || 'localhost';
+    const dbPort = process.env.DB_PORT || '5432';
+    const dbName = process.env.DB_NAME || 'renterdb';
+    const dbUser = process.env.DB_USER || 'postgres';
+    
+    console.log(`\n📊 Database connection details:`);
+    console.log(`   Host: ${dbHost}`);
+    console.log(`   Port: ${dbPort}`);
+    console.log(`   Database: ${dbName}`);
+    console.log(`   User: ${dbUser}`);
+    console.log(`   Password: ${process.env.DB_PASSWORD ? '***' : 'NOT SET'}`);
+    
     try {
       // Check connection
       const isConnected = await DatabaseService.checkConnection();
       if (!isConnected) {
+        console.error('\n❌ Connection failed. Please check:');
+        console.error('   1. Database is running and accessible');
+        console.error('   2. Environment variables are set correctly in Coolify:');
+        console.error('      - DB_HOST (e.g., your-postgres-host)');
+        console.error('      - DB_PORT (usually 5432)');
+        console.error('      - DB_NAME (your database name)');
+        console.error('      - DB_USER (your database user)');
+        console.error('      - DB_PASSWORD (your database password)');
+        console.error('   3. Network connectivity to database host');
+        console.error('   4. Database user has proper permissions');
         throw new Error('Cannot connect to database. Please check your connection settings.');
       }
       

@@ -108,16 +108,31 @@ class DataExporter {
         return;
       }
 
-      // Get all columns for the table
+      // Get all columns for the table, excluding generated columns
       const columnsResult = await DatabaseService.query(
-        `SELECT column_name, data_type 
+        `SELECT column_name, data_type, 
+                CASE 
+                  WHEN is_generated = 'ALWAYS' THEN true 
+                  ELSE false 
+                END as is_generated
          FROM information_schema.columns 
          WHERE table_name = $1 
          ORDER BY ordinal_position`,
         [tableName]
       );
 
-      const columns = columnsResult.rows.map(row => row.column_name);
+      // Filter out generated columns (they are calculated automatically)
+      const columns = columnsResult.rows
+        .filter(row => !row.is_generated)
+        .map(row => row.column_name);
+      
+      const generatedColumns = columnsResult.rows
+        .filter(row => row.is_generated)
+        .map(row => row.column_name);
+      
+      if (generatedColumns.length > 0) {
+        console.log(`   ⚠️  Skipping generated columns: ${generatedColumns.join(', ')}`);
+      }
       
       if (columns.length === 0) {
         console.log(`⏭️  Table '${tableName}' has no columns, skipping...`);
