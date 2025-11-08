@@ -612,6 +612,88 @@ export class CollectorController {
   }
 
   /**
+   * Record an insurance payment collection (admin only)
+   * POST /api/collectors/admin/insurance-payment
+   */
+  static async recordInsurancePayment(req: Request, res: Response) {
+    try {
+      if (!req.user || req.user.role !== 'admin') {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Admin access required',
+          message_ar: 'يتطلب صلاحيات المدير',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(403).json(response);
+      }
+
+      const { lease_id, amount, payment_method, notes } = req.body;
+
+      // Validate required fields
+      if (!lease_id || !amount || !payment_method) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'lease_id, amount, and payment_method are required',
+          message_ar: 'معرف العقد والمبلغ وطريقة الدفع مطلوبة',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      // Validate payment_method
+      if (!['cash', 'bank_transfer', 'check'].includes(payment_method)) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Invalid payment_method. Must be cash, bank_transfer, or check',
+          message_ar: 'طريقة الدفع غير صحيحة',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      // Get admin user name
+      const user = await AuthService.getUserById(req.user.id);
+      const adminName = user?.name || 'Admin';
+
+      // Record insurance payment
+      const result = await PaymentService.recordInsurancePayment(
+        lease_id,
+        amount,
+        payment_method,
+        req.user.id,
+        adminName,
+        notes
+      );
+      
+      const response: ApiResponse = {
+        success: true,
+        data: {
+          payment: result.payment,
+          receipt: result.receipt,
+          transaction_id: result.transaction_id,
+        },
+        message: 'Insurance payment recorded successfully',
+        message_ar: 'تم تسجيل دفع التأمين بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(201).json(response);
+    } catch (error: any) {
+      console.error('Error recording insurance payment:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to record insurance payment',
+        message_ar: 'فشل في تسجيل دفع التأمين',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Get receipts for a lease
    * GET /api/collectors/me/receipts/:leaseId
    */

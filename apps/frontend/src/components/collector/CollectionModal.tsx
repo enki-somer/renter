@@ -1,12 +1,60 @@
 'use client';
 
-import { useState } from 'react';
-import { UnitWithRenter } from '@/types';
+import { useState, useMemo, useEffect } from 'react';
+import { UnitWithRenter, Lease } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X } from 'lucide-react';
+import { X, Tag } from 'lucide-react';
 import CollectionConfirmationDialog from './CollectionConfirmationDialog';
+
+// Helper function to calculate rent amount for a period considering promotions
+function calculateRentAmountForPeriod(
+  lease: Lease | undefined,
+  month: number,
+  year: number
+): { amount: number; isPromotional: boolean; promotionalAmount?: number; regularAmount: number } | null {
+  if (!lease) return null;
+  
+  if (!lease.payment_type || lease.payment_type !== 'promotional') {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  if (
+    !lease.promotional_rent_amount ||
+    !lease.promotional_period_months ||
+    !lease.lease_start_date
+  ) {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  const leaseStartDate = new Date(lease.lease_start_date);
+  const leaseStartMonth = leaseStartDate.getMonth() + 1;
+  const leaseStartYear = leaseStartDate.getFullYear();
+
+  const monthsFromStart = (year - leaseStartYear) * 12 + (month - leaseStartMonth);
+  const isPromotional = monthsFromStart >= 0 && monthsFromStart < lease.promotional_period_months;
+
+  const promotionalAmount = lease.promotional_rent_amount;
+  const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+
+  return {
+    amount: isPromotional ? promotionalAmount : regularAmount,
+    isPromotional,
+    promotionalAmount: isPromotional ? promotionalAmount : undefined,
+    regularAmount,
+  };
+}
 
 interface CollectionModalProps {
   unit: UnitWithRenter;
@@ -23,15 +71,33 @@ export default function CollectionModal({
   onClose,
   onSuccess,
 }: CollectionModalProps) {
+  // Calculate promotion info for current period
+  const currentPeriodPromo = useMemo(() => {
+    return calculateRentAmountForPeriod(unit.lease, month, year);
+  }, [unit.lease, month, year]);
+
+  // Calculate base amount (considering promotions)
+  const baseAmount = useMemo(() => {
+    if (!unit.lease) return 0;
+    if (currentPeriodPromo) {
+      return currentPeriodPromo.amount;
+    }
+    return unit.lease.rent_amount || 0;
+  }, [unit.lease, currentPeriodPromo]);
+
   const [amount, setAmount] = useState<string>(
-    unit.lease?.rent_amount?.toString() || '0'
+    baseAmount.toString()
   );
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'check'>('cash');
   const [notes, setNotes] = useState('');
   const [showConfirmation, setShowConfirmation] = useState(false);
 
-  const baseAmount = unit.lease?.rent_amount || 0;
   const amountNum = parseFloat(amount) || 0;
+
+  // Update amount when baseAmount changes
+  useEffect(() => {
+    setAmount(baseAmount.toString());
+  }, [baseAmount]);
 
   const handleSubmit = () => {
     if (amountNum <= 0) {
@@ -115,6 +181,19 @@ export default function CollectionModal({
                 <span className="mr-2 font-medium text-primary">
                   {formatCurrency(baseAmount)} دينار
                 </span>
+                {currentPeriodPromo?.isPromotional && (
+                  <div className="mt-1 flex items-center gap-1">
+                    <Tag className="w-3 h-3 text-purple-600" />
+                    <span className="text-xs text-purple-600 font-medium">
+                      ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
+                      {currentPeriodPromo.regularAmount !== currentPeriodPromo.promotionalAmount && (
+                        <span className="text-gray-500 mr-1">
+                          (العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                )}
               </div>
               <div>
                 <span className="text-gray-600">الفترة:</span>
@@ -137,9 +216,17 @@ export default function CollectionModal({
               min="0"
               step="0.01"
             />
-            <p className="text-xs text-gray-500 mt-1">
-              المبلغ الأساسي: {formatCurrency(baseAmount)} دينار
-            </p>
+            <div className="text-xs text-gray-500 mt-1 space-y-1">
+              <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+              {currentPeriodPromo?.isPromotional && (
+                <div className="flex items-center gap-1 text-purple-600">
+                  <Tag className="w-3 h-3" />
+                  <span className="font-medium">
+                    مبلغ ترويجي (المبلغ العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Payment Method */}

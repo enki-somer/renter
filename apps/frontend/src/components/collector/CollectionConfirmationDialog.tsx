@@ -1,14 +1,62 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { UnitWithRenter } from '@/types';
+import { UnitWithRenter, Lease } from '@/types';
 import { collectorApi } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { X, AlertTriangle, CheckCircle } from 'lucide-react';
+import { X, AlertTriangle, CheckCircle, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import ReceiptPrint from './ReceiptPrint';
+
+// Helper function to calculate rent amount for a period considering promotions
+function calculateRentAmountForPeriod(
+  lease: Lease | undefined,
+  month: number,
+  year: number
+): { amount: number; isPromotional: boolean; promotionalAmount?: number; regularAmount: number } | null {
+  if (!lease) return null;
+  
+  if (!lease.payment_type || lease.payment_type !== 'promotional') {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  if (
+    !lease.promotional_rent_amount ||
+    !lease.promotional_period_months ||
+    !lease.lease_start_date
+  ) {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  const leaseStartDate = new Date(lease.lease_start_date);
+  const leaseStartMonth = leaseStartDate.getMonth() + 1;
+  const leaseStartYear = leaseStartDate.getFullYear();
+
+  const monthsFromStart = (year - leaseStartYear) * 12 + (month - leaseStartMonth);
+  const isPromotional = monthsFromStart >= 0 && monthsFromStart < lease.promotional_period_months;
+
+  const promotionalAmount = lease.promotional_rent_amount;
+  const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+
+  return {
+    amount: isPromotional ? promotionalAmount : regularAmount,
+    isPromotional,
+    promotionalAmount: isPromotional ? promotionalAmount : undefined,
+    regularAmount,
+  };
+}
 
 interface CollectionConfirmationDialogProps {
   unit: UnitWithRenter;
@@ -73,6 +121,11 @@ export default function CollectionConfirmationDialog({
       : paymentMethod === 'bank_transfer'
       ? 'تحويل بنكي'
       : 'شيك';
+
+  // Calculate promotion info for current period
+  const currentPeriodPromo = useMemo(() => {
+    return calculateRentAmountForPeriod(unit.lease, month, year);
+  }, [unit.lease, month, year]);
 
   if (showReceipt && receiptData) {
     return (
@@ -155,14 +208,27 @@ export default function CollectionConfirmationDialog({
               <div>
                 <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
                 <span className="mr-2 font-medium">
-                  {formatCurrency(unit.lease?.rent_amount)} دينار
+                  {formatCurrency(unit.lease?.regular_rent_amount ?? unit.lease?.rent_amount)} دينار
                 </span>
+                {currentPeriodPromo?.isPromotional && (
+                  <div className="mt-1 flex items-center gap-1 text-xs">
+                    <Tag className="w-3 h-3 text-purple-600" />
+                    <span className="text-purple-600 font-medium">
+                      ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
+                    </span>
+                  </div>
+                )}
               </div>
               <div>
                 <span className="text-gray-600">المبلغ المحصل:</span>
                 <span className="mr-2 font-medium text-lg text-primary">
                   {formatCurrency(amount)} دينار
                 </span>
+                {currentPeriodPromo?.isPromotional && (
+                  <div className="mt-1 text-xs text-purple-600">
+                    (مبلغ ترويجي مطبق)
+                  </div>
+                )}
               </div>
               <div>
                 <span className="text-gray-600">طريقة الدفع:</span>

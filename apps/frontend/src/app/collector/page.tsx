@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
-import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import CollectionModal from '@/components/collector/CollectionModal';
 import { useAuth } from '@/hooks/useAuth';
@@ -356,6 +356,7 @@ export default function CollectorCollectionPage() {
                       <TableHead className="text-white font-bold text-sm">الهاتف</TableHead>
                       <TableHead className="text-white font-bold text-sm text-left">مبلغ الإيجار</TableHead>
                       <TableHead className="text-white font-bold text-sm text-center">الحالة</TableHead>
+                      <TableHead className="text-white font-bold text-sm text-center">التأمين</TableHead>
                       <TableHead className="text-white font-bold text-sm text-center">الإيصالات</TableHead>
                       <TableHead className="text-white font-bold text-sm text-center">إجراءات</TableHead>
                     </TableRow>
@@ -363,7 +364,7 @@ export default function CollectorCollectionPage() {
                   <TableBody>
                     {filteredUnits.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-gray-400 py-12">
+                        <TableCell colSpan={9} className="text-center text-gray-400 py-12">
                           <div className="flex flex-col items-center gap-2">
                             <Package className="w-12 h-12 text-gray-500" />
                             <p className="text-lg font-medium">لا توجد وحدات لعرضها</p>
@@ -390,6 +391,16 @@ export default function CollectorCollectionPage() {
                             {unit.lease ? `${formatCurrency(unit.lease.rent_amount)} د.ع` : '-'}
                           </TableCell>
                           <TableCell className="text-center">{getStatusBadge(unit.payment_status, unit.advance_payment_info)}</TableCell>
+                          <TableCell className="text-center">
+                            {unit.has_unpaid_insurance ? (
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300">
+                                <AlertCircle className="w-3 h-3 ml-1" />
+                                غير مدفوع
+                              </span>
+                            ) : (
+                              <span className="text-gray-400 text-xs">-</span>
+                            )}
+                          </TableCell>
                           <TableCell className="text-center">
                             {unit.lease ? (
                               <Button

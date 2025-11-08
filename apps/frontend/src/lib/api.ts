@@ -23,6 +23,7 @@ import {
   AssignBuildingsRequest,
   Owner,
   RecordCollectionRequest,
+  RecordInsurancePaymentRequest,
   CollectorDashboardResponse,
   PaymentReceipt,
   ExpenseReceipt,
@@ -539,6 +540,23 @@ export const collectorApi = {
     }>>('/admin/collections', data);
     if (!response.data.data) {
       throw new Error('Failed to record collection');
+    }
+    return response.data.data;
+  },
+
+  // Record insurance payment (admin only)
+  recordInsurancePayment: async (data: RecordInsurancePaymentRequest): Promise<{
+    payment: any;
+    receipt: PaymentReceipt;
+    transaction_id: string;
+  }> => {
+    const response = await api.post<ApiResponse<{
+      payment: any;
+      receipt: PaymentReceipt;
+      transaction_id: string;
+    }>>('/collectors/admin/insurance-payment', data);
+    if (!response.data.data) {
+      throw new Error('Failed to record insurance payment');
     }
     return response.data.data;
   },

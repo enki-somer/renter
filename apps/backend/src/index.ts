@@ -55,7 +55,17 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static files for uploaded expense receipts
-app.use('/uploads/expenses', express.static(path.join(process.cwd(), 'uploads', 'expenses')));
+// Use environment variable for upload directory if set (for persistent volumes), otherwise use default
+const expensesUploadDir = process.env.UPLOAD_DIR 
+  ? path.join(process.env.UPLOAD_DIR, 'expenses')
+  : path.join(process.cwd(), 'uploads', 'expenses');
+
+// Log upload directory for debugging
+console.log(`📁 Serving expense receipts from: ${expensesUploadDir}`);
+
+// Serve static files at both /api/uploads/expenses (for Next.js rewrite) and /uploads/expenses (direct access)
+app.use('/api/uploads/expenses', express.static(expensesUploadDir));
+app.use('/uploads/expenses', express.static(expensesUploadDir));
 
 // Logging middleware
 if (process.env.NODE_ENV !== 'production') {

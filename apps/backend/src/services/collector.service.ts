@@ -125,9 +125,14 @@ export class CollectorService {
               'lease_end_date', CASE WHEN l.lease_end_date IS NOT NULL THEN l.lease_end_date::text ELSE NULL END,
               'payment_day', l.payment_day,
               'security_deposit', l.security_deposit,
+              'insurance_amount', l.insurance_amount,
               'notes', l.notes,
               'notes_ar', l.notes_ar,
               'contract_file', l.contract_file,
+              'payment_type', l.payment_type,
+              'promotional_rent_amount', l.promotional_rent_amount,
+              'promotional_period_months', l.promotional_period_months,
+              'regular_rent_amount', l.regular_rent_amount,
               'created_at', l.created_at::text,
               'updated_at', l.updated_at::text
             )::jsonb
@@ -192,7 +197,20 @@ export class CollectorService {
                 ELSE 'unpaid'
               END
             ELSE NULL
-          END as payment_status
+          END as payment_status,
+          CASE 
+            WHEN l.id IS NOT NULL AND l.insurance_amount > 0 THEN
+              CASE 
+                WHEN EXISTS (
+                  SELECT 1 FROM payments p 
+                  WHERE p.lease_id = l.id 
+                  AND p.payment_type = 'insurance'
+                  AND p.status = 'paid'
+                ) THEN false
+                ELSE true
+              END
+            ELSE false
+          END as has_unpaid_insurance
         FROM units u
         INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
         INNER JOIN buildings b ON b.id = u.building_id
@@ -239,9 +257,14 @@ export class CollectorService {
               'lease_end_date', CASE WHEN l.lease_end_date IS NOT NULL THEN l.lease_end_date::text ELSE NULL END,
               'payment_day', l.payment_day,
               'security_deposit', l.security_deposit,
+              'insurance_amount', l.insurance_amount,
               'notes', l.notes,
               'notes_ar', l.notes_ar,
               'contract_file', l.contract_file,
+              'payment_type', l.payment_type,
+              'promotional_rent_amount', l.promotional_rent_amount,
+              'promotional_period_months', l.promotional_period_months,
+              'regular_rent_amount', l.regular_rent_amount,
               'created_at', l.created_at::text,
               'updated_at', l.updated_at::text
             )::jsonb

@@ -93,6 +93,7 @@ export interface Lease {
   rent_type: 'monthly' | 'annual';
   rent_type_ar: string;
   security_deposit?: number;
+  insurance_amount?: number;
   lease_start_date: Date;
   lease_end_date?: Date;
   payment_day: number;
@@ -227,6 +228,7 @@ export interface CreateLeaseRequest {
   rent_type: 'monthly' | 'annual';
   rent_type_ar: string;
   security_deposit?: number;
+  insurance_amount?: number;
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;

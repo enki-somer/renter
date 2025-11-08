@@ -83,6 +83,60 @@ export class PaymentService {
   }
 
   /**
+   * Calculate rent amount for a specific period considering promotional rates
+   * Returns promotional amount if period is within promotional window, otherwise regular amount
+   */
+  static calculateRentAmountForPeriod(
+    lease: Lease,
+    month: number,
+    year: number
+  ): { amount: number; isPromotional: boolean; promotionalAmount?: number; regularAmount: number } {
+    // If lease doesn't have promotional type, return regular rent amount
+    if (!lease.payment_type || lease.payment_type !== 'promotional') {
+      const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+      return {
+        amount: regularAmount,
+        isPromotional: false,
+        regularAmount: regularAmount,
+      };
+    }
+
+    // Check if promotional fields exist
+    if (
+      !lease.promotional_rent_amount ||
+      !lease.promotional_period_months ||
+      !lease.lease_start_date
+    ) {
+      const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+      return {
+        amount: regularAmount,
+        isPromotional: false,
+        regularAmount: regularAmount,
+      };
+    }
+
+    const leaseStartDate = new Date(lease.lease_start_date);
+    const leaseStartMonth = leaseStartDate.getMonth() + 1; // 1-12
+    const leaseStartYear = leaseStartDate.getFullYear();
+
+    // Calculate months difference from lease start
+    const monthsFromStart = (year - leaseStartYear) * 12 + (month - leaseStartMonth);
+
+    // Check if period is within promotional window (0-indexed, so < promotional_period_months)
+    const isPromotional = monthsFromStart >= 0 && monthsFromStart < lease.promotional_period_months;
+
+    const promotionalAmount = lease.promotional_rent_amount;
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+
+    return {
+      amount: isPromotional ? promotionalAmount : regularAmount,
+      isPromotional,
+      promotionalAmount: isPromotional ? promotionalAmount : undefined,
+      regularAmount,
+    };
+  }
+
+  /**
    * Get or create payment record for a specific period
    * If client is provided, uses it for transaction; otherwise creates new connection
    */
@@ -139,12 +193,14 @@ export class PaymentService {
     // Check if this period is covered by an advance payment
     const advanceCheck = await this.isPeriodCoveredByAdvance(leaseId, month, year, client);
     if (advanceCheck.covered && advanceCheck.advance_payment) {
+      // Calculate rent amount for this period (considering promotions)
+      const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
       // Return a payment record indicating it's paid via advance
       return {
         id: advanceCheck.advance_payment.id,
         lease_id: leaseId,
-        amount: lease.rent_amount,
-        paid_amount: lease.rent_amount,
+        amount: rentCalculation.amount,
+        paid_amount: rentCalculation.amount,
         status: 'paid',
         status_ar: 'مدفوع مسبقاً',
         period_start,
@@ -157,6 +213,9 @@ export class PaymentService {
         advance_start_year: advanceCheck.advance_payment.advance_start_year,
       } as PaymentRecord;
     }
+
+    // Calculate rent amount for this period (considering promotions)
+    const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
 
     // Create new payment record if it doesn't exist
     const createQuery = `
@@ -191,7 +250,7 @@ export class PaymentService {
     const createResult = client
       ? await client.query(createQuery, [
           leaseId,
-          lease.rent_amount,
+          rentCalculation.amount,
           'rent',
           'إيجار',
           new Date(),
@@ -203,7 +262,7 @@ export class PaymentService {
         ])
       : await DatabaseService.query(createQuery, [
           leaseId,
-          lease.rent_amount,
+          rentCalculation.amount,
           'rent',
           'إيجار',
           new Date(),
@@ -333,7 +392,7 @@ export class PaymentService {
     try {
       await client.query('BEGIN');
 
-      // Get lease information
+      // Get lease information including promotional fields
       const leaseQuery = `
         SELECT 
           id,
@@ -341,7 +400,12 @@ export class PaymentService {
           rent_type,
           rent_type_ar,
           payment_day,
-          status
+          status,
+          payment_type,
+          promotional_rent_amount,
+          promotional_period_months,
+          regular_rent_amount,
+          lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
       `;
@@ -431,6 +495,9 @@ export class PaymentService {
           receipt_data
       `;
 
+      // Calculate promotion info for this period
+      const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
+      
       const receiptData = {
         lease_id: leaseId,
         amount: amount,
@@ -441,6 +508,12 @@ export class PaymentService {
         period_month: month,
         period_year: year,
         notes: notes || null,
+        is_promotional: rentCalculation.isPromotional,
+        promotional_amount: rentCalculation.promotionalAmount,
+        regular_amount: rentCalculation.regularAmount,
+        promotion_info: rentCalculation.isPromotional
+          ? `مبلغ ترويجي: ${rentCalculation.promotionalAmount} دينار (المبلغ العادي: ${rentCalculation.regularAmount} دينار)`
+          : null,
       };
 
       const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
@@ -531,7 +604,7 @@ export class PaymentService {
     try {
       await client.query('BEGIN');
 
-      // Get lease information
+      // Get lease information including promotional fields
       const leaseQuery = `
         SELECT 
           id,
@@ -539,7 +612,12 @@ export class PaymentService {
           rent_type,
           rent_type_ar,
           payment_day,
-          status
+          status,
+          payment_type,
+          promotional_rent_amount,
+          promotional_period_months,
+          regular_rent_amount,
+          lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
       `;
@@ -549,7 +627,7 @@ export class PaymentService {
       }
       const lease = leaseResult.rows[0];
 
-      // Calculate monthly rent amount
+      // Calculate monthly rent amount (will be calculated per period in advance payment)
       const monthlyRent = parseFloat(lease.rent_amount.toString());
 
       // Calculate payment method Arabic translation
@@ -630,6 +708,37 @@ export class PaymentService {
       // Generate receipt number
       const receiptNumber = await this.generateReceiptNumber();
 
+      // Calculate promotion info for advance payment periods
+      const promotionDetails: Array<{ month: number; year: number; isPromotional: boolean; amount: number; promotionalAmount?: number; regularAmount: number }> = [];
+      let totalPromotionalAmount = 0;
+      let totalRegularAmount = 0;
+      
+      for (let i = 0; i < periodMonths; i++) {
+        let calcMonth = startMonth + i;
+        let calcYear = startYear;
+        
+        while (calcMonth > 12) {
+          calcMonth -= 12;
+          calcYear += 1;
+        }
+        
+        const rentCalc = this.calculateRentAmountForPeriod(lease, calcMonth, calcYear);
+        promotionDetails.push({
+          month: calcMonth,
+          year: calcYear,
+          isPromotional: rentCalc.isPromotional,
+          amount: rentCalc.amount,
+          promotionalAmount: rentCalc.promotionalAmount,
+          regularAmount: rentCalc.regularAmount,
+        });
+        
+        if (rentCalc.isPromotional) {
+          totalPromotionalAmount += rentCalc.amount;
+        } else {
+          totalRegularAmount += rentCalc.amount;
+        }
+      }
+
       // Create receipt for advance payment
       const receiptData = {
         lease_id: leaseId,
@@ -643,6 +752,13 @@ export class PaymentService {
         advance_start_month: startMonth,
         advance_start_year: startYear,
         notes: notes || null,
+        promotion_details: promotionDetails,
+        has_promotions: promotionDetails.some(p => p.isPromotional),
+        total_promotional_amount: totalPromotionalAmount,
+        total_regular_amount: totalRegularAmount,
+        promotion_info: promotionDetails.some(p => p.isPromotional)
+          ? `يحتوي على فترات ترويجية: ${promotionDetails.filter(p => p.isPromotional).length} من ${periodMonths} شهر`
+          : null,
       };
 
       const receiptQuery = `
@@ -726,6 +842,9 @@ export class PaymentService {
           futureYear += 1;
         }
 
+        // Calculate rent amount for this period (considering promotions)
+        const rentCalculation = this.calculateRentAmountForPeriod(lease, futureMonth, futureYear);
+
         const { period_start: futurePeriodStart, period_end: futurePeriodEnd, due_date: futureDueDate } = 
           this.calculatePeriodDates(lease, futureMonth, futureYear);
 
@@ -771,8 +890,8 @@ export class PaymentService {
 
         const futurePaymentResult = await client.query<PaymentRecord>(futurePaymentQuery, [
           leaseId,
-          monthlyRent,
-          monthlyRent,
+          rentCalculation.amount,
+          rentCalculation.amount,
           'rent',
           'إيجار',
           paymentMethod,
@@ -800,6 +919,348 @@ export class PaymentService {
         receipt: receipt,
         transaction_id: transactionResult.rows[0].id,
         future_payments: futurePayments,
+      };
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Record an insurance payment collection (one-time payment)
+   */
+  static async recordInsurancePayment(
+    leaseId: string,
+    amount: number,
+    paymentMethod: 'cash' | 'bank_transfer' | 'check',
+    collectorId: string | null,
+    collectorName: string,
+    notes?: string
+  ): Promise<{ payment: PaymentRecord; receipt: ReceiptRecord; transaction_id: string }> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      throw new Error('Payments table does not exist');
+    }
+
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      // Get lease information
+      const leaseQuery = `
+        SELECT 
+          id,
+          insurance_amount,
+          status
+        FROM leases
+        WHERE id = $1 AND status = 'active'
+      `;
+      const leaseResult = await client.query<Lease>(leaseQuery, [leaseId]);
+      if (leaseResult.rows.length === 0) {
+        throw new Error('Active lease not found');
+      }
+      const lease = leaseResult.rows[0];
+
+      // Check if insurance payment already exists for this lease
+      const existingPaymentQuery = `
+        SELECT id, status, paid_amount
+        FROM payments
+        WHERE lease_id = $1 AND payment_type = 'insurance'
+        LIMIT 1
+      `;
+      const existingResult = await client.query<PaymentRecord>(existingPaymentQuery, [leaseId]);
+      
+      if (existingResult.rows.length > 0) {
+        const existingPayment = existingResult.rows[0];
+        if (existingPayment.status === 'paid') {
+          throw new Error('Insurance payment already recorded for this lease');
+        }
+        // If exists but not paid, update it
+        const updateQuery = `
+          UPDATE payments
+          SET 
+            paid_amount = $1::DECIMAL(10,2),
+            payment_method = $2::VARCHAR,
+            payment_method_ar = $3::VARCHAR,
+            payment_date = CURRENT_DATE,
+            collector_id = $4::UUID,
+            status = 'paid',
+            status_ar = 'مدفوع',
+            notes = CASE WHEN $5::TEXT IS NOT NULL THEN $5::TEXT ELSE notes END,
+            notes_ar = CASE WHEN $5::TEXT IS NOT NULL THEN $5::TEXT ELSE notes_ar END,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id = $6::UUID
+          RETURNING 
+            id,
+            lease_id,
+            amount,
+            paid_amount,
+            status,
+            status_ar,
+            payment_date
+        `;
+
+        const paymentMethodAr =
+          paymentMethod === 'cash'
+            ? 'نقدي'
+            : paymentMethod === 'bank_transfer'
+            ? 'تحويل بنكي'
+            : 'شيك';
+
+        const updateResult = await client.query<PaymentRecord>(updateQuery, [
+          amount,
+          paymentMethod,
+          paymentMethodAr,
+          collectorId,
+          notes,
+          existingPayment.id,
+        ]);
+
+        const updatedPayment = updateResult.rows[0];
+
+        // Generate receipt number
+        const receiptNumber = await this.generateReceiptNumber();
+
+        // Create receipt
+        const receiptQuery = `
+          INSERT INTO receipts (
+            payment_id,
+            receipt_number,
+            receipt_type,
+            amount,
+            collector_name,
+            collector_name_ar,
+            receipt_data
+          )
+          VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::DECIMAL(10,2), $5::VARCHAR, $6::VARCHAR, $7::JSONB)
+          RETURNING 
+            id,
+            payment_id,
+            receipt_number,
+            amount,
+            collector_name,
+            collector_name_ar,
+            receipt_data
+        `;
+
+        const receiptData = {
+          lease_id: leaseId,
+          amount: amount,
+          payment_method: paymentMethod,
+          payment_method_ar: paymentMethodAr,
+          collector_id: collectorId,
+          collector_name: collectorName,
+          payment_type: 'insurance',
+          payment_type_ar: 'تأمين',
+          notes: notes || null,
+        };
+
+        const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
+          updatedPayment.id,
+          receiptNumber,
+          'payment',
+          amount,
+          collectorName,
+          collectorName,
+          JSON.stringify(receiptData),
+        ]);
+
+        const receipt = receiptResult.rows[0];
+
+        // Create payment transaction
+        const transactionQuery = `
+          INSERT INTO payment_transactions (
+            payment_id,
+            receipt_id,
+            amount,
+            transaction_date,
+            payment_method,
+            payment_method_ar,
+            collector_name,
+            collector_id,
+            notes,
+            notes_ar
+          )
+          VALUES ($1::UUID, $2::UUID, $3::DECIMAL, CURRENT_TIMESTAMP, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::UUID, $8::TEXT, $9::TEXT)
+          RETURNING id
+        `;
+
+        const transactionResult = await client.query<{ id: string }>(transactionQuery, [
+          updatedPayment.id,
+          receipt.id,
+          amount,
+          paymentMethod,
+          paymentMethodAr,
+          collectorName,
+          collectorId,
+          notes || null,
+          notes || null,
+        ]);
+
+        // Update payment receipt_number
+        await client.query(
+          `UPDATE payments SET receipt_number = $1 WHERE id = $2`,
+          [receiptNumber, updatedPayment.id]
+        );
+
+        await client.query('COMMIT');
+
+        return {
+          payment: updatedPayment,
+          receipt: receipt,
+          transaction_id: transactionResult.rows[0].id,
+        };
+      }
+
+      // Create new insurance payment record
+      const paymentMethodAr =
+        paymentMethod === 'cash'
+          ? 'نقدي'
+          : paymentMethod === 'bank_transfer'
+          ? 'تحويل بنكي'
+          : 'شيك';
+
+      const today = new Date();
+      const paymentQuery = `
+        INSERT INTO payments (
+          lease_id,
+          amount,
+          paid_amount,
+          payment_type,
+          payment_type_ar,
+          payment_method,
+          payment_method_ar,
+          payment_date,
+          due_date,
+          period_start,
+          period_end,
+          collector_id,
+          status,
+          status_ar,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::DECIMAL(10,2), $3::DECIMAL(10,2), $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, $8::UUID, $9::VARCHAR, $10::VARCHAR, $11::TEXT, $12::TEXT)
+        RETURNING 
+          id,
+          lease_id,
+          amount,
+          paid_amount,
+          status,
+          status_ar,
+          payment_date
+      `;
+
+      const paymentResult = await client.query<PaymentRecord>(paymentQuery, [
+        leaseId,
+        amount,
+        amount,
+        'insurance',
+        'تأمين',
+        paymentMethod,
+        paymentMethodAr,
+        collectorId,
+        'paid',
+        'مدفوع',
+        notes || null,
+        notes || null,
+      ]);
+
+      const payment = paymentResult.rows[0];
+
+      // Generate receipt number
+      const receiptNumber = await this.generateReceiptNumber();
+
+      // Create receipt
+      const receiptQuery = `
+        INSERT INTO receipts (
+          payment_id,
+          receipt_number,
+          receipt_type,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+        )
+        VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::DECIMAL(10,2), $5::VARCHAR, $6::VARCHAR, $7::JSONB)
+        RETURNING 
+          id,
+          payment_id,
+          receipt_number,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+      `;
+
+      const receiptData = {
+        lease_id: leaseId,
+        amount: amount,
+        payment_method: paymentMethod,
+        payment_method_ar: paymentMethodAr,
+        collector_id: collectorId,
+        collector_name: collectorName,
+        payment_type: 'insurance',
+        payment_type_ar: 'تأمين',
+        notes: notes || null,
+      };
+
+      const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
+        payment.id,
+        receiptNumber,
+        'payment',
+        amount,
+        collectorName,
+        collectorName,
+        JSON.stringify(receiptData),
+      ]);
+
+      const receipt = receiptResult.rows[0];
+
+      // Create payment transaction
+      const transactionQuery = `
+        INSERT INTO payment_transactions (
+          payment_id,
+          receipt_id,
+          amount,
+          transaction_date,
+          payment_method,
+          payment_method_ar,
+          collector_name,
+          collector_id,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::UUID, $3::DECIMAL, CURRENT_TIMESTAMP, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::UUID, $8::TEXT, $9::TEXT)
+        RETURNING id
+      `;
+
+      const transactionResult = await client.query<{ id: string }>(transactionQuery, [
+        payment.id,
+        receipt.id,
+        amount,
+        paymentMethod,
+        paymentMethodAr,
+        collectorName,
+        collectorId,
+        notes || null,
+        notes || null,
+      ]);
+
+      // Update payment receipt_number
+      await client.query(
+        `UPDATE payments SET receipt_number = $1 WHERE id = $2`,
+        [receiptNumber, payment.id]
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        payment: payment,
+        receipt: receipt,
+        transaction_id: transactionResult.rows[0].id,
       };
     } catch (error: any) {
       await client.query('ROLLBACK');

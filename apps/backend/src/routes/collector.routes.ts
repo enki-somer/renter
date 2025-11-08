@@ -168,6 +168,20 @@ router.post(
   CollectorController.recordAdminCollection
 );
 
+router.post(
+  '/collectors/admin/insurance-payment',
+  authenticate,
+  requireRole('admin'),
+  [
+    body('lease_id').isUUID().withMessage('lease_id must be a valid UUID'),
+    body('amount').isFloat({ min: 0.01 }).withMessage('amount must be a positive number'),
+    body('payment_method').isIn(['cash', 'bank_transfer', 'check']).withMessage('payment_method must be cash, bank_transfer, or check'),
+    body('notes').optional().isString().withMessage('notes must be a string'),
+  ],
+  validateRequest,
+  CollectorController.recordInsurancePayment
+);
+
 // Admin routes for collector details
 router.get(
   '/admin/collectors/:id/receipts',

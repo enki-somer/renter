@@ -119,6 +119,11 @@ export default function RenterDetailPage() {
   const activeLeaseWithUnit = activeLease as LeaseWithUnitInfo | undefined;
   const leasesWithUnit = leases as LeaseWithUnitInfo[];
 
+  // Check if insurance is unpaid
+  const hasUnpaidInsurance = activeLeaseWithUnit?.insurance_amount 
+    && activeLeaseWithUnit.insurance_amount > 0
+    && !payments.some(p => p.payment_type === 'insurance' && p.status === 'paid');
+
   return (
     <AdminLayout>
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
@@ -326,6 +331,37 @@ export default function RenterDetailPage() {
                     </p>
                   </div>
                 </div>
+
+                {/* Insurance Payment Status */}
+                {hasUnpaidInsurance && (
+                  <div className="mt-6 p-4 bg-orange-50 border-2 border-orange-300 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <AlertCircle className="w-5 h-5 text-orange-600 ml-2" />
+                        <div>
+                          <p className="text-sm font-semibold text-orange-900">تأمين غير مدفوع</p>
+                          <p className="text-xs text-orange-700 mt-1">
+                            المبلغ المطلوب: {formatNumber(activeLeaseWithUnit?.insurance_amount)} دينار
+                          </p>
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <Button
+                          onClick={() => {
+                            // Open insurance collection modal
+                            setShowCollectionModal(true);
+                            // Set flag to indicate this is insurance collection
+                            (window as any).__isInsuranceCollection = true;
+                          }}
+                          className="bg-orange-600 hover:bg-orange-700 text-white"
+                        >
+                          <DollarSign className="w-4 h-4 ml-2" />
+                          تحصيل التأمين
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </Card>
           )}
@@ -688,9 +724,14 @@ export default function RenterDetailPage() {
             renterName={renter.name}
             unitNumber={activeLeaseWithUnit.unit_number}
             buildingName={activeLeaseWithUnit.building_name_ar}
-            onClose={() => setShowCollectionModal(false)}
+            isInsuranceCollection={(window as any).__isInsuranceCollection || false}
+            onClose={() => {
+              setShowCollectionModal(false);
+              (window as any).__isInsuranceCollection = false;
+            }}
             onSuccess={() => {
               setShowCollectionModal(false);
+              (window as any).__isInsuranceCollection = false;
               queryClient.invalidateQueries({ queryKey: ['renters', renterId, 'payments'] });
               queryClient.invalidateQueries({ queryKey: ['renters', renterId, 'receipts'] });
               queryClient.invalidateQueries({ queryKey: ['renters', renterId] });

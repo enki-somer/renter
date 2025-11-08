@@ -98,6 +98,8 @@ export interface Renter {
     lease_end_date?: string;
     status: 'active' | 'expired' | 'terminated';
     status_ar: string;
+    insurance_amount?: number;
+    has_unpaid_insurance?: boolean;
     unit: {
       unit_number: string;
       unit_display_name?: string;
@@ -119,6 +121,7 @@ export interface Lease {
   rent_type: 'monthly' | 'annual';
   rent_type_ar: string;
   security_deposit?: number;
+  insurance_amount?: number;
   lease_start_date: string;
   lease_end_date?: string;
   payment_day: number;
@@ -257,6 +260,7 @@ export interface CreateLeaseRequest {
   rent_type: 'monthly' | 'annual';
   rent_type_ar: string;
   security_deposit?: number;
+  insurance_amount?: number;
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;
@@ -296,6 +300,7 @@ export interface LeaseFormData {
   rent_type: 'monthly' | 'annual';
   rent_type_ar: string;
   security_deposit: number | '';
+  insurance_amount: number | '';
   lease_start_date: string;
   lease_end_date: string;
   payment_day: number | '';
@@ -390,6 +395,7 @@ export interface UnitWithRenter extends Unit {
   renter?: Renter;
   lease?: Lease;
   payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null;
+  has_unpaid_insurance?: boolean;
   advance_payment_info?: {
     advance_period_months?: number;
     advance_start_month?: number;
@@ -430,6 +436,13 @@ export interface RecordCollectionRequest {
   advance_period_months?: number;
   advance_start_month?: number;
   advance_start_year?: number;
+}
+
+export interface RecordInsurancePaymentRequest {
+  lease_id: string;
+  amount: number;
+  payment_method: 'cash' | 'bank_transfer' | 'check';
+  notes?: string;
 }
 
 export interface CollectorDashboardResponse {

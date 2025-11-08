@@ -1,13 +1,64 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Lease } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X } from 'lucide-react';
+import { X, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminCollectionConfirmationDialog from './AdminCollectionConfirmationDialog';
+
+// Helper function to calculate rent amount for a period considering promotions
+function calculateRentAmountForPeriod(
+  lease: Lease,
+  month: number,
+  year: number
+): { amount: number; isPromotional: boolean; promotionalAmount?: number; regularAmount: number } {
+  // If lease doesn't have promotional type, return regular rent amount
+  if (!lease.payment_type || lease.payment_type !== 'promotional') {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  // Check if promotional fields exist
+  if (
+    !lease.promotional_rent_amount ||
+    !lease.promotional_period_months ||
+    !lease.lease_start_date
+  ) {
+    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+    return {
+      amount: regularAmount,
+      isPromotional: false,
+      regularAmount: regularAmount,
+    };
+  }
+
+  const leaseStartDate = new Date(lease.lease_start_date);
+  const leaseStartMonth = leaseStartDate.getMonth() + 1; // 1-12
+  const leaseStartYear = leaseStartDate.getFullYear();
+
+  // Calculate months difference from lease start
+  const monthsFromStart = (year - leaseStartYear) * 12 + (month - leaseStartMonth);
+
+  // Check if period is within promotional window (0-indexed, so < promotional_period_months)
+  const isPromotional = monthsFromStart >= 0 && monthsFromStart < lease.promotional_period_months;
+
+  const promotionalAmount = lease.promotional_rent_amount;
+  const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
+
+  return {
+    amount: isPromotional ? promotionalAmount : regularAmount,
+    isPromotional,
+    promotionalAmount: isPromotional ? promotionalAmount : undefined,
+    regularAmount,
+  };
+}
 
 interface AdminCollectionModalProps {
   lease: Lease;
@@ -16,6 +67,7 @@ interface AdminCollectionModalProps {
   buildingName?: string;
   onClose: () => void;
   onSuccess: () => void;
+  isInsuranceCollection?: boolean;
 }
 
 export default function AdminCollectionModal({
@@ -25,29 +77,66 @@ export default function AdminCollectionModal({
   buildingName,
   onClose,
   onSuccess,
+  isInsuranceCollection = false,
 }: AdminCollectionModalProps) {
   const now = new Date();
   const [isAdvancePayment, setIsAdvancePayment] = useState(false);
   const [advancePeriodMonths, setAdvancePeriodMonths] = useState<number>(1);
   const [startMonth, setStartMonth] = useState<number>(now.getMonth() + 1);
   const [startYear, setStartYear] = useState<number>(now.getFullYear());
-  const [amount, setAmount] = useState<string>(lease.rent_amount?.toString() || '0');
+  const [amount, setAmount] = useState<string>(
+    isInsuranceCollection 
+      ? (lease.insurance_amount?.toString() || '0')
+      : (lease.rent_amount?.toString() || '0')
+  );
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'check'>('cash');
   const [notes, setNotes] = useState('');
   const [showConfirmation, setShowConfirmation] = useState(false);
 
-  const baseAmount = lease.rent_amount || 0;
+  // Calculate promotion info for current period
+  const currentPeriodPromo = useMemo(() => {
+    if (isInsuranceCollection) return null;
+    return calculateRentAmountForPeriod(lease, startMonth, startYear);
+  }, [lease, startMonth, startYear, isInsuranceCollection]);
+
+  // Calculate base amount (considering promotions for current period)
+  const baseAmount = useMemo(() => {
+    if (isInsuranceCollection) {
+      return lease.insurance_amount || 0;
+    }
+    // For regular payment, use promotional amount if applicable
+    if (!isAdvancePayment && currentPeriodPromo) {
+      return currentPeriodPromo.amount;
+    }
+    // For advance payment, we'll calculate per period
+    return lease.rent_amount || 0;
+  }, [isInsuranceCollection, isAdvancePayment, currentPeriodPromo, lease]);
+
   const amountNum = parseFloat(amount) || 0;
 
-  // Calculate total amount for advance payment
+  // Calculate total amount for advance payment (considering promotions for each period)
   useEffect(() => {
-    if (isAdvancePayment && advancePeriodMonths > 0) {
-      const total = baseAmount * advancePeriodMonths;
+    if (isInsuranceCollection) {
+      setAmount(baseAmount.toString());
+    } else if (isAdvancePayment && advancePeriodMonths > 0) {
+      let total = 0;
+      for (let i = 0; i < advancePeriodMonths; i++) {
+        let calcMonth = startMonth + i;
+        let calcYear = startYear;
+        
+        while (calcMonth > 12) {
+          calcMonth -= 12;
+          calcYear += 1;
+        }
+        
+        const periodPromo = calculateRentAmountForPeriod(lease, calcMonth, calcYear);
+        total += periodPromo.amount;
+      }
       setAmount(total.toString());
     } else if (!isAdvancePayment) {
       setAmount(baseAmount.toString());
     }
-  }, [isAdvancePayment, advancePeriodMonths, baseAmount]);
+  }, [isInsuranceCollection, isAdvancePayment, advancePeriodMonths, baseAmount, startMonth, startYear, lease]);
 
   const handleSubmit = () => {
     if (amountNum <= 0) {
@@ -83,6 +172,7 @@ export default function AdminCollectionModal({
         year={startYear}
         isAdvancePayment={isAdvancePayment}
         advancePeriodMonths={advancePeriodMonths}
+        isInsuranceCollection={isInsuranceCollection}
         onClose={() => {
           setShowConfirmation(false);
           onClose();
@@ -98,8 +188,12 @@ export default function AdminCollectionModal({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>تسجيل تحصيل إيجار (مدير)</CardTitle>
-              <CardDescription>إدخال بيانات التحصيل</CardDescription>
+              <CardTitle>
+                {isInsuranceCollection ? 'تسجيل تحصيل التأمين (مدير)' : 'تسجيل تحصيل إيجار (مدير)'}
+              </CardTitle>
+              <CardDescription>
+                {isInsuranceCollection ? 'إدخال بيانات تحصيل التأمين' : 'إدخال بيانات التحصيل'}
+              </CardDescription>
             </div>
             <Button
               variant="outline"
@@ -129,30 +223,47 @@ export default function AdminCollectionModal({
                 <span className="mr-2 font-medium">{renterName || 'لا يوجد'}</span>
               </div>
               <div>
-                <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
+                <span className="text-gray-600">
+                  {isInsuranceCollection ? 'مبلغ التأمين:' : 'مبلغ الإيجار الأساسي:'}
+                </span>
                 <span className="mr-2 font-medium text-primary">
                   {formatCurrency(baseAmount)} دينار
                 </span>
+                {!isInsuranceCollection && currentPeriodPromo?.isPromotional && (
+                  <div className="mt-1 flex items-center gap-1">
+                    <Tag className="w-3 h-3 text-purple-600" />
+                    <span className="text-xs text-purple-600 font-medium">
+                      ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
+                      {currentPeriodPromo.regularAmount !== currentPeriodPromo.promotionalAmount && (
+                        <span className="text-gray-500 mr-1">
+                          (العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Advance Payment Toggle */}
-          <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
-            <input
-              type="checkbox"
-              id="advance-payment"
-              checked={isAdvancePayment}
-              onChange={(e) => setIsAdvancePayment(e.target.checked)}
-              className="w-5 h-5 text-primary rounded"
-            />
-            <label htmlFor="advance-payment" className="font-semibold text-gray-900 cursor-pointer">
-              دفع مسبق (لعدة أشهر)
-            </label>
-          </div>
+          {/* Advance Payment Toggle - Only show for rent collection, not insurance */}
+          {!isInsuranceCollection && (
+            <>
+              <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <input
+                  type="checkbox"
+                  id="advance-payment"
+                  checked={isAdvancePayment}
+                  onChange={(e) => setIsAdvancePayment(e.target.checked)}
+                  className="w-5 h-5 text-primary rounded"
+                />
+                <label htmlFor="advance-payment" className="font-semibold text-gray-900 cursor-pointer">
+                  دفع مسبق (لعدة أشهر)
+                </label>
+              </div>
 
-          {/* Advance Payment Options */}
-          {isAdvancePayment && (
+              {/* Advance Payment Options */}
+              {isAdvancePayment && (
             <div className="bg-blue-50 rounded-lg p-4 space-y-4 border border-blue-200">
               <h4 className="font-semibold text-gray-900">خيارات الدفع المسبق</h4>
               
@@ -213,15 +324,50 @@ export default function AdminCollectionModal({
                     {formatCurrency(amountNum)} دينار
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  ({formatCurrency(baseAmount)} × {advancePeriodMonths} {advancePeriodMonths === 1 ? 'شهر' : 'أشهر'})
-                </p>
+                <div className="mt-2 space-y-1">
+                  {(() => {
+                    const promoDetails: Array<{ month: number; year: number; isPromotional: boolean; amount: number }> = [];
+                    for (let i = 0; i < advancePeriodMonths; i++) {
+                      let calcMonth = startMonth + i;
+                      let calcYear = startYear;
+                      while (calcMonth > 12) {
+                        calcMonth -= 12;
+                        calcYear += 1;
+                      }
+                      const periodPromo = calculateRentAmountForPeriod(lease, calcMonth, calcYear);
+                      promoDetails.push({
+                        month: calcMonth,
+                        year: calcYear,
+                        isPromotional: periodPromo.isPromotional,
+                        amount: periodPromo.amount,
+                      });
+                    }
+                    const promotionalCount = promoDetails.filter(p => p.isPromotional).length;
+                    return (
+                      <>
+                        <p className="text-xs text-gray-500">
+                          ({advancePeriodMonths} {advancePeriodMonths === 1 ? 'شهر' : 'أشهر'})
+                        </p>
+                        {promotionalCount > 0 && (
+                          <div className="flex items-center gap-1 text-xs">
+                            <Tag className="w-3 h-3 text-purple-600" />
+                            <span className="text-purple-600 font-medium">
+                              {promotionalCount} {promotionalCount === 1 ? 'شهر ترويجي' : 'أشهر ترويجية'} من {advancePeriodMonths}
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
+              )}
+            </>
           )}
 
-          {/* Amount Input (if not advance payment) */}
-          {!isAdvancePayment && (
+          {/* Amount Input (if not advance payment or insurance collection) */}
+          {(!isAdvancePayment || isInsuranceCollection) && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 المبلغ المحصل *
@@ -235,9 +381,17 @@ export default function AdminCollectionModal({
                 min="0"
                 step="0.01"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                المبلغ الأساسي: {formatCurrency(baseAmount)} دينار
-              </p>
+              <div className="text-xs text-gray-500 mt-1 space-y-1">
+                <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+                {currentPeriodPromo?.isPromotional && (
+                  <div className="flex items-center gap-1 text-purple-600">
+                    <Tag className="w-3 h-3" />
+                    <span className="font-medium">
+                      مبلغ ترويجي (المبلغ العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

@@ -20,7 +20,7 @@ class ProductionMigrator {
     const dbHost = process.env.DB_HOST || 'localhost';
     const dbPort = process.env.DB_PORT || '5432';
     const dbName = process.env.DB_NAME || 'renterdb';
-    const dbUser = process.env.DB_USER || 'postgres';
+    const dbUser = process.env.DB_USER || 'salah';
     
     console.log(`\n📊 Database connection details:`);
     console.log(`   Host: ${dbHost}`);

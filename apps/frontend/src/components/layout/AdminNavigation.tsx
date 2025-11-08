@@ -108,11 +108,21 @@ export default function AdminNavigation() {
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(109, 22, 37, 0.1)'
           }}
         >
-          <div className="max-w-7xl mx-auto px-6 xl:px-8">
-            {/* Top Header Row: Logo + Title + User */}
+          <div className="max-w-7xl mx-auto px-6 xl:px-8 relative">
+            {/* Top Header Row: Arabic Title | Logo | English Title + Welcome + Logout */}
             <div className="flex items-center justify-between gap-6 py-4 border-b border-white/5">
               {/* Left: Arabic Company Name */}
-              <div className="flex items-center gap-4 flex-1 min-w-0">
+              <div className="flex flex-col items-start text-right flex-1 min-w-0">
+                <span className="text-xl xl:text-2xl font-bold text-white tracking-wide leading-tight">
+                  الملكية
+                </span>
+                <span className="text-xs xl:text-sm text-gray-300 font-medium leading-tight">
+                  للأستشارات والخدمات القانونية
+                </span>
+              </div>
+              
+              {/* Center: Logo */}
+              <div className="flex items-center justify-center flex-shrink-0 px-6">
                 <div className="relative flex-shrink-0">
                   <div className="absolute inset-0 bg-red-500/10 rounded-full blur-xl animate-pulse"></div>
                   <QueenLogo 
@@ -121,41 +131,27 @@ export default function AdminNavigation() {
                     className="relative drop-shadow-2xl transition-transform hover:scale-105 duration-300" 
                   />
                 </div>
-                <div className="flex flex-col items-start text-right min-w-0">
+              </div>
+              
+              {/* Right: English Company Name + Welcome + Logout */}
+              <div className="flex items-center gap-4 flex-1 justify-end flex-shrink-0">
+                <div className="flex flex-col items-end text-right flex-1 min-w-0">
                   <span className="text-xl xl:text-2xl font-bold text-white tracking-wide leading-tight">
-                    الملكية
+                    AL-MALAKYA
                   </span>
                   <span className="text-xs xl:text-sm text-gray-300 font-medium leading-tight">
-                    للأستشارات والخدمات القانونية
+                    Legal Consulting and Services Co
+                  </span>
+                  <span className="text-sm xl:text-base text-red-300 font-medium leading-tight mt-1">
+                    السيد صلاح القره غولي
                   </span>
                 </div>
-              </div>
-              
-              {/* Center: English Company Name */}
-              <div className="flex flex-col items-center text-center flex-shrink-0 px-6">
-                <span className="text-xl xl:text-2xl font-bold text-white tracking-wide leading-tight">
-                  AL-MALAKYA
-                </span>
-                <span className="text-xs xl:text-sm text-gray-300 font-medium leading-tight">
-                  Legal Consulting and Services Co
-                </span>
-              </div>
-              
-              {/* Right: User Info and Logout */}
-              <div className="flex items-center gap-3 flex-1 justify-end flex-shrink-0">
-                {user && (
-                  <div className="text-right text-sm hidden 2xl:block">
-                    <div className="text-white font-medium truncate max-w-[150px]">{user.name || user.email_or_phone}</div>
-                    <div className="text-gray-300 text-xs">{user.role === 'admin' ? 'مدير' : user.role === 'collector' ? 'محصل' : 'مالك'}</div>
-                  </div>
-                )}
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-2 px-3 xl:px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200 whitespace-nowrap hover:scale-105 active:scale-95"
+                  className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200 hover:scale-105 active:scale-95 flex-shrink-0"
                   title="تسجيل الخروج"
                 >
-                  <LogOut className="h-4 w-4 flex-shrink-0" />
-                  <span className="hidden xl:inline">تسجيل الخروج</span>
+                  <LogOut className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -257,11 +253,21 @@ export default function AdminNavigation() {
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(109, 22, 37, 0.1)'
           }}
         >
-          <div className="px-4 sm:px-6">
-            {/* Mobile Header: Logo + Title + Menu */}
+          <div className="px-4 sm:px-6 relative">
+            {/* Mobile Header: Arabic Title | Logo | Menu + Logout */}
             <div className="flex items-center justify-between gap-3 py-3 border-b border-white/5">
-              {/* Logo + Arabic Name */}
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+              {/* Left: Arabic Company Name */}
+              <div className="flex flex-col items-start text-right flex-1 min-w-0">
+                <span className="text-base sm:text-lg font-bold text-white tracking-wide leading-tight truncate">
+                  الملكية
+                </span>
+                <span className="text-[10px] sm:text-xs text-gray-300 font-medium leading-tight">
+                  للأستشارات والخدمات القانونية
+                </span>
+              </div>
+              
+              {/* Center: Logo */}
+              <div className="flex items-center justify-center flex-shrink-0 px-2">
                 <div className="relative flex-shrink-0">
                   <div className="absolute inset-0 bg-red-500/10 rounded-full blur-lg"></div>
                   <QueenLogo 
@@ -270,30 +276,45 @@ export default function AdminNavigation() {
                     className="relative drop-shadow-xl" 
                   />
                 </div>
-                <div className="flex flex-col items-start text-right min-w-0">
-                  <span className="text-base sm:text-lg font-bold text-white tracking-wide leading-tight truncate">
-                    الملكية
-                  </span>
-                  <span className="text-[10px] sm:text-xs text-gray-300 font-medium leading-tight">
+              </div>
+              
+              {/* Right: Menu + Logout */}
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  onClick={handleLogout}
+                  className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200 hover:scale-105 active:scale-95"
+                  title="تسجيل الخروج"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  className="relative p-2 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-red-400 transition-all duration-300 hover:scale-105 active:scale-95"
+                  aria-label="Toggle menu"
+                >
+                  <div className="relative">
+                    {isMobileMenuOpen ? (
+                      <X className="h-5 w-5 transform rotate-90 transition-transform duration-300" />
+                    ) : (
+                      <Menu className="h-5 w-5 transition-transform duration-300" />
+                    )}
+                  </div>
+                </button>
+              </div>
+            </div>
+            
+            {/* Welcome Message Row (Mobile) */}
+            <div className="px-2 py-2 border-b border-white/5">
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start text-right flex-1">
+                  <span className="text-xs sm:text-sm text-gray-300 font-medium leading-tight">
                     AL-MALAKYA
+                  </span>
+                  <span className="text-sm sm:text-base text-red-300 font-medium leading-tight mt-0.5">
+                    السيد صلاح القره غولي
                   </span>
                 </div>
               </div>
-              
-              {/* Menu Button */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="relative p-2 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-red-400 transition-all duration-300 hover:scale-105 active:scale-95 flex-shrink-0"
-                aria-label="Toggle menu"
-              >
-                <div className="relative">
-                  {isMobileMenuOpen ? (
-                    <X className="h-5 w-5 transform rotate-90 transition-transform duration-300" />
-                  ) : (
-                    <Menu className="h-5 w-5 transition-transform duration-300" />
-                  )}
-                </div>
-              </button>
             </div>
           </div>
 

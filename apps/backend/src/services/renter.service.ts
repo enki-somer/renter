@@ -85,13 +85,27 @@ export class RenterService {
              l.lease_end_date,
              l.status as lease_status,
              l.status_ar as lease_status_ar,
+             l.insurance_amount,
              u.unit_number,
              u.unit_display_name,
              u.unit_type,
              u.unit_type_ar,
              f.floor_number,
              b.name as building_name,
-             b.name_ar as building_name_ar
+             b.name_ar as building_name_ar,
+             CASE 
+               WHEN l.id IS NOT NULL AND l.insurance_amount > 0 THEN
+                 CASE 
+                   WHEN EXISTS (
+                     SELECT 1 FROM payments p 
+                     WHERE p.lease_id = l.id 
+                     AND p.payment_type = 'insurance'
+                     AND p.status = 'paid'
+                   ) THEN false
+                   ELSE true
+                 END
+               ELSE false
+             END as has_unpaid_insurance
       FROM renters r
       LEFT JOIN leases l ON r.id = l.renter_id AND l.status = 'active'
       LEFT JOIN units u ON l.unit_id = u.id
@@ -131,6 +145,8 @@ export class RenterService {
         lease_end_date: row.lease_end_date,
         status: row.lease_status,
         status_ar: row.lease_status_ar,
+        insurance_amount: row.insurance_amount,
+        has_unpaid_insurance: row.has_unpaid_insurance,
         unit: {
           unit_number: row.unit_number,
           unit_display_name: row.unit_display_name,
@@ -232,11 +248,11 @@ export class RenterService {
     const query = `
       INSERT INTO leases (
         unit_id, renter_id, rent_amount, rent_type, rent_type_ar,
-        security_deposit, lease_start_date, lease_end_date, 
+        security_deposit, insurance_amount, lease_start_date, lease_end_date, 
         payment_day, status, status_ar, contract_file, notes, notes_ar,
         payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
       RETURNING *
     `;
     
@@ -247,6 +263,7 @@ export class RenterService {
       data.rent_type || 'monthly',
       data.rent_type_ar || 'شهري',
       data.security_deposit || 0,
+      data.insurance_amount || 0,
       data.lease_start_date,
       data.lease_end_date || null,
       data.payment_day || 1,
@@ -499,5 +516,41 @@ export class RenterService {
       width: parseFloat(row.width) || 0,
       height: parseFloat(row.height) || 0
     }));
+  }
+
+  /**
+   * Check if a renter has unpaid insurance for a lease
+   */
+  static async hasUnpaidInsurance(leaseId: string): Promise<boolean> {
+    // Check if lease has insurance_amount > 0
+    const leaseQuery = `
+      SELECT insurance_amount
+      FROM leases
+      WHERE id = $1 AND status = 'active'
+    `;
+    const leaseResult = await DatabaseService.query<{ insurance_amount: number }>(leaseQuery, [leaseId]);
+    
+    if (leaseResult.rows.length === 0) {
+      return false;
+    }
+    
+    const lease = leaseResult.rows[0];
+    if (!lease.insurance_amount || lease.insurance_amount <= 0) {
+      return false; // No insurance amount set, so no unpaid insurance
+    }
+
+    // Check if there's a paid insurance payment for this lease
+    const paymentQuery = `
+      SELECT id
+      FROM payments
+      WHERE lease_id = $1 
+        AND payment_type = 'insurance' 
+        AND status = 'paid'
+      LIMIT 1
+    `;
+    const paymentResult = await DatabaseService.query<{ id: string }>(paymentQuery, [leaseId]);
+    
+    // If no paid insurance payment exists, insurance is unpaid
+    return paymentResult.rows.length === 0;
   }
 }

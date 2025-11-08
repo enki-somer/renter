@@ -6,7 +6,7 @@ import { expenseApi } from '@/lib/api';
 import { ExpenseReceiptWithCollector } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { X, CheckCircle, XCircle, Clock, User, Building2, Calendar, FileText, ZoomIn, ZoomOut } from 'lucide-react';
+import { X, CheckCircle, XCircle, Clock, User, Building2, Calendar, FileText, ZoomIn, ZoomOut, Maximize2, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ExpenseApprovalModalProps {
@@ -20,6 +20,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   const [reviewNotes, setReviewNotes] = useState('');
   const [imageZoom, setImageZoom] = useState(1);
   const [showReviewNotes, setShowReviewNotes] = useState(false);
+  const [isImageLightboxOpen, setIsImageLightboxOpen] = useState(false);
 
   const formatCurrency = (amount: number): string => {
     return amount.toLocaleString('en-US', {
@@ -103,6 +104,22 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
 
   const handleResetZoom = () => {
     setImageZoom(1);
+  };
+
+  const getImageUrl = () => {
+    return expense.receipt_file_url.startsWith('http')
+      ? expense.receipt_file_url
+      : `${process.env.NEXT_PUBLIC_API_URL || '/api'}${expense.receipt_file_url}`;
+  };
+
+  const handleDownloadImage = () => {
+    const imageUrl = getImageUrl();
+    const link = document.createElement('a');
+    link.href = imageUrl;
+    link.download = `expense-receipt-${expense.id}.${expense.receipt_file_url.split('.').pop() || 'jpg'}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const isLoading = approveMutation.isPending || rejectMutation.isPending;
@@ -246,39 +263,46 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
                   {expense.receipt_file_url && (
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={handleZoomOut}
-                        disabled={imageZoom <= 0.5 || isLoading}
-                        className="p-1.5 hover:bg-gray-200 rounded transition-colors disabled:opacity-50"
-                        title="تصغير"
+                        onClick={handleDownloadImage}
+                        className="p-1.5 hover:bg-gray-200 rounded transition-colors"
+                        title="تحميل الصورة"
                       >
-                        <ZoomOut className="w-4 h-4 text-gray-600" />
+                        <Download className="w-4 h-4 text-gray-600" />
                       </button>
                       <button
-                        onClick={handleResetZoom}
-                        disabled={isLoading}
-                        className="px-2 py-1 text-xs bg-gray-200 hover:bg-gray-300 rounded transition-colors disabled:opacity-50"
+                        onClick={() => setIsImageLightboxOpen(true)}
+                        className="p-1.5 hover:bg-gray-200 rounded transition-colors"
+                        title="عرض كامل الشاشة"
                       >
-                        {Math.round(imageZoom * 100)}%
-                      </button>
-                      <button
-                        onClick={handleZoomIn}
-                        disabled={imageZoom >= 3 || isLoading}
-                        className="p-1.5 hover:bg-gray-200 rounded transition-colors disabled:opacity-50"
-                        title="تكبير"
-                      >
-                        <ZoomIn className="w-4 h-4 text-gray-600" />
+                        <Maximize2 className="w-4 h-4 text-gray-600" />
                       </button>
                     </div>
                   )}
                 </div>
                 {expense.receipt_file_url ? (
-                  <div className="relative bg-white rounded-lg border-2 border-gray-300 overflow-auto max-h-[500px] flex items-center justify-center">
-                    <img
-                      src={expense.receipt_file_url}
-                      alt="Expense receipt"
-                      className="w-full h-auto transition-transform duration-200"
-                      style={{ transform: `scale(${imageZoom})` }}
-                    />
+                  <div 
+                    className="relative bg-white rounded-lg border-2 border-gray-300 overflow-hidden cursor-pointer group"
+                    onClick={() => setIsImageLightboxOpen(true)}
+                  >
+                    <div className="relative aspect-video bg-gray-100 flex items-center justify-center">
+                      <img
+                        src={getImageUrl()}
+                        alt="Expense receipt"
+                        className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105"
+                        onError={(e) => {
+                          console.error('Failed to load expense receipt image:', expense.receipt_file_url);
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-200 flex items-center justify-center">
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 rounded-full p-3 shadow-lg">
+                          <Maximize2 className="w-6 h-6 text-gray-700" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                      انقر لعرض كامل الشاشة
+                    </div>
                   </div>
                 ) : (
                   <div className="h-64 flex items-center justify-center bg-gray-100 rounded-lg border-2 border-dashed border-gray-300">
@@ -323,6 +347,89 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
           </div>
         )}
       </Card>
+
+      {/* Full-Screen Image Lightbox */}
+      {isImageLightboxOpen && expense.receipt_file_url && (
+        <div 
+          className="fixed inset-0 bg-black/95 backdrop-blur-sm z-[60] flex items-center justify-center p-4"
+          onClick={() => setIsImageLightboxOpen(false)}
+        >
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* Close Button */}
+            <button
+              onClick={() => setIsImageLightboxOpen(false)}
+              className="absolute top-4 right-4 z-10 p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-colors"
+              title="إغلاق"
+            >
+              <X className="w-6 h-6 text-white" />
+            </button>
+
+            {/* Download Button */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDownloadImage();
+              }}
+              className="absolute top-4 left-4 z-10 p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-colors"
+              title="تحميل"
+            >
+              <Download className="w-6 h-6 text-white" />
+            </button>
+
+            {/* Zoom Controls */}
+            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10 flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-full px-4 py-2">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleZoomOut();
+                }}
+                disabled={imageZoom <= 0.5}
+                className="p-2 hover:bg-white/20 rounded-full transition-colors disabled:opacity-50"
+                title="تصغير"
+              >
+                <ZoomOut className="w-5 h-5 text-white" />
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleResetZoom();
+                }}
+                className="px-4 py-2 text-sm bg-white/20 hover:bg-white/30 rounded-full transition-colors text-white font-medium min-w-[60px]"
+              >
+                {Math.round(imageZoom * 100)}%
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleZoomIn();
+                }}
+                disabled={imageZoom >= 3}
+                className="p-2 hover:bg-white/20 rounded-full transition-colors disabled:opacity-50"
+                title="تكبير"
+              >
+                <ZoomIn className="w-5 h-5 text-white" />
+              </button>
+            </div>
+
+            {/* Image */}
+            <div 
+              className="relative max-w-full max-h-full overflow-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={getImageUrl()}
+                alt="Expense receipt - Full screen"
+                className="max-w-full max-h-[90vh] object-contain"
+                style={{ transform: `scale(${imageZoom})` }}
+                onError={(e) => {
+                  console.error('Failed to load expense receipt image:', expense.receipt_file_url);
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

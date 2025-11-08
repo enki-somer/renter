@@ -82,6 +82,7 @@ CREATE TABLE leases (
     rent_type VARCHAR(20) NOT NULL DEFAULT 'monthly', -- monthly, annual
     rent_type_ar VARCHAR(20) NOT NULL DEFAULT 'شهري',
     security_deposit DECIMAL(10,2) DEFAULT 0,
+    insurance_amount DECIMAL(10,2) DEFAULT 0,
     lease_start_date DATE NOT NULL,
     lease_end_date DATE,
     payment_day INTEGER DEFAULT 1, -- Day of month for payment

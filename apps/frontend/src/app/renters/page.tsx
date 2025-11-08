@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Edit, Trash2, User, Phone, Mail, MapPin, Calendar, Hash, FileText } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, User, Phone, Mail, MapPin, Calendar, Hash, FileText, AlertCircle } from 'lucide-react';
 import { renterApi } from '../../lib/api';
 import { Renter } from '../../types';
 import { Button } from '../../components/ui/button';
@@ -323,6 +323,14 @@ export default function RentersPage() {
                             <div className="text-xs text-gray-400">
                               {renter.active_lease.unit.unit_type_ar}
                             </div>
+                            {renter.active_lease.has_unpaid_insurance && (
+                              <div className="mt-2">
+                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300">
+                                  <AlertCircle className="w-3 h-3 ml-1" />
+                                  تأمين غير مدفوع
+                                </span>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <span className="text-gray-400 text-xs font-bold">غير مؤجر</span>

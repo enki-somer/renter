@@ -4,7 +4,11 @@ import path from 'path';
 import fs from 'fs/promises';
 
 export class ExpenseService {
-  private static readonly UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'expenses');
+  // Use environment variable for upload directory, fallback to default
+  // This allows mounting persistent volumes in production
+  private static readonly UPLOAD_DIR = process.env.UPLOAD_DIR 
+    ? path.join(process.env.UPLOAD_DIR, 'expenses')
+    : path.join(process.cwd(), 'uploads', 'expenses');
 
   /**
    * Ensure upload directory exists
