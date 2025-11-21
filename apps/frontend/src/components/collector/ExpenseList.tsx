@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Receipt, Eye, CheckCircle, XCircle, Clock, Search, Upload } from 'lucide-react';
+import ExpenseViewerModal from './ExpenseViewerModal';
 
 interface ExpenseListProps {
   onUploadClick?: () => void;
@@ -24,6 +25,7 @@ const formatCurrency = (amount: number | undefined): string => {
 export default function ExpenseList({ onUploadClick }: ExpenseListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [selectedExpense, setSelectedExpense] = useState<ExpenseReceipt | null>(null);
 
   const { data: expenses = [], isLoading } = useQuery<ExpenseReceipt[]>({
     queryKey: ['expenses', 'collector'],
@@ -115,47 +117,49 @@ export default function ExpenseList({ onUploadClick }: ExpenseListProps) {
         </div>
 
         {/* Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            onClick={() => setStatusFilter('all')}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-              statusFilter === 'all'
-                ? 'bg-primary text-white'
-                : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-            }`}
-          >
-            الكل ({filteredExpenses.length})
-          </button>
-          <button
-            onClick={() => setStatusFilter('pending')}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-              statusFilter === 'pending'
-                ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-            }`}
-          >
-            قيد المراجعة
-          </button>
-          <button
-            onClick={() => setStatusFilter('approved')}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-              statusFilter === 'approved'
-                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-            }`}
-          >
-            موافق عليه
-          </button>
-          <button
-            onClick={() => setStatusFilter('rejected')}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-              statusFilter === 'rejected'
-                ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-            }`}
-          >
-            مرفوض
-          </button>
+        <div className="w-full overflow-x-auto pb-1 -mx-3 px-3 scrollbar-hide">
+          <div className="flex items-center gap-2 min-w-max">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                statusFilter === 'all'
+                  ? 'bg-primary text-white'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              }`}
+            >
+              الكل ({filteredExpenses.length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('pending')}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                statusFilter === 'pending'
+                  ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              }`}
+            >
+              قيد المراجعة
+            </button>
+            <button
+              onClick={() => setStatusFilter('approved')}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                statusFilter === 'approved'
+                  ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              }`}
+            >
+              موافق عليه
+            </button>
+            <button
+              onClick={() => setStatusFilter('rejected')}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                statusFilter === 'rejected'
+                  ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              }`}
+            >
+              مرفوض
+            </button>
+          </div>
         </div>
       </div>
 
@@ -238,12 +242,7 @@ export default function ExpenseList({ onUploadClick }: ExpenseListProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    const fileUrl = expense.receipt_file_url.startsWith('http')
-                      ? expense.receipt_file_url
-                      : `${process.env.NEXT_PUBLIC_API_URL || '/api'}${expense.receipt_file_url}`;
-                    window.open(fileUrl, '_blank');
-                  }}
+                  onClick={() => setSelectedExpense(expense)}
                   className="w-full border-gray-600 text-white hover:bg-gray-700/50 touch-target min-h-[44px]"
                 >
                   <Eye className="w-4 h-4 ml-2" />
@@ -254,6 +253,14 @@ export default function ExpenseList({ onUploadClick }: ExpenseListProps) {
           ))
         )}
       </div>
+
+      {/* Expense Viewer Modal */}
+      {selectedExpense && (
+        <ExpenseViewerModal
+          expense={selectedExpense}
+          onClose={() => setSelectedExpense(null)}
+        />
+      )}
     </div>
   );
 }

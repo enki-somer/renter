@@ -76,14 +76,21 @@ export default function CollectionModal({
     return calculateRentAmountForPeriod(unit.lease, month, year);
   }, [unit.lease, month, year]);
 
-  // Calculate base amount (considering promotions)
+  // Calculate base amount (considering promotions and partial payments)
   const baseAmount = useMemo(() => {
     if (!unit.lease) return 0;
+    
+    // If payment is partial, use remaining balance instead of full amount
+    if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
+      return unit.payment_details.balance;
+    }
+    
+    // Otherwise use promotional amount or regular rent amount
     if (currentPeriodPromo) {
       return currentPeriodPromo.amount;
     }
     return unit.lease.rent_amount || 0;
-  }, [unit.lease, currentPeriodPromo]);
+  }, [unit.lease, unit.payment_status, unit.payment_details, currentPeriodPromo]);
 
   // Format number with commas for display
   const formatNumberWithCommas = (num: number): string => {
@@ -239,14 +246,29 @@ export default function CollectionModal({
               inputMode="numeric"
             />
             <div className="text-xs text-gray-500 mt-1 space-y-1">
-              <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
-              {currentPeriodPromo?.isPromotional && (
-                <div className="flex items-center gap-1 text-purple-600">
-                  <Tag className="w-3 h-3" />
-                  <span className="font-medium">
-                    مبلغ ترويجي (المبلغ العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
-                  </span>
-                </div>
+              {unit.payment_status === 'partial' && unit.payment_details ? (
+                <>
+                  <p className="text-yellow-600 font-medium">
+                    المبلغ المتبقي: {formatCurrency(unit.payment_details.balance)} دينار
+                  </p>
+                  <p className="text-gray-500">
+                    المبلغ الإجمالي: {formatCurrency(unit.payment_details.total_amount)} دينار
+                    {' | '}
+                    المدفوع: {formatCurrency(unit.payment_details.paid_amount)} دينار
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+                  {currentPeriodPromo?.isPromotional && (
+                    <div className="flex items-center gap-1 text-purple-600">
+                      <Tag className="w-3 h-3" />
+                      <span className="font-medium">
+                        مبلغ ترويجي (المبلغ العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

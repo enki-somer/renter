@@ -964,6 +964,21 @@ body {
     touch-action: manipulation;
   }
   
+  /* Hide scrollbar but keep scrolling functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;  /* Chrome, Safari and Opera */
+  }
+  
+  /* Smooth scrolling for iOS */
+  .scrollbar-hide {
+    -webkit-overflow-scrolling: touch;
+  }
+  
   /* Field-optimized compact styles */
   .compact-card {
     padding: 0.5rem;

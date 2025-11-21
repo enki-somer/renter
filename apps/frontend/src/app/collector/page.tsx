@@ -148,10 +148,15 @@ export default function CollectorCollectionPage() {
     return Array.from(uniqueBuildings).sort();
   }, [dashboardData]);
 
-  // Filter units
+  // Filter units - only show units with renters (tenants)
   const filteredUnits = useMemo(() => {
     if (!dashboardData?.units) return [];
     const filtered = dashboardData.units.filter(unit => {
+      // Only show units with renters (tenants)
+      if (!unit.renter || !unit.lease) {
+        return false;
+      }
+
       // Search filter
       if (searchTerm) {
         const searchLower = searchTerm.toLowerCase();
@@ -462,59 +467,61 @@ export default function CollectorCollectionPage() {
                 </div>
 
                 {/* Filter Chips */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  <button
-                    onClick={() => setStatusFilter('all')}
-                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-                      statusFilter === 'all'
-                        ? 'bg-primary text-white'
-                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                    }`}
-                  >
-                    الكل ({filteredUnits.length})
-                  </button>
-                  <button
-                    onClick={() => setStatusFilter('unpaid')}
-                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-                      statusFilter === 'unpaid'
-                        ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                    }`}
-                  >
-                    غير مدفوع
-                  </button>
-                  <button
-                    onClick={() => setStatusFilter('partial')}
-                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-                      statusFilter === 'partial'
-                        ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                    }`}
-                  >
-                    جزئي
-                  </button>
-                  <button
-                    onClick={() => setStatusFilter('paid')}
-                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
-                      statusFilter === 'paid'
-                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                    }`}
-                  >
-                    مدفوع
-                  </button>
-                  {buildings.length > 0 && (
-                    <select
-                      value={buildingFilter}
-                      onChange={(e) => setBuildingFilter(e.target.value)}
-                      className="px-4 py-2 rounded-full text-sm bg-gray-800 text-gray-300 border border-gray-600 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
+                <div className="w-full overflow-x-auto pb-1 -mx-3 px-3 scrollbar-hide">
+                  <div className="flex items-center gap-2 min-w-max">
+                    <button
+                      onClick={() => setStatusFilter('all')}
+                      className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                        statusFilter === 'all'
+                          ? 'bg-primary text-white'
+                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                      }`}
                     >
-                      <option value="all">جميع المباني</option>
-                      {buildings.map(building => (
-                        <option key={building} value={building}>{building}</option>
-                      ))}
-                    </select>
-                  )}
+                      الكل ({filteredUnits.length})
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter('unpaid')}
+                      className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                        statusFilter === 'unpaid'
+                          ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      غير مدفوع
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter('partial')}
+                      className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                        statusFilter === 'partial'
+                          ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      جزئي
+                    </button>
+                    <button
+                      onClick={() => setStatusFilter('paid')}
+                      className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+                        statusFilter === 'paid'
+                          ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      مدفوع
+                    </button>
+                    {buildings.length > 0 && (
+                      <select
+                        value={buildingFilter}
+                        onChange={(e) => setBuildingFilter(e.target.value)}
+                        className="px-4 py-2 rounded-full text-sm bg-gray-800 text-gray-300 border border-gray-600 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px] flex-shrink-0 appearance-none"
+                      >
+                        <option value="all">جميع المباني</option>
+                        {buildings.map(building => (
+                          <option key={building} value={building}>{building}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -572,6 +579,12 @@ export default function CollectorCollectionPage() {
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-sm text-gray-300">{unit.building_name_ar || 'غير محدد'}</span>
                                   <span className="text-gray-500">-</span>
+                                  {unit.floor_number !== undefined && (
+                                    <>
+                                      <span className="text-sm text-gray-300">طابق {unit.floor_number}</span>
+                                      <span className="text-gray-500">-</span>
+                                    </>
+                                  )}
                                   <span className="text-sm text-gray-300 font-medium">{unit.unit_number}</span>
                                 </div>
                               </div>
@@ -583,6 +596,16 @@ export default function CollectorCollectionPage() {
                               <div className="flex items-center justify-between mt-3">
                                 <div>
                                   <p className="text-lg font-bold text-white">{formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span></p>
+                                  {unit.payment_status === 'partial' && unit.payment_details && (
+                                    <div className="mt-1 space-y-0.5 text-xs">
+                                      <p className="text-yellow-400">
+                                        مدفوع: {formatCurrency(unit.payment_details.paid_amount)} د.ع
+                                      </p>
+                                      <p className="text-red-400">
+                                        المتبقي: {formatCurrency(unit.payment_details.balance)} د.ع
+                                      </p>
+                                    </div>
+                                  )}
                                   {unit.renter?.phone && (
                                     <a href={`tel:${unit.renter.phone}`} className="text-sm text-primary flex items-center gap-1 mt-1">
                                       <Phone className="w-4 h-4" />

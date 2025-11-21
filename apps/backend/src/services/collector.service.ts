@@ -90,7 +90,7 @@ export class CollectorService {
     let params: any[];
 
     if (paymentTableExists) {
-      // Query with payment status check
+      // Query with payment status check - using actual amounts instead of status field
       query = `
         SELECT
           u.id,
@@ -150,20 +150,21 @@ export class CollectorService {
               'emergency_contact_phone', r.emergency_contact_phone,
               'notes', r.notes,
               'notes_ar', r.notes_ar,
+              'profile_picture', CASE 
+                WHEN r.profile_picture IS NOT NULL AND r.profile_picture_mime_type IS NOT NULL 
+                THEN encode(r.profile_picture, 'base64')
+                ELSE NULL 
+              END,
+              'profile_picture_mime_type', r.profile_picture_mime_type,
               'created_at', r.created_at::text,
               'updated_at', r.updated_at::text
             )::jsonb
           ELSE NULL END as renter,
+          -- Payment status calculated from actual amounts, not just status field
           CASE 
             WHEN l.id IS NOT NULL THEN
               CASE 
-                WHEN EXISTS (
-                  SELECT 1 FROM payments p 
-                  WHERE p.lease_id = l.id 
-                  AND EXTRACT(MONTH FROM p.period_start) = $2
-                  AND EXTRACT(YEAR FROM p.period_start) = $3
-                  AND p.status = 'paid'
-                ) THEN 'paid'
+                -- Check for advance payments first
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
@@ -187,17 +188,47 @@ export class CollectorService {
                     )
                   )
                 ) THEN 'paid_advance'
+                -- Check actual payment amounts for current period
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
                   AND EXTRACT(MONTH FROM p.period_start) = $2
                   AND EXTRACT(YEAR FROM p.period_start) = $3
-                  AND p.status IN ('partial', 'partial_overdue')
+                  AND p.paid_amount >= (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
+                ) THEN 'paid'
+                -- Check for partial payments based on actual amounts
+                WHEN EXISTS (
+                  SELECT 1 FROM payments p 
+                  WHERE p.lease_id = l.id 
+                  AND EXTRACT(MONTH FROM p.period_start) = $2
+                  AND EXTRACT(YEAR FROM p.period_start) = $3
+                  AND p.paid_amount > 0
+                  AND p.paid_amount < (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
                 ) THEN 'partial'
                 ELSE 'unpaid'
               END
             ELSE NULL
           END as payment_status,
+          -- Payment details: paid_amount, total_amount, balance
+          CASE 
+            WHEN l.id IS NOT NULL THEN
+              (
+                SELECT json_build_object(
+                  'paid_amount', COALESCE(p.paid_amount, 0),
+                  'total_amount', COALESCE(p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0), 0),
+                  'balance', COALESCE(p.balance, 0),
+                  'amount', COALESCE(p.amount, 0),
+                  'carryover_amount', COALESCE(p.carryover_amount, 0),
+                  'penalty_amount', COALESCE(p.penalty_amount, 0)
+                )
+                FROM payments p
+                WHERE p.lease_id = l.id 
+                AND EXTRACT(MONTH FROM p.period_start) = $2
+                AND EXTRACT(YEAR FROM p.period_start) = $3
+                LIMIT 1
+              )
+            ELSE NULL
+          END as payment_details,
           CASE 
             WHEN l.id IS NOT NULL AND l.insurance_amount > 0 THEN
               CASE 
@@ -205,7 +236,7 @@ export class CollectorService {
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
                   AND p.payment_type = 'insurance'
-                  AND p.status = 'paid'
+                  AND p.paid_amount >= (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
                 ) THEN false
                 ELSE true
               END
@@ -282,6 +313,12 @@ export class CollectorService {
               'emergency_contact_phone', r.emergency_contact_phone,
               'notes', r.notes,
               'notes_ar', r.notes_ar,
+              'profile_picture', CASE 
+                WHEN r.profile_picture IS NOT NULL AND r.profile_picture_mime_type IS NOT NULL 
+                THEN encode(r.profile_picture, 'base64')
+                ELSE NULL 
+              END,
+              'profile_picture_mime_type', r.profile_picture_mime_type,
               'created_at', r.created_at::text,
               'updated_at', r.updated_at::text
             )::jsonb
@@ -301,13 +338,26 @@ export class CollectorService {
 
     const result = await DatabaseService.query<any>(query, params);
     
-    // Parse JSONB fields to objects
-    return result.rows.map((row: any) => ({
-      ...row,
-      lease: row.lease ? (typeof row.lease === 'string' ? JSON.parse(row.lease) : row.lease) : undefined,
-      renter: row.renter ? (typeof row.renter === 'string' ? JSON.parse(row.renter) : row.renter) : undefined,
-      payment_status: row.payment_status || (row.lease ? 'unpaid' : null),
-    })) as UnitWithRenter[];
+    // Parse JSONB fields to objects and convert profile picture to data URL
+    return result.rows.map((row: any) => {
+      const lease = row.lease ? (typeof row.lease === 'string' ? JSON.parse(row.lease) : row.lease) : undefined;
+      let renter = row.renter ? (typeof row.renter === 'string' ? JSON.parse(row.renter) : row.renter) : undefined;
+      
+      // Convert base64 profile picture to data URL if present
+      if (renter && renter.profile_picture && renter.profile_picture_mime_type) {
+        renter = {
+          ...renter,
+          profile_picture: `data:${renter.profile_picture_mime_type};base64,${renter.profile_picture}`,
+        };
+      }
+      
+      return {
+        ...row,
+        lease,
+        renter,
+        payment_status: row.payment_status || (lease ? 'unpaid' : null),
+      };
+    }) as UnitWithRenter[];
   }
 
   /**

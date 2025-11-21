@@ -342,14 +342,20 @@ $$ LANGUAGE plpgsql;
 -- Function to update payment status automatically
 CREATE OR REPLACE FUNCTION update_payment_status()
 RETURNS TRIGGER AS $$
+DECLARE
+  total_amount DECIMAL(10,2);
 BEGIN
+  -- Calculate total amount with tolerance for decimal precision
+  total_amount := COALESCE(NEW.amount, 0) + COALESCE(NEW.carryover_amount, 0) + COALESCE(NEW.penalty_amount, 0);
+  
   -- Calculate if payment is overdue (5-day grace period)
   IF NEW.due_date < CURRENT_DATE - INTERVAL '5 days' THEN
     -- Payment is overdue
-    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+    -- Use tolerance of 0.01 for floating-point comparison
+    IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
-    ELSIF NEW.paid_amount > 0 THEN
+    ELSIF COALESCE(NEW.paid_amount, 0) > 0 THEN
       NEW.status = 'partial_overdue';
       NEW.status_ar = 'جزئي متأخر';
     ELSE
@@ -358,10 +364,11 @@ BEGIN
     END IF;
   ELSE
     -- Payment is not overdue
-    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+    -- Use tolerance of 0.01 for floating-point comparison
+    IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
-    ELSIF NEW.paid_amount > 0 THEN
+    ELSIF COALESCE(NEW.paid_amount, 0) > 0 THEN
       NEW.status = 'partial';
       NEW.status_ar = 'جزئي';
     ELSE

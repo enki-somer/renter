@@ -21,7 +21,7 @@ async function generateIcons() {
       await sharp(inputSvg)
         .resize(size, size, {
           fit: 'contain',
-          background: { r: 20, g: 20, b: 20, alpha: 1 } // Dark background matching theme
+          background: { r: 0, g: 0, b: 0, alpha: 0 } // Transparent background
         })
         .png()
         .toFile(outputPath);

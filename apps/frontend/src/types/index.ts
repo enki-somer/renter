@@ -395,6 +395,14 @@ export interface UnitWithRenter extends Unit {
   renter?: Renter;
   lease?: Lease;
   payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null;
+  payment_details?: {
+    paid_amount: number;
+    total_amount: number;
+    balance: number;
+    amount: number;
+    carryover_amount: number;
+    penalty_amount: number;
+  } | null;
   has_unpaid_insurance?: boolean;
   advance_payment_info?: {
     advance_period_months?: number;

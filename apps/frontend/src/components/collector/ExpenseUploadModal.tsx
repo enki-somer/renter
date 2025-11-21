@@ -219,7 +219,6 @@ export default function ExpenseUploadModal({ onClose, onSuccess }: ExpenseUpload
                 onChange={handleFileSelect}
                 className="hidden"
                 disabled={uploadMutation.isPending}
-                capture="environment"
               />
               <label
                 htmlFor="receipt-file"
