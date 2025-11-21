@@ -53,11 +53,11 @@ export default function ReceiptsModal({ leaseId, unitNumber, renterName, buildin
   // Show loading state
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-        <Card className="w-full max-w-md bg-white">
-          <CardContent className="pt-6">
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
+        <Card className="w-full max-w-md bg-white md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+          <CardContent className="pt-6 pb-8">
             <div className="text-center py-8">
-              <p className="text-gray-500">جاري تحميل الإيصالات...</p>
+              <p className="text-gray-500 text-base md:text-lg">جاري تحميل الإيصالات...</p>
             </div>
           </CardContent>
         </Card>
@@ -68,24 +68,25 @@ export default function ReceiptsModal({ leaseId, unitNumber, renterName, buildin
   // Show empty state if no receipts
   if (receipts.length === 0) {
     return (
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-        <Card className="w-full max-w-md bg-white">
-          <CardHeader>
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
+        <Card className="w-full max-w-md bg-white md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+          <CardHeader className="sticky top-0 bg-white z-10 border-b pb-3 md:pb-6">
             <div className="flex items-center justify-between">
-              <CardTitle>الإيصالات - الوحدة {unitNumber}</CardTitle>
+              <CardTitle className="text-lg md:text-xl">الإيصالات - الوحدة {unitNumber}</CardTitle>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={onClose}
+                className="touch-target min-w-[44px] min-h-[44px]"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pb-8">
             <div className="text-center py-12">
               <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500 text-lg">لا توجد إيصالات</p>
+              <p className="text-gray-500 text-lg md:text-xl">لا توجد إيصالات</p>
             </div>
           </CardContent>
         </Card>

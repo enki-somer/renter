@@ -4,7 +4,8 @@
   "description": "Arabic Renting Management App - Desktop & Mobile",
   "private": true,
   "workspaces": [
-    "apps/*",
+    "apps/frontend",
+    "apps/backend",
     "packages/*"
   ],
   "scripts": {
@@ -28,6 +29,7 @@
     "clean": "rimraf node_modules apps/*/node_modules packages/*/node_modules apps/*/.next apps/*/dist"
   },
   "devDependencies": {
+    "babel-preset-expo": "~54.0.0",
     "concurrently": "^8.2.2",
     "prettier": "^3.0.3",
     "rimraf": "^5.0.5"
@@ -36,9 +38,8 @@
     "node": ">=18.0.0",
     "npm": ">=8.0.0"
   },
-  "dependencies": {
-    "@expo/vector-icons": "^15.0.3",
-    "expo-splash-screen": "^31.0.10",
-    "react-native-gesture-handler": "^2.29.0"
+  "overrides": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
   }
 }

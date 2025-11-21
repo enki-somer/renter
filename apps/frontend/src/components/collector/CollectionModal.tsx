@@ -85,19 +85,42 @@ export default function CollectionModal({
     return unit.lease.rent_amount || 0;
   }, [unit.lease, currentPeriodPromo]);
 
+  // Format number with commas for display
+  const formatNumberWithCommas = (num: number): string => {
+    return num.toLocaleString('en-US', { 
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0 
+    });
+  };
+
+  // Parse formatted string to number (remove commas)
+  const parseFormattedNumber = (str: string): number => {
+    return parseFloat(str.replace(/,/g, '')) || 0;
+  };
+
   const [amount, setAmount] = useState<string>(
-    baseAmount.toString()
+    formatNumberWithCommas(baseAmount)
   );
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'check'>('cash');
   const [notes, setNotes] = useState('');
   const [showConfirmation, setShowConfirmation] = useState(false);
 
-  const amountNum = parseFloat(amount) || 0;
+  const amountNum = parseFormattedNumber(amount);
 
   // Update amount when baseAmount changes
   useEffect(() => {
-    setAmount(baseAmount.toString());
+    setAmount(formatNumberWithCommas(baseAmount));
   }, [baseAmount]);
+
+  // Handle amount input change with comma formatting
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // Remove all non-digit characters except decimal point
+    const numericValue = value.replace(/[^\d.]/g, '');
+    // Parse and format with commas
+    const num = parseFloat(numericValue) || 0;
+    setAmount(formatNumberWithCommas(num));
+  };
 
   const handleSubmit = () => {
     if (amountNum <= 0) {
@@ -134,29 +157,29 @@ export default function CollectionModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-2xl bg-white">
-        <CardHeader>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
+      <Card className="w-full max-w-2xl bg-white md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+        <CardHeader className="sticky top-0 bg-white z-10 border-b md:border-b-0 pb-3 md:pb-6">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>تسجيل تحصيل إيجار</CardTitle>
-              <CardDescription>إدخال بيانات التحصيل</CardDescription>
+              <CardTitle className="text-lg md:text-xl">تسجيل تحصيل إيجار</CardTitle>
+              <CardDescription className="text-sm md:text-base">إدخال بيانات التحصيل</CardDescription>
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={onClose}
-              className="border-gray-300"
+              className="border-gray-300 touch-target min-w-[44px] min-h-[44px]"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-4 md:space-y-6 pb-4 md:pb-6 mobile-scroll flex-1 overflow-y-auto">
           {/* Unit and Renter Info */}
-          <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-            <h3 className="font-semibold text-gray-900">معلومات الوحدة والمستأجر</h3>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="bg-gray-50 rounded-lg p-4 md:p-4 space-y-3 md:space-y-2">
+            <h3 className="font-semibold text-gray-900 text-base md:text-lg">معلومات الوحدة والمستأجر</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-sm">
               <div>
                 <span className="text-gray-600">المبنى:</span>
                 <span className="mr-2 font-medium">{unit.building_name_ar || 'غير محدد'}</span>
@@ -204,17 +227,16 @@ export default function CollectionModal({
 
           {/* Amount Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm md:text-base font-medium text-gray-700 mb-2">
               المبلغ المحصل *
             </label>
             <Input
-              type="number"
+              type="text"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={handleAmountChange}
               placeholder="أدخل المبلغ"
-              className="text-lg font-semibold"
-              min="0"
-              step="0.01"
+              className="mobile-input text-lg font-semibold"
+              inputMode="numeric"
             />
             <div className="text-xs text-gray-500 mt-1 space-y-1">
               <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
@@ -231,13 +253,13 @@ export default function CollectionModal({
 
           {/* Payment Method */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm md:text-base font-medium text-gray-700 mb-2">
               طريقة الدفع *
             </label>
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value as any)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full mobile-input px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary touch-action-manipulation"
             >
               <option value="cash">نقدي</option>
               <option value="bank_transfer">تحويل بنكي</option>
@@ -247,28 +269,29 @@ export default function CollectionModal({
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm md:text-base font-medium text-gray-700 mb-2">
               ملاحظات (اختياري)
             </label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="أضف أي ملاحظات..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary min-h-[100px]"
+              className="w-full mobile-input px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary min-h-[100px] touch-action-manipulation"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 justify-end pt-4 border-t">
+          <div className="flex flex-col md:flex-row gap-3 justify-end pt-4 border-t sticky bottom-0 bg-white pb-2 md:pb-0">
             <Button
               variant="outline"
               onClick={onClose}
+              className="w-full md:w-auto mobile-button order-2 md:order-1 touch-target"
             >
               إلغاء
             </Button>
             <Button
               onClick={handleSubmit}
-              className="bg-primary hover:bg-primary/90 text-white"
+              className="w-full md:w-auto mobile-button bg-primary hover:bg-primary/90 text-white order-1 md:order-2 touch-target"
               disabled={amountNum <= 0}
             >
               تأكيد وتحصيل

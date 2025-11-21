@@ -22,7 +22,19 @@ export class AuthController {
    */
   static async login(req: Request, res: Response) {
     try {
-      const { email_or_phone, password } = req.body;
+      // Get values (express-validator already trimmed email_or_phone)
+      const email_or_phone = req.body.email_or_phone;
+      const password = req.body.password;
+
+      // Log the incoming request for debugging
+      console.log('AuthController.login - Received:', {
+        email_or_phone: email_or_phone ? `${email_or_phone.substring(0, 3)}***` : 'missing',
+        email_or_phone_length: email_or_phone?.length,
+        email_or_phone_raw: JSON.stringify(req.body.email_or_phone),
+        password: password ? '***' : 'missing',
+        password_length: password?.length,
+        bodyKeys: Object.keys(req.body),
+      });
 
       if (!email_or_phone || !password) {
         const response: ApiResponse = {
@@ -47,7 +59,7 @@ export class AuthController {
 
       const response: ApiResponse = {
         success: true,
-        data: { user },
+        data: { user, token },
         message: 'Login successful',
         message_ar: 'تم تسجيل الدخول بنجاح',
         timestamp: new Date().toISOString(),

@@ -47,16 +47,32 @@ export class AuthService {
     // Ensure admin exists before login attempt
     await this.ensureAdminUser();
 
-    // Find user by email_or_phone
+    // Trim and normalize email_or_phone
+    const normalizedEmailOrPhone = emailOrPhone.trim().toLowerCase();
+    
+    console.log('AuthService.login - Input:', {
+      original: emailOrPhone,
+      normalized: normalizedEmailOrPhone,
+      passwordLength: password.length,
+    });
+
+    // Find user by email_or_phone (case-insensitive search)
     const query = `
       SELECT id, email_or_phone, password_hash, role, status, name, phone, created_at, updated_at
       FROM users
-      WHERE email_or_phone = $1 AND status = 'active'
+      WHERE LOWER(TRIM(email_or_phone)) = $1 AND status = 'active'
     `;
     
-    const result = await DatabaseService.query<User>(query, [emailOrPhone]);
+    const result = await DatabaseService.query<User>(query, [normalizedEmailOrPhone]);
+    
+    console.log('AuthService.login - Database query result:', {
+      found: result.rows.length > 0,
+      email_or_phone: result.rows[0]?.email_or_phone,
+      role: result.rows[0]?.role,
+    });
     
     if (result.rows.length === 0) {
+      console.log('AuthService.login - User not found');
       throw new Error('Invalid credentials');
     }
 
@@ -64,12 +80,18 @@ export class AuthService {
 
     // Verify password
     if (!user.password_hash) {
+      console.log('AuthService.login - No password hash');
       throw new Error('Invalid credentials');
     }
 
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     
+    console.log('AuthService.login - Password check:', {
+      isValid: isValidPassword,
+    });
+    
     if (!isValidPassword) {
+      console.log('AuthService.login - Invalid password');
       throw new Error('Invalid credentials');
     }
 

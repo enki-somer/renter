@@ -3,12 +3,20 @@ import { AuthService } from '../services/auth.service';
 import { ApiResponse } from '../types';
 
 /**
- * Middleware to verify JWT token from httpOnly cookie
+ * Middleware to verify JWT token from httpOnly cookie or Bearer token
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    // Get token from cookie
-    const token = req.cookies?.authToken;
+    // Get token from cookie (for web) or Authorization header (for mobile)
+    let token = req.cookies?.authToken;
+    
+    // If no cookie, check Authorization header for Bearer token
+    if (!token) {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
+    }
 
     if (!token) {
       const response: ApiResponse = {

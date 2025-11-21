@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
-import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle, ChevronDown, ChevronUp, Phone, X, Home, User } from 'lucide-react';
 import { toast } from 'sonner';
 import CollectionModal from '@/components/collector/CollectionModal';
 import { useAuth } from '@/hooks/useAuth';
@@ -26,6 +26,66 @@ const formatCurrency = (amount: number | undefined): string => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0 
   });
+};
+
+// Profile Picture Avatar Component with Fallback
+const ProfileAvatar = ({ renter, size = 48 }: { renter?: { name?: string; profile_picture?: string; profile_picture_mime_type?: string } | null; size?: number }) => {
+  const getInitials = (name?: string) => {
+    if (!name) return '?';
+    const parts = name.trim().split(' ');
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const getColorFromName = (name?: string) => {
+    if (!name) return 'bg-gray-600';
+    const colors = [
+      'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-pink-500',
+      'bg-red-500', 'bg-yellow-500', 'bg-indigo-500', 'bg-teal-500'
+    ];
+    const index = name.charCodeAt(0) % colors.length;
+    return colors[index];
+  };
+
+  if (renter?.profile_picture) {
+    const imageSrc = renter.profile_picture.startsWith('data:') 
+      ? renter.profile_picture 
+      : `data:${renter.profile_picture_mime_type || 'image/jpeg'};base64,${renter.profile_picture}`;
+    
+    return (
+      <img
+        src={imageSrc}
+        alt={renter.name || 'Tenant'}
+        className={`rounded-full object-cover flex-shrink-0`}
+        style={{ width: size, height: size }}
+        onError={(e) => {
+          // Fallback to initials on error
+          const target = e.target as HTMLImageElement;
+          target.style.display = 'none';
+          const parent = target.parentElement;
+          if (parent) {
+            const fallback = document.createElement('div');
+            fallback.className = `rounded-full ${getColorFromName(renter.name)} flex items-center justify-center text-white font-semibold flex-shrink-0`;
+            fallback.style.width = `${size}px`;
+            fallback.style.height = `${size}px`;
+            fallback.textContent = getInitials(renter.name);
+            parent.appendChild(fallback);
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-full ${getColorFromName(renter?.name)} flex items-center justify-center text-white font-semibold flex-shrink-0`}
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+    >
+      {getInitials(renter?.name)}
+    </div>
+  );
 };
 
 const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null | undefined, advanceInfo?: any) => {
@@ -67,6 +127,8 @@ export default function CollectorCollectionPage() {
   const [selectedLeaseForReceipts, setSelectedLeaseForReceipts] = useState<{ leaseId: string; unitNumber: string; renterName?: string; buildingName?: string; rentAmount?: number } | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<{ receipt: PaymentReceipt; unit: UnitWithRenter } | null>(null);
   const [showExpenseUpload, setShowExpenseUpload] = useState(false);
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'payments' | 'expenses'>('dashboard');
+  const [swipeState, setSwipeState] = useState<{ [key: string]: { startX: number; currentX: number } }>({});
 
   const { data: dashboardData, isLoading, error } = useQuery<CollectorDashboardResponse>({
     queryKey: ['collector-dashboard', selectedMonth, selectedYear],
@@ -146,6 +208,16 @@ export default function CollectorCollectionPage() {
     }
   };
 
+  // Get unpaid units count for FAB - Must be before early returns
+  const unpaidUnitsCount = useMemo(() => {
+    return filteredUnits.filter(u => u.payment_status === 'unpaid' || u.payment_status === 'partial').length;
+  }, [filteredUnits]);
+
+  // Get first unpaid unit for quick collection - Must be before early returns
+  const firstUnpaidUnit = useMemo(() => {
+    return filteredUnits.find(u => (u.payment_status === 'unpaid' || u.payment_status === 'partial') && u.lease && u.renter) || null;
+  }, [filteredUnits]);
+
   if (isLoading) {
     return (
       <ProtectedRoute allowedRoles={['collector']}>
@@ -180,283 +252,449 @@ export default function CollectorCollectionPage() {
     collection_count: 0,
   };
 
+  // Swipe gesture handlers
+  const handleTouchStart = (e: React.TouchEvent, unitId: string) => {
+    const touch = e.touches[0];
+    setSwipeState(prev => ({
+      ...prev,
+      [unitId]: { startX: touch.clientX, currentX: touch.clientX }
+    }));
+  };
+
+  const handleTouchMove = (e: React.TouchEvent, unitId: string) => {
+    const touch = e.touches[0];
+    setSwipeState(prev => ({
+      ...prev,
+      [unitId]: { ...prev[unitId], currentX: touch.clientX }
+    }));
+  };
+
+  const handleTouchEnd = (unit: UnitWithRenter, unitId: string) => {
+    const swipe = swipeState[unitId];
+    if (!swipe) return;
+
+    const deltaX = swipe.currentX - swipe.startX;
+    const threshold = 50;
+
+    if (Math.abs(deltaX) > threshold) {
+      if (deltaX > 0) {
+        // Swipe right - Collect
+        if (unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance') {
+          setSelectedUnit(unit);
+        }
+      } else {
+        // Swipe left - Receipts
+        if (unit.lease) {
+          setSelectedLeaseForReceipts({
+            leaseId: unit.lease.id,
+            unitNumber: unit.unit_number,
+            renterName: unit.renter?.name,
+            buildingName: unit.building_name_ar,
+            rentAmount: unit.lease.rent_amount
+          });
+        }
+      }
+    }
+
+    // Reset swipe state
+    setSwipeState(prev => {
+      const newState = { ...prev };
+      delete newState[unitId];
+      return newState;
+    });
+  };
+
   return (
     <ProtectedRoute allowedRoles={['collector']}>
-      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-4 md:p-8 min-h-screen">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <header className="text-center mb-8 relative">
-            <div className="absolute top-0 left-0 flex gap-2">
-              <Button
-                onClick={() => setShowExpenseUpload(true)}
-                variant="outline"
-                className="bg-gray-800/60 hover:bg-gray-700/80 text-white border-gray-600"
-              >
-                <Upload className="w-4 h-4 ml-2" />
-                رفع مصروف
-              </Button>
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="bg-gray-800/60 hover:bg-gray-700/80 text-white border-gray-600"
-              >
-                <LogOut className="w-4 h-4 ml-2" />
-                تسجيل الخروج
-              </Button>
-            </div>
-            <h1 className="text-3xl md:text-5xl font-bold text-white mb-4">
-              لوحة تحكم المحصل
-            </h1>
-            <p className="text-xl text-gray-300 mb-6">إدارة التحصيلات والمستأجرين</p>
-          </header>
-
-          {/* Month/Year Selector */}
-          <Card className="mb-6 bg-gray-800/60 backdrop-blur-sm border-gray-700/50">
-            <CardContent className="pt-6">
-              <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <Calendar className="w-5 h-5 text-primary" />
-                  <label className="text-white font-medium">اختر الشهر والسنة:</label>
+      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24">
+        {/* Top Header - Compact */}
+        <div className="sticky top-0 z-40 bg-gray-900/95 backdrop-blur-sm border-b border-gray-700/50 ios-safe-area">
+          <div className="px-3 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-lg font-bold text-white">المحصل</h1>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                   <select
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                    className="bg-gray-700 text-white border border-gray-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
                       <option key={month} value={month}>{month}</option>
                     ))}
                   </select>
+                  <span className="text-gray-400 text-xs">/</span>
                   <select
                     value={selectedYear}
                     onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className="bg-gray-700 text-white border border-gray-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
                   >
                     {Array.from({ length: 10 }, (_, i) => now.getFullYear() - 5 + i).map(year => (
                       <option key={year} value={year}>{year}</option>
                     ))}
                   </select>
                 </div>
+                <Button
+                  onClick={handleLogout}
+                  variant="ghost"
+                  size="sm"
+                  className="h-10 w-10 p-0 text-gray-400 hover:text-white hover:bg-gray-700/50 touch-target"
+                  title="تسجيل الخروج"
+                >
+                  <LogOut className="w-5 h-5" />
+                </Button>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white border-0">
-              <CardHeader>
-                <CardTitle className="text-white text-lg">المبلغ المتوقع</CardTitle>
-                <CardDescription className="text-blue-100">إجمالي الإيجارات الشهرية</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <DollarSign className="w-8 h-8" />
-                  <span className="text-3xl font-bold">{formatCurrency(stats.total_expected_collection)}</span>
-                  <span className="text-lg">دينار</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-green-500 to-green-600 text-white border-0">
-              <CardHeader>
-                <CardTitle className="text-white text-lg">المبلغ المحصل</CardTitle>
-                <CardDescription className="text-green-100">إجمالي التحصيلات</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-8 h-8" />
-                  <span className="text-3xl font-bold">{formatCurrency(stats.total_collected_amount)}</span>
-                  <span className="text-lg">دينار</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-yellow-500 to-yellow-600 text-white border-0">
-              <CardHeader>
-                <CardTitle className="text-white text-lg">المبلغ المتبقي</CardTitle>
-                <CardDescription className="text-yellow-100">التحصيلات المتبقية</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <TrendingDown className="w-8 h-8" />
-                  <span className="text-3xl font-bold">{formatCurrency(stats.remaining_amount)}</span>
-                  <span className="text-lg">دينار</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white border-0">
-              <CardHeader>
-                <CardTitle className="text-white text-lg">عدد التحصيلات</CardTitle>
-                <CardDescription className="text-purple-100">إجمالي عمليات التحصيل</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <Package className="w-8 h-8" />
-                  <span className="text-3xl font-bold">{stats.collection_count}</span>
-                  <span className="text-lg">عملية</span>
-                </div>
-              </CardContent>
-            </Card>
+            </div>
           </div>
+        </div>
 
-          {/* Filters */}
-          <Card className="mb-6 bg-gray-800/60 backdrop-blur-sm border-gray-700/50">
-            <CardContent className="pt-6">
-              <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1 relative">
+        {/* Main Content Area */}
+        <div className="flex-1 overflow-y-auto mobile-scroll">
+          {activeTab === 'dashboard' && (
+            <div className="p-4 space-y-4">
+              {/* Stats Cards */}
+              <div className="grid grid-cols-2 gap-3">
+                <Card className="bg-gray-800/60 border-gray-700/50">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-400 mb-1">المحصل</p>
+                        <p className="text-lg font-bold text-green-400">{formatCurrency(stats.total_collected_amount)}</p>
+                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
+                        <DollarSign className="w-6 h-6 text-green-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-gray-800/60 border-gray-700/50">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-400 mb-1">المتوقع</p>
+                        <p className="text-lg font-bold text-white">{formatCurrency(stats.total_expected_collection)}</p>
+                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
+                        <TrendingUp className="w-6 h-6 text-blue-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-gray-800/60 border-gray-700/50">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-400 mb-1">المتبقي</p>
+                        <p className="text-lg font-bold text-yellow-400">{formatCurrency(stats.remaining_amount)}</p>
+                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                        <TrendingDown className="w-6 h-6 text-yellow-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-gray-800/60 border-gray-700/50">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-400 mb-1">العدد</p>
+                        <p className="text-lg font-bold text-white">{formatCurrency(stats.collection_count)}</p>
+                        <p className="text-xs text-gray-500 mt-1">تحصيل</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
+                        <Package className="w-6 h-6 text-purple-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="space-y-2">
+                <Button
+                  onClick={() => setActiveTab('payments')}
+                  className="w-full bg-primary hover:bg-primary/90 text-white h-12 text-base font-semibold touch-target"
+                >
+                  <DollarSign className="w-5 h-5 ml-2" />
+                  عرض قائمة المدفوعات
+                </Button>
+                <Button
+                  onClick={() => setActiveTab('expenses')}
+                  variant="outline"
+                  className="w-full border-gray-600 text-white hover:bg-gray-700/50 h-12 text-base font-semibold touch-target"
+                >
+                  <Receipt className="w-5 h-5 ml-2" />
+                  عرض المصروفات
+                </Button>
+              </div>
+
+              {/* Summary Info */}
+              <Card className="bg-gray-800/60 border-gray-700/50">
+                <CardContent className="p-4">
+                  <p className="text-sm text-gray-300 text-center">
+                    إجمالي الوحدات: <span className="font-semibold text-white">{formatCurrency(dashboardData?.units?.length || 0)}</span>
+                  </p>
+                  <p className="text-sm text-gray-300 text-center mt-2">
+                    الوحدات غير المدفوعة: <span className="font-semibold text-red-400">{formatCurrency(unpaidUnitsCount)}</span>
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {activeTab === 'payments' && (
+            <div className="pb-4">
+              {/* Search and Filters */}
+              <div className="sticky top-0 z-30 bg-gray-900/95 backdrop-blur-sm border-b border-gray-700/50 px-3 py-3 space-y-3">
+                {/* Search Bar */}
+                <div className="relative">
                   <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <Input
                     type="text"
-                    placeholder="بحث عن مستأجر، رقم الوحدة، أو المبنى..."
+                    placeholder="بحث بالاسم، رقم الهاتف، أو رقم الوحدة..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pr-10 bg-gray-700 text-white border-gray-600"
+                    className="pr-10 h-12 text-sm bg-gray-800 text-white border-gray-600 focus:border-primary touch-target"
                   />
                 </div>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="bg-gray-700 text-white border border-gray-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="all">جميع الحالات</option>
-                  <option value="unpaid">غير مدفوع</option>
-                  <option value="partial">جزئي</option>
-                  <option value="paid">مدفوع</option>
-                </select>
-                <select
-                  value={buildingFilter}
-                  onChange={(e) => setBuildingFilter(e.target.value)}
-                  className="bg-gray-700 text-white border border-gray-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="all">جميع المباني</option>
-                  {buildings.map(building => (
-                    <option key={building} value={building}>{building}</option>
-                  ))}
-                </select>
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Units Table */}
-          <Card className="bg-gray-800/60 backdrop-blur-sm border-gray-700/50">
-            <CardHeader>
-              <CardTitle className="text-white">قائمة الوحدات والمستأجرين</CardTitle>
-              <CardDescription className="text-gray-300">
-                إجمالي الوحدات: {filteredUnits.length}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-700/70 hover:bg-gray-700/70 border-b border-gray-600">
-                      <TableHead className="text-white font-bold text-sm">المبنى</TableHead>
-                      <TableHead className="text-white font-bold text-sm">الوحدة</TableHead>
-                      <TableHead className="text-white font-bold text-sm">المستأجر</TableHead>
-                      <TableHead className="text-white font-bold text-sm">الهاتف</TableHead>
-                      <TableHead className="text-white font-bold text-sm text-left">مبلغ الإيجار</TableHead>
-                      <TableHead className="text-white font-bold text-sm text-center">الحالة</TableHead>
-                      <TableHead className="text-white font-bold text-sm text-center">التأمين</TableHead>
-                      <TableHead className="text-white font-bold text-sm text-center">الإيصالات</TableHead>
-                      <TableHead className="text-white font-bold text-sm text-center">إجراءات</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredUnits.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center text-gray-400 py-12">
-                          <div className="flex flex-col items-center gap-2">
-                            <Package className="w-12 h-12 text-gray-500" />
-                            <p className="text-lg font-medium">لا توجد وحدات لعرضها</p>
-                            <p className="text-sm text-gray-500">جرب تغيير عوامل التصفية</p>
+                {/* Filter Chips */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <button
+                    onClick={() => setStatusFilter('all')}
+                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
+                      statusFilter === 'all'
+                        ? 'bg-primary text-white'
+                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    الكل ({filteredUnits.length})
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('unpaid')}
+                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
+                      statusFilter === 'unpaid'
+                        ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    غير مدفوع
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('partial')}
+                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
+                      statusFilter === 'partial'
+                        ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    جزئي
+                  </button>
+                  <button
+                    onClick={() => setStatusFilter('paid')}
+                    className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors touch-target min-h-[44px] ${
+                      statusFilter === 'paid'
+                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    مدفوع
+                  </button>
+                  {buildings.length > 0 && (
+                    <select
+                      value={buildingFilter}
+                      onChange={(e) => setBuildingFilter(e.target.value)}
+                      className="px-4 py-2 rounded-full text-sm bg-gray-800 text-gray-300 border border-gray-600 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
+                    >
+                      <option value="all">جميع المباني</option>
+                      {buildings.map(building => (
+                        <option key={building} value={building}>{building}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {/* Tenant List */}
+              <div className="px-3 pt-4 space-y-2">
+                {filteredUnits.length === 0 ? (
+                  <div className="text-center text-gray-400 py-12">
+                    <Package className="w-16 h-16 text-gray-500 mx-auto mb-4" />
+                    <p className="text-base font-medium">لا توجد وحدات</p>
+                    <p className="text-sm text-gray-500 mt-2">جرب تغيير الفلتر أو البحث</p>
+                  </div>
+                ) : (
+                  filteredUnits.map((unit, index) => {
+                    const unitId = `${unit.id}-${unit.lease?.id || 'no-lease'}-${index}`;
+                    const swipe = swipeState[unitId];
+                    const swipeOffset = swipe ? swipe.currentX - swipe.startX : 0;
+                    const maxSwipe = 80;
+                    const clampedOffset = Math.max(-maxSwipe, Math.min(maxSwipe, swipeOffset));
+
+                    return (
+                      <div
+                        key={unitId}
+                        onTouchStart={(e) => handleTouchStart(e, unitId)}
+                        onTouchMove={(e) => handleTouchMove(e, unitId)}
+                        onTouchEnd={() => handleTouchEnd(unit, unitId)}
+                        className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4 card-press ios-smooth hover:bg-gray-800/80 transition-all relative overflow-hidden touch-target"
+                        style={{
+                          transform: swipeOffset !== 0 ? `translateX(${clampedOffset}px)` : undefined,
+                          transition: swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none'
+                        }}
+                      >
+                        {/* Swipe indicator */}
+                        {swipeOffset > 30 && unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance' && (
+                          <div className="absolute right-0 top-0 bottom-0 w-20 bg-green-500/20 flex items-center justify-center text-green-400">
+                            <DollarSign className="w-6 h-6" />
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredUnits.map((unit, index) => (
-                        <TableRow 
-                          key={`${unit.id}-${unit.lease?.id || 'no-lease'}-${index}`}
-                          className={`hover:bg-gray-700/40 transition-colors border-b border-gray-700/30 ${
-                            index % 2 === 0 ? 'bg-gray-800/30' : 'bg-gray-800/10'
-                          }`}
-                        >
-                          <TableCell className="text-gray-200 font-medium">{unit.building_name_ar || 'غير محدد'}</TableCell>
-                          <TableCell className="text-gray-200 font-medium">
-                            {unit.unit_number}
-                            {unit.floor_number !== undefined && <span className="text-gray-400 text-xs mr-1">(طابق {unit.floor_number})</span>}
-                          </TableCell>
-                          <TableCell className="text-gray-200 font-medium">{unit.renter?.name || 'لا يوجد'}</TableCell>
-                          <TableCell className="text-gray-300">{unit.renter?.phone || '-'}</TableCell>
-                          <TableCell className="text-gray-200 font-semibold text-left">
-                            {unit.lease ? `${formatCurrency(unit.lease.rent_amount)} د.ع` : '-'}
-                          </TableCell>
-                          <TableCell className="text-center">{getStatusBadge(unit.payment_status, unit.advance_payment_info)}</TableCell>
-                          <TableCell className="text-center">
-                            {unit.has_unpaid_insurance ? (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300">
-                                <AlertCircle className="w-3 h-3 ml-1" />
-                                غير مدفوع
-                              </span>
-                            ) : (
-                              <span className="text-gray-400 text-xs">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {unit.lease ? (
-                              <Button
-                                onClick={() => {
-                                  if (unit.lease) {
-                                    setSelectedLeaseForReceipts({
-                                      leaseId: unit.lease.id,
-                                      unitNumber: unit.unit_number,
-                                      renterName: unit.renter?.name,
-                                      buildingName: unit.building_name_ar,
-                                      rentAmount: unit.lease.rent_amount
-                                    });
-                                  }
-                                }}
-                                size="sm"
-                                variant="outline"
-                                className="border-primary text-primary hover:bg-primary/10"
-                              >
-                                <Receipt className="w-4 h-4 ml-1" />
-                                الإيصالات
-                              </Button>
-                            ) : '-'}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance' && (
-                              <Button
-                                onClick={() => setSelectedUnit(unit)}
-                                size="sm"
-                                className="bg-primary hover:bg-primary/90 text-white shadow-lg hover:shadow-xl transition-all"
-                              >
-                                تحصيل
-                              </Button>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                        )}
+                        {swipeOffset < -30 && unit.lease && (
+                          <div className="absolute left-0 top-0 bottom-0 w-20 bg-blue-500/20 flex items-center justify-center text-blue-400">
+                            <Receipt className="w-6 h-6" />
+                          </div>
+                        )}
 
-          {/* Expenses Section */}
-          <Card className="mb-6 bg-gray-800/60 backdrop-blur-sm border-gray-700/50">
-            <CardHeader>
-              <CardTitle className="text-white">المصروفات</CardTitle>
-              <CardDescription className="text-gray-300">
-                إدارة مصروفات المحصل
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ExpenseList />
-            </CardContent>
-          </Card>
+                        <div className="flex items-start gap-3">
+                          {/* Profile Picture */}
+                          <ProfileAvatar renter={unit.renter} size={56} />
+
+                          {/* Tenant Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-base font-bold text-white mb-1 truncate">
+                                  {unit.renter?.name || 'لا يوجد مستأجر'}
+                                </h3>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-sm text-gray-300">{unit.building_name_ar || 'غير محدد'}</span>
+                                  <span className="text-gray-500">-</span>
+                                  <span className="text-sm text-gray-300 font-medium">{unit.unit_number}</span>
+                                </div>
+                              </div>
+                              {getStatusBadge(unit.payment_status, unit.advance_payment_info)}
+                            </div>
+
+                            {/* Amount and Details */}
+                            {unit.lease && (
+                              <div className="flex items-center justify-between mt-3">
+                                <div>
+                                  <p className="text-lg font-bold text-white">{formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span></p>
+                                  {unit.renter?.phone && (
+                                    <a href={`tel:${unit.renter.phone}`} className="text-sm text-primary flex items-center gap-1 mt-1">
+                                      <Phone className="w-4 h-4" />
+                                      {unit.renter.phone}
+                                    </a>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {unit.lease && (
+                                    <Button
+                                      onClick={() => {
+                                        if (unit.lease) {
+                                          setSelectedLeaseForReceipts({
+                                            leaseId: unit.lease.id,
+                                            unitNumber: unit.unit_number,
+                                            renterName: unit.renter?.name,
+                                            buildingName: unit.building_name_ar,
+                                            rentAmount: unit.lease.rent_amount
+                                          });
+                                        }
+                                      }}
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-10 w-10 p-0 text-gray-400 hover:text-primary hover:bg-primary/10 touch-target"
+                                      title="الإيصالات"
+                                    >
+                                      <Receipt className="w-5 h-5" />
+                                    </Button>
+                                  )}
+                                  {unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance' && (
+                                    <Button
+                                      onClick={() => setSelectedUnit(unit)}
+                                      size="sm"
+                                      className="h-10 px-4 bg-primary hover:bg-primary/90 text-white text-sm font-semibold touch-target"
+                                    >
+                                      تحصيل
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'expenses' && (
+            <div className="pb-4">
+              <ExpenseList onUploadClick={() => setShowExpenseUpload(true)} />
+            </div>
+          )}
         </div>
+
+        {/* Bottom Navigation Bar */}
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur-sm border-t border-gray-700/50 ios-safe-area">
+          <div className="flex items-center justify-around h-16 md:h-20">
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
+                activeTab === 'dashboard'
+                  ? 'text-primary'
+                  : 'text-gray-400'
+              }`}
+            >
+              <Home className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'dashboard' ? 'text-primary' : ''}`} />
+              <span className="text-xs md:text-sm font-medium">الرئيسية</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('payments')}
+              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
+                activeTab === 'payments'
+                  ? 'text-primary'
+                  : 'text-gray-400'
+              }`}
+            >
+              <DollarSign className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'payments' ? 'text-primary' : ''}`} />
+              <span className="text-xs md:text-sm font-medium">المدفوعات</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('expenses')}
+              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
+                activeTab === 'expenses'
+                  ? 'text-primary'
+                  : 'text-gray-400'
+              }`}
+            >
+              <Receipt className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'expenses' ? 'text-primary' : ''}`} />
+              <span className="text-xs md:text-sm font-medium">المصروفات</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Floating Action Button - Quick Collection */}
+        {activeTab === 'payments' && firstUnpaidUnit && (
+          <button
+            onClick={() => setSelectedUnit(firstUnpaidUnit)}
+            className="fixed bottom-24 md:bottom-28 right-4 bg-primary hover:bg-primary/90 text-white rounded-full px-4 py-3 shadow-lg flex items-center gap-2 z-40 touch-target"
+          >
+            <DollarSign className="w-5 h-5" />
+            <span className="text-sm font-semibold">تحصيل سريع</span>
+            {unpaidUnitsCount > 0 && (
+              <span className="bg-white text-primary rounded-full px-2 py-0.5 text-xs font-bold">
+                {unpaidUnitsCount}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Collection Modal */}
         {selectedUnit && (

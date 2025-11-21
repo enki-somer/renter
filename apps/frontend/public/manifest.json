@@ -3,6 +3,7 @@
   "short_name": "إدارة الإيجار",
   "description": "نظام شامل لإدارة العقارات والإيجارات",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#141414",
   "theme_color": "#6d1625",
@@ -23,5 +24,6 @@
       "purpose": "maskable any"
     }
   ],
-  "categories": ["business", "productivity", "finance"]
+  "categories": ["business", "productivity", "finance"],
+  "prefer_related_applications": false
 }

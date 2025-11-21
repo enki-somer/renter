@@ -118,37 +118,38 @@ export default function ReceiptPrint({
   const isPartialPayment = amount < rentAmount;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-2xl bg-white receipt-print thermal-receipt">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
+      <Card className="w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
         {/* Print Header - Hidden in print */}
-        <div className="no-print p-4 border-b flex items-center justify-between">
-          <h2 className="text-xl font-semibold">إيصال التحصيل</h2>
+        <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
+          <h2 className="text-lg md:text-xl font-semibold">إيصال التحصيل</h2>
           <div className="flex gap-2">
             <Button
               onClick={() => window.print()}
               variant="outline"
               size="sm"
-              className="touch-manipulation"
+              className="mobile-button touch-target min-h-[44px]"
             >
               <Printer className="w-4 h-4 mr-2" />
-              طباعة
+              <span className="hidden md:inline">طباعة</span>
             </Button>
             <Button
               onClick={onClose}
               variant="outline"
               size="sm"
+              className="touch-target min-w-[44px] min-h-[44px]"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </Button>
           </div>
         </div>
 
-        <CardContent className="p-4 md:p-8 receipt-content">
+        <CardContent className="p-4 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header - Compact for thermal */}
           <div className="text-center mb-4 border-b-2 border-black pb-3 receipt-header">
-            <h1 className="text-xl md:text-2xl font-bold text-black mb-1">إيصال استلام</h1>
-            <p className="text-xs text-black mb-2">Receipt</p>
-            <div className="text-xs text-black space-y-1">
+            <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">إيصال استلام</h1>
+            <p className="text-xs md:text-sm text-black mb-2">Receipt</p>
+            <div className="text-xs md:text-sm text-black space-y-1">
               <p>رقم الإيصال: {receipt.receipt_number}</p>
               <p>التاريخ: {formatDate(receipt.issued_date)}</p>
             </div>
@@ -164,8 +165,8 @@ export default function ReceiptPrint({
           {/* Renter Name - Prominent Display (Critical) */}
           <div className="mb-4 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
-              <p className="text-xs font-bold text-black mb-2">المستأجر</p>
-              <p className="text-sm md:text-base font-bold text-black text-center py-2 bg-gray-100 rounded">
+              <p className="text-xs md:text-sm font-bold text-black mb-2">المستأجر</p>
+              <p className="text-base md:text-lg font-bold text-black text-center py-3 md:py-2 bg-gray-100 rounded">
                 {unit.renter?.name || 'لا يوجد'}
               </p>
             </div>

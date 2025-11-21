@@ -26,3 +26,8 @@ router.get('/auth/my-buildings', authenticate, AuthController.getMyBuildings);
 export default router;
 
 
+
+
+
+
+
