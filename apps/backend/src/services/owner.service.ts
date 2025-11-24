@@ -792,7 +792,7 @@ export class OwnerService {
   /**
    * Get owner dashboard data
    */
-  static async getOwnerDashboardData(ownerId: string, month?: number, year?: number): Promise<{
+  static async getOwnerDashboardData(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<{
     buildings: Array<OwnerBuilding & {
       collectors: Array<{ id: string; name: string; phone?: string }>;
       total_units: number;
@@ -806,7 +806,23 @@ export class OwnerService {
     };
   }> {
     // Get owner's buildings with area
-    const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return {
+          buildings: [],
+          financial_summary: {
+            total_collections_share: 0,
+            total_expenses_share: 0,
+            net_amount: 0,
+            total_area_owned: 0,
+          },
+        };
+      }
+    }
     
     if (ownerBuildings.length === 0) {
       return {
@@ -820,8 +836,10 @@ export class OwnerService {
       };
     }
 
-    // Get financial summary
-    const financialShares = await this.getOwnerFinancialShares(ownerId);
+    // Get financial summary (filtered by buildingId if provided)
+    const financialShares = buildingId 
+      ? await this.getOwnerFinancialSummary(ownerId, month, year, buildingId)
+      : await this.getOwnerFinancialShares(ownerId);
     const total_area_owned = ownerBuildings.reduce((sum, ob) => sum + Number(ob.owner_area_sqm), 0);
 
     // Get buildings with collectors and unit counts
@@ -859,7 +877,9 @@ export class OwnerService {
     return {
       buildings: buildingsWithDetails,
       financial_summary: {
-        ...financialShares,
+        total_collections_share: financialShares.total_collections_share,
+        total_expenses_share: financialShares.total_expenses_share,
+        net_amount: financialShares.net_amount,
         total_area_owned: parseFloat(total_area_owned.toFixed(2)),
       },
     };
@@ -998,7 +1018,7 @@ export class OwnerService {
   /**
    * Get owner audit trail (collections, expenses, admin collections)
    */
-  static async getOwnerAuditTrail(ownerId: string, month?: number, year?: number): Promise<Array<{
+  static async getOwnerAuditTrail(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<Array<{
     id: string;
     type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected';
     amount: number;
@@ -1014,7 +1034,16 @@ export class OwnerService {
     metadata?: any;
   }>> {
     // Get owner's buildings
-    const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return [];
+      }
+    }
+    
     const buildingIds = ownerBuildings.map(ob => ob.building.id);
 
     if (buildingIds.length === 0) {
@@ -1210,14 +1239,39 @@ export class OwnerService {
   /**
    * Get owner financial summary for a specific month/year
    */
-  static async getOwnerFinancialSummary(ownerId: string, month?: number, year?: number): Promise<{
+  /**
+   * Get total financial summary across all buildings (no buildingId filter)
+   */
+  static async getOwnerTotalFinancialSummary(ownerId: string, month?: number, year?: number): Promise<{
+    total_collections_share: number;
+    total_expenses_share: number;
+    net_amount: number;
+    total_area_owned: number;
+  }> {
+    return this.getOwnerFinancialSummary(ownerId, month, year);
+  }
+
+  static async getOwnerFinancialSummary(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<{
     total_collections_share: number;
     total_expenses_share: number;
     net_amount: number;
     total_area_owned: number;
   }> {
     // Get owner's buildings
-    const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return {
+          total_collections_share: 0,
+          total_expenses_share: 0,
+          net_amount: 0,
+          total_area_owned: 0,
+        };
+      }
+    }
     
     if (ownerBuildings.length === 0) {
       return {
@@ -1336,8 +1390,17 @@ export class OwnerService {
   /**
    * Get payment receipts for owner's buildings
    */
-  static async getOwnerReceipts(ownerId: string, month?: number, year?: number): Promise<any[]> {
-    const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+  static async getOwnerReceipts(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<any[]> {
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return [];
+      }
+    }
+    
     const buildingIds = ownerBuildings.map(ob => ob.building.id);
 
     if (buildingIds.length === 0) {
@@ -1374,6 +1437,7 @@ export class OwnerService {
         p.payment_method_ar,
         u.unit_number,
         u.unit_display_name,
+        b.id as building_id,
         b.name_ar as building_name_ar,
         b.name as building_name,
         f.floor_number,
@@ -1393,14 +1457,41 @@ export class OwnerService {
     `;
 
     const result = await DatabaseService.query(query, [buildingIds, targetMonth, targetYear]);
-    return result.rows;
+    
+    // Create a map of building_id to share_percentage
+    const buildingShareMap = new Map<string, number>();
+    ownerBuildings.forEach(ob => {
+      buildingShareMap.set(ob.building.id, ob.share_percentage);
+    });
+
+    // Calculate owner share for each receipt
+    return result.rows.map((row: any) => {
+      const amount = parseFloat(row.amount || '0');
+      const sharePercentage = buildingShareMap.get(row.building_id) || 0;
+      const ownerShare = parseFloat(((amount * sharePercentage) / 100).toFixed(2));
+      return {
+        ...row,
+        amount: amount,
+        owner_share: ownerShare,
+        share_percentage: sharePercentage,
+      };
+    });
   }
 
   /**
    * Get expense receipts for owner's buildings
    */
-  static async getOwnerExpenseReceipts(ownerId: string, month?: number, year?: number): Promise<any[]> {
-    const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+  static async getOwnerExpenseReceipts(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<any[]> {
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return [];
+      }
+    }
+    
     const buildingIds = ownerBuildings.map(ob => ob.building.id);
 
     if (buildingIds.length === 0) {
@@ -1421,6 +1512,7 @@ export class OwnerService {
         er.status,
         er.created_at,
         er.reviewed_at,
+        er.building_id,
         b.name_ar as building_name_ar,
         b.name as building_name,
         u.name as collector_name,
@@ -1436,7 +1528,25 @@ export class OwnerService {
     `;
 
     const result = await DatabaseService.query(query, [buildingIds, targetMonth, targetYear]);
-    return result.rows;
+    
+    // Create a map of building_id to share_percentage
+    const buildingShareMap = new Map<string, number>();
+    ownerBuildings.forEach(ob => {
+      buildingShareMap.set(ob.building.id, ob.share_percentage);
+    });
+
+    // Calculate owner share for each expense
+    return result.rows.map((row: any) => {
+      const amount = parseFloat(row.amount || '0');
+      const sharePercentage = buildingShareMap.get(row.building_id) || 0;
+      const ownerShare = parseFloat(((amount * sharePercentage) / 100).toFixed(2));
+      return {
+        ...row,
+        amount: amount,
+        owner_share: ownerShare,
+        share_percentage: sharePercentage,
+      };
+    });
   }
 
   /**
@@ -1489,6 +1599,153 @@ export class OwnerService {
     const adminCollections = parseFloat(adminCollectionsResult.rows[0]?.admin_collections || '0');
 
     return totalCollections + adminCollections;
+  }
+
+  /**
+   * Get all renters for owner's buildings
+   */
+  static async getOwnerRenters(ownerId: string, buildingId?: string): Promise<Array<{
+    id: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    national_id?: string;
+    address?: string;
+    address_ar?: string;
+    emergency_contact_name?: string;
+    emergency_contact_phone?: string;
+    notes?: string;
+    notes_ar?: string;
+    profile_picture?: string;
+    profile_picture_mime_type?: string;
+    created_at: string;
+    updated_at: string;
+    active_lease?: {
+      id: string;
+      rent_amount: number;
+      rent_type: 'monthly' | 'annual';
+      rent_type_ar: string;
+      lease_start_date: string;
+      lease_end_date?: string;
+      status: 'active' | 'expired' | 'terminated';
+      status_ar: string;
+      payment_day: number;
+      unit: {
+        id: string;
+        unit_number: string;
+        unit_display_name?: string;
+        unit_type: 'apartment' | 'shop' | 'office';
+        unit_type_ar: string;
+        floor_number: number;
+        building_id: string;
+        building_name: string;
+        building_name_ar: string;
+      };
+    } | null;
+  }>> {
+    // Get owner's buildings
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+    
+    // Filter by buildingId if provided
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter(ob => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return [];
+      }
+    }
+    
+    const buildingIds = ownerBuildings.map(ob => ob.building.id);
+
+    if (buildingIds.length === 0) {
+      return [];
+    }
+
+    // Query to get all renters with active leases in owner's buildings
+    const query = `
+      SELECT DISTINCT
+        r.id,
+        r.name,
+        r.phone,
+        r.email,
+        r.national_id,
+        r.address,
+        r.address_ar,
+        r.emergency_contact_name,
+        r.emergency_contact_phone,
+        r.notes,
+        r.notes_ar,
+        CASE WHEN r.profile_picture IS NOT NULL AND r.profile_picture_mime_type IS NOT NULL
+          THEN encode(r.profile_picture, 'base64')
+          ELSE NULL END as profile_picture,
+        r.profile_picture_mime_type,
+        r.created_at::text,
+        r.updated_at::text,
+        json_build_object(
+          'id', l.id::text,
+          'rent_amount', l.rent_amount,
+          'rent_type', l.rent_type,
+          'rent_type_ar', l.rent_type_ar,
+          'lease_start_date', l.lease_start_date::text,
+          'lease_end_date', CASE WHEN l.lease_end_date IS NOT NULL THEN l.lease_end_date::text ELSE NULL END,
+          'status', l.status,
+          'status_ar', l.status_ar,
+          'payment_day', l.payment_day,
+          'unit', json_build_object(
+            'id', u.id::text,
+            'unit_number', u.unit_number,
+            'unit_display_name', u.unit_display_name,
+            'unit_type', u.unit_type,
+            'unit_type_ar', u.unit_type_ar,
+            'floor_number', f.floor_number,
+            'building_id', b.id::text,
+            'building_name', b.name,
+            'building_name_ar', b.name_ar
+          )
+        )::jsonb as active_lease
+      FROM renters r
+      INNER JOIN leases l ON l.renter_id = r.id AND l.status = 'active'
+      INNER JOIN units u ON u.id = l.unit_id
+      INNER JOIN floors f ON f.id = u.floor_id
+      INNER JOIN buildings b ON b.id = u.building_id
+      WHERE u.building_id = ANY($1::uuid[])
+      ORDER BY r.name ASC
+    `;
+
+    const result = await DatabaseService.query(query, [buildingIds]);
+
+    return result.rows.map(row => {
+      const renter = {
+        id: row.id,
+        name: row.name,
+        phone: row.phone || undefined,
+        email: row.email || undefined,
+        national_id: row.national_id || undefined,
+        address: row.address || undefined,
+        address_ar: row.address_ar || undefined,
+        emergency_contact_name: row.emergency_contact_name || undefined,
+        emergency_contact_phone: row.emergency_contact_phone || undefined,
+        notes: row.notes || undefined,
+        notes_ar: row.notes_ar || undefined,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      };
+
+      // Convert base64 profile picture to data URL if present
+      let profilePicture: string | undefined;
+      if (row.profile_picture && row.profile_picture_mime_type) {
+        profilePicture = `data:${row.profile_picture_mime_type};base64,${row.profile_picture}`;
+      }
+
+      // Parse active lease JSON
+      const activeLease = row.active_lease ? (typeof row.active_lease === 'string' ? JSON.parse(row.active_lease) : row.active_lease) : null;
+
+      return {
+        ...renter,
+        profile_picture: profilePicture,
+        profile_picture_mime_type: row.profile_picture_mime_type || undefined,
+        active_lease: activeLease,
+      };
+    });
   }
 }
 

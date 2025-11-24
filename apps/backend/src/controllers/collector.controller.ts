@@ -783,6 +783,52 @@ export class CollectorController {
   }
 
   /**
+   * Get all receipts from all collectors (admin only)
+   * GET /api/admin/collectors/receipts?month=1&year=2024&collectorId=xxx
+   */
+  static async getAllCollectorReceipts(req: Request, res: Response) {
+    try {
+      if (!req.user || req.user.role !== 'admin') {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Admin access required',
+          message_ar: 'يتطلب صلاحيات المدير',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(403).json(response);
+      }
+
+      const month = req.query.month ? parseInt(req.query.month as string) : undefined;
+      const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const collectorId = req.query.collectorId as string | undefined;
+
+      const receipts = await CollectorService.getAllCollectorReceipts(month, year, collectorId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: receipts,
+        message: 'All collector receipts retrieved successfully',
+        message_ar: 'تم استرجاع جميع إيصالات المحصلين بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting all collector receipts:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve receipts',
+        message_ar: 'فشل في استرجاع الإيصالات',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Get expenses for a collector grouped by building (admin only)
    * GET /api/admin/collectors/:id/expenses
    */

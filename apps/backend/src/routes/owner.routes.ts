@@ -140,5 +140,12 @@ router.get(
   OwnerController.getMyExpenseReceipts
 );
 
+router.get(
+  '/owners/me/renters',
+  authenticate,
+  requireRole('owner'),
+  OwnerController.getMyRenters
+);
+
 export default router;
 

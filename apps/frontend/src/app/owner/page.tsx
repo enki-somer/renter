@@ -1,177 +1,165 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ownerApi } from '@/lib/api';
+import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
-import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
-import OwnerFinancialSummary from '@/components/owner/OwnerFinancialSummary';
-import OwnerBuildingCard from '@/components/owner/OwnerBuildingCard';
-import OwnerUnitDetails from '@/components/owner/OwnerUnitDetails';
-import OwnerAuditTrail from '@/components/owner/OwnerAuditTrail';
-import MonthFilter from '@/components/collectors/MonthFilter';
-import { Building2, FileText, LogOut } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useAuth } from '@/hooks/useAuth';
+import MobileOwnerDashboard from '@/components/owner/mobile/MobileOwnerDashboard';
+import { useSocket } from '@/hooks/useSocket';
+import { toast } from 'sonner';
+import { OwnerAnimationProvider, useOwnerAnimation } from '@/contexts/OwnerAnimationContext';
+import { ownerApi } from '@/lib/api';
 
-export default function OwnerDashboard() {
-  const { logout } = useAuth();
+function OwnerDashboardContent() {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
-  const [selectedUnit, setSelectedUnit] = useState<any | null>(null);
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
+  const { triggerNetAmountAnimation } = useOwnerAnimation();
 
-  // Fetch dashboard data
-  const { data: dashboardData, isLoading: isLoadingDashboard } = useQuery({
-    queryKey: ['owner-dashboard', selectedMonth, selectedYear],
-    queryFn: () => ownerApi.getMyDashboard(selectedMonth, selectedYear),
-  });
+  // Set up real-time event listeners
+  useEffect(() => {
+    if (!socket || !isConnected) return;
 
-  // Fetch financial summary
-  const { data: financialSummary, isLoading: isLoadingSummary } = useQuery({
-    queryKey: ['owner-financial-summary', selectedMonth, selectedYear],
-    queryFn: () => ownerApi.getFinancialSummary(selectedMonth, selectedYear),
-  });
-
-  // Fetch audit trail
-  const { data: auditTrail = [], isLoading: isLoadingAuditTrail } = useQuery({
-    queryKey: ['owner-audit-trail', selectedMonth, selectedYear],
-    queryFn: () => ownerApi.getAuditTrail(selectedMonth, selectedYear),
-  });
-
-  const handleViewUnit = async (unitId: string) => {
-    setSelectedUnitId(unitId);
-    
-    // Search through all buildings to find the unit
-    if (dashboardData?.buildings) {
-      for (const buildingData of dashboardData.buildings) {
+    // Payment recorded event
+    const unsubscribePayment = on('payment_recorded', async (data: any) => {
+      console.log('Payment recorded:', data);
+      
+      // Get current financial summary to calculate increase (use total summary for animation)
+      const currentSummary = await queryClient.fetchQuery({
+        queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear],
+        queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
+      });
+      
+      // Invalidate relevant queries (will refetch with current selectedBuildingId)
+      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-receipts'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      
+      // Wait for new data to be fetched, then calculate increase
+      setTimeout(async () => {
         try {
-          const details = await ownerApi.getBuildingDetails(buildingData.building.id);
-          const unit = details?.units?.find((u: any) => u.id === unitId);
-          if (unit) {
-            setSelectedUnit(unit);
-            return;
+          const newSummary = await queryClient.fetchQuery({
+            queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear],
+            queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
+          });
+          
+          const increase = (newSummary?.net_amount || 0) - (currentSummary?.net_amount || 0);
+          if (increase > 0) {
+            triggerNetAmountAnimation(increase);
           }
         } catch (error) {
-          console.error('Error fetching building details:', error);
+          console.error('Error calculating increase:', error);
         }
-      }
-    }
-  };
+      }, 1000);
+      
+      // Show toast notification
+      toast.success('تم تسجيل دفعة جديدة', {
+        description: `مبلغ: ${data.amount?.toLocaleString() || ''} دينار`,
+      });
+    });
 
-  const handleCloseUnitDetails = () => {
-    setSelectedUnit(null);
-    setSelectedUnitId(null);
-  };
+    // Expense approved event
+    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+      console.log('Expense approved:', data);
+      // Invalidate relevant queries (will refetch with current selectedBuildingId)
+      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      
+      // Show toast notification
+      toast.info('تم اعتماد مصروف', {
+        description: `مبلغ: ${data.amount?.toLocaleString() || ''} دينار`,
+      });
+    });
+
+    // Expense rejected event
+    const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
+      console.log('Expense rejected:', data);
+      // Invalidate audit trail only
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
+      
+      // Show toast notification
+      toast.warning('تم رفض مصروف', {
+        description: data.description_ar || 'تم رفض المصروف',
+      });
+    });
+
+    // Admin collection event
+    const unsubscribeAdminCollection = on('admin_collection', async (data: any) => {
+      console.log('Admin collection:', data);
+      
+      // Get current financial summary to calculate increase (use total summary for animation)
+      const currentSummary = await queryClient.fetchQuery({
+        queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear],
+        queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
+      });
+      
+      // Invalidate relevant queries (will refetch with current selectedBuildingId)
+      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-receipts'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      
+      // Wait for new data to be fetched, then calculate increase
+      setTimeout(async () => {
+        try {
+          const newSummary = await queryClient.fetchQuery({
+            queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear],
+            queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
+          });
+          
+          const increase = (newSummary?.net_amount || 0) - (currentSummary?.net_amount || 0);
+          if (increase > 0) {
+            triggerNetAmountAnimation(increase);
+          }
+        } catch (error) {
+          console.error('Error calculating increase:', error);
+        }
+      }, 1000);
+      
+      // Show toast notification
+      toast.success('تم تسجيل مجموعة من الإدارة', {
+        description: `مبلغ: ${data.amount?.toLocaleString() || ''} دينار`,
+      });
+    });
+
+    return () => {
+      unsubscribePayment();
+      unsubscribeExpenseApproved();
+      unsubscribeExpenseRejected();
+      unsubscribeAdminCollection();
+    };
+  }, [socket, isConnected, on, queryClient, selectedMonth, selectedYear, triggerNetAmountAnimation]);
 
   return (
     <ProtectedRoute allowedRoles={['owner']}>
-      <div className="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen p-4 md:p-8">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <header className="mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary/10 rounded-xl">
-                  <Building2 className="h-8 w-8 text-primary" />
-                </div>
-                <div>
-                  <h1 className="text-3xl md:text-4xl font-bold text-gray-900">
-                    لوحة تحكم المالك
-                  </h1>
-                  <p className="text-gray-600 mt-1">
-                    عرض شامل لمباني وممتلكاتك
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => logout()}
-                className="flex items-center gap-2 border-red-300 text-red-700 hover:bg-red-50"
-              >
-                <LogOut className="h-5 w-5" />
-                <span>تسجيل الخروج</span>
-              </Button>
-            </div>
-
-            {/* Month Filter */}
-            <div className="flex items-center justify-between flex-wrap gap-4">
-              <MonthFilter
-                month={selectedMonth}
-                year={selectedYear}
-                onMonthChange={setSelectedMonth}
-                onYearChange={setSelectedYear}
-              />
-            </div>
-          </header>
-
-          {isLoadingDashboard ? (
-            <FullPageLoading text="جاري تحميل البيانات..." />
-          ) : (
-            <div className="space-y-8">
-              {/* Financial Summary */}
-              <OwnerFinancialSummary
-                summary={financialSummary || {
-                  total_collections_share: 0,
-                  total_expenses_share: 0,
-                  net_amount: 0,
-                  total_area_owned: 0,
-                }}
-                isLoading={isLoadingSummary}
-              />
-
-              {/* Buildings List */}
-              <div>
-                <div className="flex items-center gap-3 mb-6">
-                  <FileText className="h-6 w-6 text-gray-700" />
-                  <h2 className="text-2xl font-bold text-gray-900">المباني الخاصة بك</h2>
-                </div>
-
-                {dashboardData?.buildings && dashboardData.buildings.length > 0 ? (
-                  <div className="space-y-4">
-                    {dashboardData.buildings.map((buildingData: any) => (
-                      <OwnerBuildingCard
-                        key={buildingData.building.id}
-                        buildingData={buildingData}
-                        onViewUnit={handleViewUnit}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="bg-white rounded-lg border-2 border-gray-200 p-12 text-center">
-                    <Building2 className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-                    <p className="text-lg text-gray-600 mb-2">لا توجد مباني مخصصة لك</p>
-                    <p className="text-sm text-gray-500">
-                      يرجى الاتصال بالمدير لإضافة مباني
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Audit Trail */}
-              <div>
-                <div className="flex items-center gap-3 mb-6">
-                  <FileText className="h-6 w-6 text-gray-700" />
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    سجل التدقيق - {selectedMonth}/{selectedYear}
-                  </h2>
-                </div>
-                <OwnerAuditTrail items={auditTrail} isLoading={isLoadingAuditTrail} />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Unit Details Modal */}
-        {selectedUnit && (
-          <OwnerUnitDetails
-            unit={selectedUnit}
-            isOpen={!!selectedUnit}
-            onClose={handleCloseUnitDetails}
-          />
-        )}
+      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
+        <MobileOwnerDashboard
+          month={selectedMonth}
+          year={selectedYear}
+          onMonthChange={setSelectedMonth}
+          onYearChange={setSelectedYear}
+          selectedBuildingId={selectedBuildingId}
+          onBuildingChange={setSelectedBuildingId}
+        />
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function OwnerDashboard() {
+  return (
+    <OwnerAnimationProvider>
+      <OwnerDashboardContent />
+    </OwnerAnimationProvider>
   );
 }

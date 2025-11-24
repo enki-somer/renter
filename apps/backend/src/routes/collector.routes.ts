@@ -196,6 +196,20 @@ router.get(
   CollectorController.getCollectorReceipts
 );
 
+// Get all receipts from all collectors
+router.get(
+  '/admin/collectors/receipts',
+  authenticate,
+  requireRole('admin'),
+  [
+    query('month').optional().isInt({ min: 1, max: 12 }).withMessage('Month must be between 1 and 12'),
+    query('year').optional().isInt({ min: 2000 }).withMessage('Year must be a valid year'),
+    query('collectorId').optional().isUUID().withMessage('Invalid collector ID'),
+  ],
+  validateRequest,
+  CollectorController.getAllCollectorReceipts
+);
+
 router.get(
   '/admin/collectors/:id/expenses',
   authenticate,

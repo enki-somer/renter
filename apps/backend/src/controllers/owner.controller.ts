@@ -416,8 +416,9 @@ export class OwnerController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const buildingId = req.query.buildingId as string | undefined;
 
-      const dashboardData = await OwnerService.getOwnerDashboardData(req.user.id, month, year);
+      const dashboardData = await OwnerService.getOwnerDashboardData(req.user.id, month, year, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -515,8 +516,9 @@ export class OwnerController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const buildingId = req.query.buildingId as string | undefined;
 
-      const auditTrail = await OwnerService.getOwnerAuditTrail(req.user.id, month, year);
+      const auditTrail = await OwnerService.getOwnerAuditTrail(req.user.id, month, year, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -560,8 +562,9 @@ export class OwnerController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const buildingId = req.query.buildingId as string | undefined;
 
-      const financialSummary = await OwnerService.getOwnerFinancialSummary(req.user.id, month, year);
+      const financialSummary = await OwnerService.getOwnerFinancialSummary(req.user.id, month, year, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -605,8 +608,9 @@ export class OwnerController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const buildingId = req.query.buildingId as string | undefined;
 
-      const receipts = await OwnerService.getOwnerReceipts(req.user.id, month, year);
+      const receipts = await OwnerService.getOwnerReceipts(req.user.id, month, year, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -650,8 +654,9 @@ export class OwnerController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const buildingId = req.query.buildingId as string | undefined;
 
-      const expenseReceipts = await OwnerService.getOwnerExpenseReceipts(req.user.id, month, year);
+      const expenseReceipts = await OwnerService.getOwnerExpenseReceipts(req.user.id, month, year, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -670,6 +675,50 @@ export class OwnerController {
         error: error.message,
         message: 'Failed to retrieve expense receipts',
         message_ar: 'فشل في استرجاع إيصالات المصروفات',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get current owner's renters
+   * GET /api/owners/me/renters
+   */
+  static async getMyRenters(req: Request, res: Response) {
+    try {
+      if (!req.user || req.user.role !== 'owner') {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated as owner',
+          message_ar: 'غير مصادق عليه كمالك',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const buildingId = req.query.buildingId as string | undefined;
+
+      const renters = await OwnerService.getOwnerRenters(req.user.id, buildingId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: renters,
+        message: 'Renters retrieved successfully',
+        message_ar: 'تم استرجاع المستأجرين بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting renters:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve renters',
+        message_ar: 'فشل في استرجاع المستأجرين',
         timestamp: new Date().toISOString(),
       };
 

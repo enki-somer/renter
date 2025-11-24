@@ -1,5 +1,6 @@
 import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
+import { WhatsAppService } from './whatsapp.service';
 import {
   Renter,
   RenterResponse,
@@ -288,6 +289,39 @@ export class RenterService {
     } catch (error) {
       console.error('Error generating contract data:', error);
       // Don't fail the lease creation if contract generation fails
+    }
+
+    // Send WhatsApp welcome message (non-blocking)
+    try {
+      const leaseDetails = await this.getLeaseById(newLease.id);
+      if (leaseDetails && (leaseDetails as any).renter_phone) {
+        const leaseStartDate = typeof newLease.lease_start_date === 'string' 
+          ? newLease.lease_start_date 
+          : (newLease.lease_start_date as Date).toISOString().split('T')[0];
+        const leaseEndDate = newLease.lease_end_date 
+          ? (typeof newLease.lease_end_date === 'string' 
+              ? newLease.lease_end_date 
+              : (newLease.lease_end_date as Date).toISOString().split('T')[0])
+          : null;
+        
+        await WhatsAppService.sendLeaseWelcomeMessage(
+          (leaseDetails as any).renter_phone,
+          (leaseDetails as any).renter_name,
+          (leaseDetails as any).unit_number,
+          (leaseDetails as any).building_name || '',
+          (leaseDetails as any).building_name_ar || '',
+          leaseStartDate,
+          leaseEndDate,
+          parseFloat(newLease.rent_amount.toString()),
+          newLease.payment_day,
+          parseFloat((newLease.security_deposit || 0).toString()),
+          newLease.rent_type,
+          newLease.rent_type_ar
+        );
+      }
+    } catch (error) {
+      console.error('Error sending WhatsApp welcome message:', error);
+      // Don't fail the lease creation if WhatsApp fails
     }
 
     return newLease;

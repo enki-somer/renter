@@ -581,6 +581,20 @@ export const collectorApi = {
     return response.data.data || [];
   },
 
+  // Get all receipts from all collectors (admin only)
+  getAllCollectorReceipts: async (month?: number, year?: number, collectorId?: string): Promise<any[]> => {
+    const params = new URLSearchParams();
+    if (month !== undefined) params.append('month', month.toString());
+    if (year !== undefined) params.append('year', year.toString());
+    if (collectorId) params.append('collectorId', collectorId);
+    
+    const queryString = params.toString();
+    const url = `/admin/collectors/receipts${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
   // Get expenses for a collector grouped by building
   getCollectorExpenses: async (collectorId: string): Promise<any[]> => {
     const response = await api.get<ApiResponse<any[]>>(`/admin/collectors/${collectorId}/expenses`);
@@ -756,10 +770,11 @@ export const ownerApi = {
   },
 
   // Get current owner's dashboard
-  getMyDashboard: async (month?: number, year?: number) => {
+  getMyDashboard: async (month?: number, year?: number, buildingId?: string) => {
     const params = new URLSearchParams();
     if (month !== undefined) params.append('month', month.toString());
     if (year !== undefined) params.append('year', year.toString());
+    if (buildingId) params.append('buildingId', buildingId);
     
     const queryString = params.toString();
     const url = `/owners/me/dashboard${queryString ? `?${queryString}` : ''}`;
@@ -781,10 +796,11 @@ export const ownerApi = {
   },
 
   // Get audit trail for current owner
-  getAuditTrail: async (month?: number, year?: number) => {
+  getAuditTrail: async (month?: number, year?: number, buildingId?: string) => {
     const params = new URLSearchParams();
     if (month !== undefined) params.append('month', month.toString());
     if (year !== undefined) params.append('year', year.toString());
+    if (buildingId) params.append('buildingId', buildingId);
     
     const queryString = params.toString();
     const url = `/owners/me/audit-trail${queryString ? `?${queryString}` : ''}`;
@@ -793,11 +809,12 @@ export const ownerApi = {
     return response.data.data || [];
   },
 
-  // Get financial summary for current owner
-  getFinancialSummary: async (month?: number, year?: number) => {
+  // Get financial summary for current owner (all buildings if buildingId not provided)
+  getFinancialSummary: async (month?: number, year?: number, buildingId?: string) => {
     const params = new URLSearchParams();
     if (month !== undefined) params.append('month', month.toString());
     if (year !== undefined) params.append('year', year.toString());
+    if (buildingId) params.append('buildingId', buildingId);
     
     const queryString = params.toString();
     const url = `/owners/me/financial-summary${queryString ? `?${queryString}` : ''}`;
@@ -809,11 +826,17 @@ export const ownerApi = {
     return response.data.data;
   },
 
+  // Get total financial summary across all buildings
+  getTotalFinancialSummary: async (month?: number, year?: number) => {
+    return ownerApi.getFinancialSummary(month, year);
+  },
+
   // Get payment receipts for current owner
-  getReceipts: async (month?: number, year?: number) => {
+  getReceipts: async (month?: number, year?: number, buildingId?: string) => {
     const params = new URLSearchParams();
     if (month !== undefined) params.append('month', month.toString());
     if (year !== undefined) params.append('year', year.toString());
+    if (buildingId) params.append('buildingId', buildingId);
     
     const queryString = params.toString();
     const url = `/owners/me/receipts${queryString ? `?${queryString}` : ''}`;
@@ -823,13 +846,26 @@ export const ownerApi = {
   },
 
   // Get expense receipts for current owner
-  getExpenseReceipts: async (month?: number, year?: number) => {
+  getExpenseReceipts: async (month?: number, year?: number, buildingId?: string) => {
     const params = new URLSearchParams();
     if (month !== undefined) params.append('month', month.toString());
     if (year !== undefined) params.append('year', year.toString());
+    if (buildingId) params.append('buildingId', buildingId);
     
     const queryString = params.toString();
     const url = `/owners/me/expense-receipts${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await api.get<ApiResponse<any[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get renters for current owner
+  getRenters: async (buildingId?: string) => {
+    const params = new URLSearchParams();
+    if (buildingId) params.append('buildingId', buildingId);
+    
+    const queryString = params.toString();
+    const url = `/owners/me/renters${queryString ? `?${queryString}` : ''}`;
     
     const response = await api.get<ApiResponse<any[]>>(url);
     return response.data.data || [];

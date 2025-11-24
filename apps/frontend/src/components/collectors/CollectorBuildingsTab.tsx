@@ -2,10 +2,11 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { collectorApi } from '../../lib/api';
-import { Card } from '../ui/card';
+import { Card, CardContent } from '../ui/card';
 import { Building2, DollarSign, TrendingUp, TrendingDown, CheckCircle } from 'lucide-react';
 import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
 import { BuildingStats } from '../../types';
+import { useIsMobile } from '../../hooks/useMediaQuery';
 
 interface CollectorBuildingsTabProps {
   collectorId: string;
@@ -18,6 +19,7 @@ export default function CollectorBuildingsTab({
   month,
   year,
 }: CollectorBuildingsTabProps) {
+  const isMobile = useIsMobile();
   const { data: buildingStats = [], isLoading } = useQuery<BuildingStats[]>({
     queryKey: ['collector-building-stats', collectorId, month, year],
     queryFn: () => collectorApi.getCollectorBuildingStats(collectorId, month, year),
@@ -40,6 +42,114 @@ export default function CollectorBuildingsTab({
   const totalExpenses = buildingStats.reduce((sum, stat) => sum + stat.expenses, 0);
   const totalNetRevenue = buildingStats.reduce((sum, stat) => sum + stat.net_revenue, 0);
 
+  if (isMobile) {
+    return (
+      <div className="space-y-4">
+        {/* Summary */}
+        <div className="grid grid-cols-2 gap-2">
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">المتوقع</div>
+              <div className="text-lg font-bold text-blue-400">{formatCurrency(totalExpected)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">المحصّل</div>
+              <div className="text-lg font-bold text-green-400">{formatCurrency(totalCollected)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">المصروفات</div>
+              <div className="text-lg font-bold text-red-400">{formatCurrency(totalExpenses)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">صافي الإيرادات</div>
+              <div className="text-lg font-bold text-purple-400">{formatCurrency(totalNetRevenue)} د.ع</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Building Cards */}
+        {buildingStats.length === 0 ? (
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-8 text-center">
+              <Building2 className="w-16 h-16 mx-auto mb-4 text-gray-500" />
+              <h3 className="text-base font-semibold text-white mb-2">لا توجد مباني</h3>
+              <p className="text-sm text-gray-400">لا توجد مباني مخصصة لهذا المحصل</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {buildingStats.map((stat) => (
+              <Card key={stat.building_id} className="bg-gray-800/60 border-gray-700/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 bg-primary/20 rounded-lg flex items-center justify-center">
+                      <Building2 className="w-5 h-5 text-primary" />
+                    </div>
+                    <h3 className="text-base font-bold text-white">{stat.building_name_ar}</h3>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between p-2 bg-blue-500/10 rounded-lg">
+                      <span className="text-xs text-gray-400">الإيجار المتوقع</span>
+                      <span className="text-sm font-bold text-blue-400">
+                        {formatCurrency(stat.expected_rent)} د.ع
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between p-2 bg-green-500/10 rounded-lg">
+                      <span className="text-xs text-gray-400">المحصّل</span>
+                      <span className="text-sm font-bold text-green-400">
+                        {formatCurrency(stat.collected_amount)} د.ع
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between p-2 bg-red-500/10 rounded-lg">
+                      <span className="text-xs text-gray-400">المصروفات</span>
+                      <span className="text-sm font-bold text-red-400">
+                        {formatCurrency(stat.expenses)} د.ع
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between p-2 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                      <span className="text-xs text-gray-400">صافي الإيرادات</span>
+                      <span className="text-sm font-bold text-purple-400">
+                        {formatCurrency(stat.net_revenue)} د.ع
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-gray-700">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs text-gray-400">نسبة التحصيل</span>
+                        <span className="text-xs font-semibold text-white">
+                          {stat.collection_rate.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            stat.collection_rate >= 100
+                              ? 'bg-green-500'
+                              : stat.collection_rate >= 80
+                              ? 'bg-yellow-500'
+                              : 'bg-red-500'
+                          }`}
+                          style={{ width: `${Math.min(stat.collection_rate, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Desktop Layout
   return (
     <div className="space-y-6">
       {/* Summary */}

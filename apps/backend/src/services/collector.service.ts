@@ -863,6 +863,85 @@ export class CollectorService {
   }
 
   /**
+   * Get all receipts from all collectors with building/unit/renter info (admin only)
+   */
+  static async getAllCollectorReceipts(
+    month?: number,
+    year?: number,
+    collectorId?: string
+  ): Promise<any[]> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      return [];
+    }
+
+    const receiptsTableExists = await DatabaseService.query<{ exists: boolean }>(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.tables 
+        WHERE table_name = 'receipts'
+      ) as exists
+    `);
+
+    if (!receiptsTableExists.rows[0]?.exists) {
+      return [];
+    }
+
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+
+    let query = `
+      SELECT 
+        r.id,
+        r.receipt_number,
+        r.amount,
+        r.collector_name,
+        r.collector_name_ar,
+        r.issued_date,
+        r.receipt_data,
+        p.id as payment_id,
+        p.collector_id,
+        p.payment_method,
+        p.payment_method_ar,
+        l.id as lease_id,
+        l.rent_amount,
+        u.id as unit_id,
+        u.unit_number,
+        u.unit_type_ar,
+        b.id as building_id,
+        b.name_ar as building_name_ar,
+        f.floor_number,
+        ren.id as renter_id,
+        ren.name as renter_name,
+        ren.phone as renter_phone,
+        c.name as collector_full_name,
+        c.username as collector_username
+      FROM receipts r
+      INNER JOIN payments p ON p.id = r.payment_id
+      INNER JOIN leases l ON l.id = p.lease_id
+      INNER JOIN units u ON u.id = l.unit_id
+      INNER JOIN buildings b ON b.id = u.building_id
+      LEFT JOIN floors f ON f.id = u.floor_id
+      LEFT JOIN renters ren ON ren.id = l.renter_id
+      LEFT JOIN users c ON c.id = p.collector_id
+      WHERE EXTRACT(MONTH FROM r.issued_date) = $1
+        AND EXTRACT(YEAR FROM r.issued_date) = $2
+    `;
+
+    const params: any[] = [targetMonth, targetYear];
+
+    if (collectorId) {
+      query += ` AND p.collector_id = $3`;
+      params.push(collectorId);
+    }
+
+    query += ` ORDER BY r.issued_date DESC`;
+
+    const result = await DatabaseService.query(query, params);
+    return result.rows;
+  }
+
+  /**
    * Get expenses for a collector grouped by building
    * Note: Expenses don't have direct building association, so we return all expenses
    * with collector's buildings list for frontend grouping

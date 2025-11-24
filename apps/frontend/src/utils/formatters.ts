@@ -18,6 +18,20 @@ export function formatCurrency(amount: number): string {
 }
 
 /**
+ * Format a number (count, quantity, etc.) with comma separators
+ * Same as formatCurrency but semantically clearer for non-currency values
+ */
+export function formatNumber(value: number | string | undefined | null): string {
+  if (value === undefined || value === null || value === '') return '0';
+  const numValue = typeof value === 'number' ? value : parseFloat(String(value));
+  if (isNaN(numValue) || numValue === null || numValue === undefined) return '0';
+  return numValue.toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+}
+
+/**
  * Format currency with IQD symbol
  */
 export function formatCurrencyWithSymbol(amount: number): string {

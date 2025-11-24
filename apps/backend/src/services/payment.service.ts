@@ -1,4 +1,5 @@
 import { DatabaseService } from './database.service';
+import { WhatsAppService } from './whatsapp.service';
 import { Lease } from '../types';
 
 export interface PaymentRecord {
@@ -568,6 +569,58 @@ export class PaymentService {
 
       await client.query('COMMIT');
 
+      // Send WhatsApp receipt message (non-blocking)
+      try {
+        const renterInfoQuery = `
+          SELECT 
+            r.name as renter_name,
+            r.phone as renter_phone,
+            u.unit_number,
+            b.name as building_name,
+            b.name_ar as building_name_ar,
+            p.balance,
+            p.status,
+            p.status_ar
+          FROM leases l
+          JOIN renters r ON l.renter_id = r.id
+          JOIN units u ON l.unit_id = u.id
+          JOIN buildings b ON u.building_id = b.id
+          JOIN payments p ON p.id = $1
+          WHERE l.id = $2
+        `;
+        const renterInfoResult = await DatabaseService.query(renterInfoQuery, [
+          updatedPayment.id,
+          leaseId,
+        ]);
+
+        if (renterInfoResult.rows.length > 0) {
+          const renterInfo = renterInfoResult.rows[0];
+          if (renterInfo.renter_phone) {
+            await WhatsAppService.sendPaymentReceiptMessage(
+              renterInfo.renter_phone,
+              renterInfo.renter_name,
+              receipt.receipt_number,
+              parseFloat(amount.toString()),
+              paymentMethod,
+              paymentMethodAr,
+              month,
+              year,
+              collectorName,
+              renterInfo.unit_number,
+              renterInfo.building_name || '',
+              renterInfo.building_name_ar || '',
+              renterInfo.balance ? parseFloat(renterInfo.balance.toString()) : undefined,
+              renterInfo.status,
+              renterInfo.status_ar,
+              receiptData.promotion_info
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Error sending WhatsApp receipt message:', error);
+        // Don't fail the payment if WhatsApp fails
+      }
+
       return {
         payment: updatedPayment,
         receipt: receipt,
@@ -913,6 +966,59 @@ export class PaymentService {
       }
 
       await client.query('COMMIT');
+
+      // Send WhatsApp receipt message for advance payment (non-blocking)
+      try {
+        const renterInfoQuery = `
+          SELECT 
+            r.name as renter_name,
+            r.phone as renter_phone,
+            u.unit_number,
+            b.name as building_name,
+            b.name_ar as building_name_ar,
+            p.balance,
+            p.status,
+            p.status_ar
+          FROM leases l
+          JOIN renters r ON l.renter_id = r.id
+          JOIN units u ON l.unit_id = u.id
+          JOIN buildings b ON u.building_id = b.id
+          JOIN payments p ON p.id = $1
+          WHERE l.id = $2
+        `;
+        const renterInfoResult = await DatabaseService.query(renterInfoQuery, [
+          advancePayment.id,
+          leaseId,
+        ]);
+
+        if (renterInfoResult.rows.length > 0) {
+          const renterInfo = renterInfoResult.rows[0];
+          if (renterInfo.renter_phone) {
+            // For advance payments, show the start month/year
+            await WhatsAppService.sendPaymentReceiptMessage(
+              renterInfo.renter_phone,
+              renterInfo.renter_name,
+              receipt.receipt_number,
+              parseFloat(totalAmount.toString()),
+              paymentMethod,
+              paymentMethodAr,
+              startMonth,
+              startYear,
+              collectorName,
+              renterInfo.unit_number,
+              renterInfo.building_name || '',
+              renterInfo.building_name_ar || '',
+              renterInfo.balance ? parseFloat(renterInfo.balance.toString()) : undefined,
+              renterInfo.status,
+              renterInfo.status_ar,
+              `Advance payment for ${periodMonths} months / دفعة مقدمة لـ ${periodMonths} أشهر`
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Error sending WhatsApp receipt message for advance payment:', error);
+        // Don't fail the payment if WhatsApp fails
+      }
 
       return {
         payment: advancePayment,

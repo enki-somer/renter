@@ -11,17 +11,26 @@ import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 import CollectorForm from '../../components/forms/CollectorForm';
 import CollectorMasterList from '../../components/collectors/CollectorMasterList';
 import CollectorDetailView from '../../components/collectors/CollectorDetailView';
+import MobileCollectorList from '../../components/collectors/MobileCollectorList';
+import MobileCollectorDetail from '../../components/collectors/MobileCollectorDetail';
+import CollectorBottomNav from '../../components/collectors/CollectorBottomNav';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { toast } from 'sonner';
+import { useIsMobile } from '../../hooks/useMediaQuery';
+
+type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
 export default function CollectorsPage() {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingCollector, setEditingCollector] = useState<Collector | null>(null);
   const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
   const [selectedCollectorId, setSelectedCollectorId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [collectorToDelete, setCollectorToDelete] = useState<Collector | null>(null);
+  const [mobileView, setMobileView] = useState<'list' | 'details'>('list');
+  const [activeTab, setActiveTab] = useState<TabType>('overview');
 
   // Get current month/year for default filter
   const now = new Date();
@@ -45,6 +54,13 @@ export default function CollectorsPage() {
 
   const handleSelectCollector = (collectorId: string) => {
     setSelectedCollectorId(collectorId);
+    if (isMobile) {
+      setMobileView('details');
+    }
+  };
+
+  const handleBackToList = () => {
+    setMobileView('list');
   };
 
   const handleEdit = (collector: Collector) => {
@@ -110,6 +126,178 @@ export default function CollectorsPage() {
     return <FullPageLoading text="جاري إعادة المحاولة..." />;
   }
 
+  // Mobile Layout
+  if (isMobile) {
+    return (
+      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
+          {/* Top Header - Compact */}
+          <div className="sticky top-0 z-40 bg-gray-900/95 backdrop-blur-sm border-b border-gray-700/50 ios-safe-area">
+            <div className="px-3 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="text-lg font-bold text-white">المحصلين</h1>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                      className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
+                    >
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
+                        <option key={month} value={month}>{month}</option>
+                      ))}
+                    </select>
+                    <span className="text-gray-400 text-xs">/</span>
+                    <select
+                      value={selectedYear}
+                      onChange={(e) => setSelectedYear(Number(e.target.value))}
+                      className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
+                    >
+                      {Array.from({ length: 10 }, (_, i) => now.getFullYear() - 5 + i).map(year => (
+                        <option key={year} value={year}>{year}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button
+                    onClick={() => setShowCreateForm(true)}
+                    size="sm"
+                    className="h-10 px-3 bg-primary hover:bg-primary/90 text-white touch-target"
+                  >
+                    <Plus className="w-4 h-4 ml-1" />
+                    <span className="text-xs">إضافة</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Content Area */}
+          <div className="flex-1 overflow-hidden">
+            {mobileView === 'list' ? (
+              <MobileCollectorList
+                collectors={collectors}
+                selectedCollectorId={selectedCollectorId}
+                onSelectCollector={handleSelectCollector}
+                onDeleteCollector={handleDeleteClick}
+                onEditCollector={handleEdit}
+                onManageBuildings={handleManageBuildings}
+                searchTerm={searchTerm}
+                onSearchChange={setSearchTerm}
+                selectedMonth={selectedMonth}
+                selectedYear={selectedYear}
+                onAddClick={() => setShowCreateForm(true)}
+              />
+            ) : (
+              <>
+                <MobileCollectorDetail
+                  collector={selectedCollector}
+                  selectedMonth={selectedMonth}
+                  selectedYear={selectedYear}
+                  onMonthChange={setSelectedMonth}
+                  onYearChange={setSelectedYear}
+                  onBack={handleBackToList}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                />
+                {/* Bottom Navigation Bar - Collector Tabs */}
+                <CollectorBottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+              </>
+            )}
+          </div>
+
+        {/* Create/Edit Collector Modal */}
+        {(showCreateForm || editingCollector) && (
+          <CollectorForm
+            collector={editingCollector || undefined}
+            onClose={() => {
+              setShowCreateForm(false);
+              setEditingCollector(null);
+            }}
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ['collectors'] });
+              setShowCreateForm(false);
+              setEditingCollector(null);
+            }}
+          />
+        )}
+
+        {/* Manage Buildings Modal */}
+        {managingBuildings && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="w-full max-w-md bg-white rounded-lg shadow-xl">
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    إدارة مباني {managingBuildings.name}
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setManagingBuildings(null)}
+                    className="h-8 w-8 p-0"
+                  >
+                    <Plus className="h-4 w-4 rotate-45" />
+                  </Button>
+                </div>
+
+                <div className="space-y-4 max-h-96 overflow-y-auto">
+                  {buildings.length === 0 ? (
+                    <p className="text-gray-500 text-sm text-center py-4">لا توجد مباني متاحة</p>
+                  ) : (
+                    buildings.map((building) => {
+                      const isAssigned = managingBuildings.buildings?.some(
+                        (b) => b.id === building.id
+                      );
+                      return (
+                        <label
+                          key={building.id}
+                          className="flex items-center gap-3 p-3 hover:bg-gray-100 rounded cursor-pointer border border-gray-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isAssigned}
+                            onChange={async () => {
+                              const currentIds = managingBuildings.buildings?.map((b) => b.id) || [];
+                              const newIds = isAssigned
+                                ? currentIds.filter((id) => id !== building.id)
+                                : [...currentIds, building.id];
+                              await handleAssignBuildings(newIds);
+                            }}
+                            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                          />
+                          <span className="text-sm text-gray-700 flex-1">{building.name_ar}</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="mt-6 flex justify-end">
+                  <Button variant="outline" onClick={() => setManagingBuildings(null)}>
+                    إغلاق
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={!!collectorToDelete}
+          onClose={() => setCollectorToDelete(null)}
+          onConfirm={handleConfirmDelete}
+          title="حذف المحصل"
+          description={`هل أنت متأكد من حذف المحصل "${collectorToDelete?.name}" بشكل دائم؟ لا يمكن التراجع عن هذا الإجراء.`}
+          confirmText="حذف"
+          cancelText="إلغاء"
+          variant="destructive"
+          isLoading={deleteMutation.isPending}
+        />
+      </div>
+    );
+  }
+
+  // Desktop Layout
   return (
     <AdminLayout>
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">

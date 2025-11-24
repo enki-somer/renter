@@ -39,7 +39,7 @@ const pwaConfig = withPWA({
   dest: 'public',
   register: true,
   skipWaiting: true,
-  disable: false, // Enable PWA in all environments
+  disable: process.env.NODE_ENV === 'development', // Disable PWA in development
   buildExcludes: [/middleware-manifest\.json$/],
   runtimeCaching: [
     // Cache pages with NetworkFirst strategy

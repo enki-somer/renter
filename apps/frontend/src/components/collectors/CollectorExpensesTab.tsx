@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo } from 'react';
 import { collectorApi, expenseApi } from '../../lib/api';
-import { Card } from '../ui/card';
+import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Building2, DollarSign, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
 import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
@@ -11,6 +11,7 @@ import { ExpenseReceipt, ExpenseReceiptWithCollector } from '../../types';
 import ExpenseApprovalModal from './ExpenseApprovalModal';
 import { toast } from 'sonner';
 import { useMutation } from '@tanstack/react-query';
+import { useIsMobile } from '../../hooks/useMediaQuery';
 
 interface CollectorExpensesTabProps {
   collectorId: string;
@@ -19,6 +20,7 @@ interface CollectorExpensesTabProps {
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 export default function CollectorExpensesTab({ collectorId }: CollectorExpensesTabProps) {
+  const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const [expandedBuildings, setExpandedBuildings] = useState<Set<string>>(new Set());
   const [selectedExpense, setSelectedExpense] = useState<ExpenseReceiptWithCollector | null>(null);
@@ -124,7 +126,10 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
 
   // Filter expenses based on status
   const filteredExpenseGroups = useMemo(() => {
-    if (statusFilter === 'all') return expenseGroups;
+    if (statusFilter === 'all') {
+      // Filter out groups with no expenses even when showing all
+      return expenseGroups.filter((group: any) => group.expenses.length > 0);
+    }
     
     return expenseGroups.map((group: any) => ({
       ...group,
@@ -157,6 +162,240 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
   const totalPending = expenseGroups.reduce((sum: number, group: any) => sum + group.pending_amount, 0);
   const totalRejected = expenseGroups.reduce((sum: number, group: any) => sum + (group.rejected_amount || 0), 0);
 
+  if (isMobile) {
+    return (
+      <div className="space-y-4">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-2 gap-2">
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">الإجمالي</div>
+              <div className="text-lg font-bold text-red-400">{formatCurrency(totalExpenses)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">المعتمدة</div>
+              <div className="text-lg font-bold text-green-400">{formatCurrency(totalApproved)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">قيد المراجعة</div>
+              <div className="text-lg font-bold text-yellow-400">{formatCurrency(totalPending)} د.ع</div>
+            </CardContent>
+          </Card>
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-3">
+              <div className="text-xs text-gray-400 mb-1">العدد</div>
+              <div className="text-lg font-bold text-blue-400">
+                {expenseGroups.reduce((sum: number, group: any) => sum + group.expenses.length, 0)}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Status Filter Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-4 px-4">
+          <button
+            onClick={() => setStatusFilter('all')}
+            className={`px-4 py-2 font-medium text-sm rounded-full whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+              statusFilter === 'all'
+                ? 'bg-primary text-white'
+                : 'bg-gray-800 text-gray-300'
+            }`}
+          >
+            الكل ({statusCounts.all})
+          </button>
+          <button
+            onClick={() => setStatusFilter('pending')}
+            className={`px-4 py-2 font-medium text-sm rounded-full whitespace-nowrap transition-colors relative touch-target min-h-[44px] flex-shrink-0 ${
+              statusFilter === 'pending'
+                ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                : 'bg-gray-800 text-gray-300'
+            }`}
+          >
+            قيد المراجعة ({statusCounts.pending})
+            {statusCounts.pending > 0 && (
+              <span className="absolute -top-1 -right-1 w-2 h-2 bg-yellow-500 rounded-full"></span>
+            )}
+          </button>
+          <button
+            onClick={() => setStatusFilter('approved')}
+            className={`px-4 py-2 font-medium text-sm rounded-full whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+              statusFilter === 'approved'
+                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                : 'bg-gray-800 text-gray-300'
+            }`}
+          >
+            المعتمدة ({statusCounts.approved})
+          </button>
+          <button
+            onClick={() => setStatusFilter('rejected')}
+            className={`px-4 py-2 font-medium text-sm rounded-full whitespace-nowrap transition-colors touch-target min-h-[44px] flex-shrink-0 ${
+              statusFilter === 'rejected'
+                ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                : 'bg-gray-800 text-gray-300'
+            }`}
+          >
+            المرفوضة ({statusCounts.rejected})
+          </button>
+        </div>
+
+        {/* Expense Groups by Building */}
+        {filteredExpenseGroups.length === 0 ? (
+          <Card className="bg-gray-800/60 border-gray-700/50">
+            <CardContent className="p-8 text-center">
+              <DollarSign className="w-16 h-16 mx-auto mb-4 text-gray-500" />
+              <h3 className="text-base font-semibold text-white mb-2">
+                {statusFilter === 'all' ? 'لا توجد مصروفات' : `لا توجد مصروفات ${statusFilter === 'pending' ? 'قيد المراجعة' : statusFilter === 'approved' ? 'معتمدة' : 'مرفوضة'}`}
+              </h3>
+              <p className="text-sm text-gray-400">
+                {statusFilter === 'all' 
+                  ? 'لا توجد مصروفات مسجلة لهذا المحصل'
+                  : 'لا توجد مصروفات تطابق الفلتر المحدد'}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {filteredExpenseGroups.map((group: any) => (
+              <Card key={group.building_id} className="bg-gray-800/60 border-gray-700/50 overflow-hidden">
+                <button
+                  onClick={() => toggleBuilding(group.building_id)}
+                  className="w-full p-4 bg-gray-700/50 hover:bg-gray-700 transition-colors flex items-center justify-between touch-target"
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <Building2 className="w-5 h-5 text-primary flex-shrink-0" />
+                    <div className="text-right flex-1 min-w-0">
+                      <h3 className="font-semibold text-white truncate">{group.building_name_ar}</h3>
+                      <p className="text-xs text-gray-400">
+                        {group.expenses.length} مصروف • {formatCurrency(group.total_amount)} د.ع
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="text-right">
+                      <div className="text-xs text-gray-400">معتمد</div>
+                      <div className="text-sm font-semibold text-green-400">
+                        {formatCurrency(group.approved_amount)}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-gray-400">قيد المراجعة</div>
+                      <div className="text-sm font-semibold text-yellow-400">
+                        {formatCurrency(group.pending_amount)}
+                      </div>
+                    </div>
+                    <span className="text-gray-400 text-lg">
+                      {expandedBuildings.has(group.building_id) ? '▼' : '▶'}
+                    </span>
+                  </div>
+                </button>
+
+                {expandedBuildings.has(group.building_id) && (
+                  <div className="border-t border-gray-700 divide-y divide-gray-700">
+                    {group.expenses.map((expense: ExpenseReceipt) => (
+                      <div 
+                        key={expense.id} 
+                        className={`p-4 transition-colors ${
+                          expense.status === 'pending' 
+                            ? 'bg-yellow-500/10 border-r-4 border-yellow-400' 
+                            : ''
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                {getStatusBadge(expense.status)}
+                                <span className="font-bold text-lg text-white">
+                                  {formatCurrency(expense.amount)} د.ع
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-400 mb-2">
+                                {formatDate(expense.created_at)}
+                              </p>
+                              {expense.description_ar && (
+                                <p className="text-sm text-gray-300 mb-2">{expense.description_ar}</p>
+                              )}
+                              {expense.review_notes && (
+                                <div className="mt-2 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                                  <p className="text-xs font-semibold text-blue-300 mb-1">ملاحظات المراجعة:</p>
+                                  <p className="text-xs text-blue-200">{expense.review_notes}</p>
+                                </div>
+                              )}
+                              {expense.reviewed_at && (
+                                <p className="text-xs text-gray-500 mt-2">
+                                  تمت المراجعة في: {formatDate(expense.reviewed_at)}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 pt-2 border-t border-gray-700">
+                            {expense.status === 'pending' && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  onClick={(e) => handleQuickApprove(expense.id, e)}
+                                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                                  className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs h-10 touch-target"
+                                >
+                                  <CheckCircle className="w-4 h-4 ml-1" />
+                                  موافقة
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={(e) => handleQuickReject(expense.id, e)}
+                                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                                  className="flex-1 bg-red-600 hover:bg-red-700 text-white text-xs h-10 touch-target"
+                                >
+                                  <XCircle className="w-4 h-4 ml-1" />
+                                  رفض
+                                </Button>
+                              </>
+                            )}
+                            {expense.receipt_file_url && (
+                              <Button
+                                onClick={() => {
+                                  const expenseWithCollector: ExpenseReceiptWithCollector = {
+                                    ...expense,
+                                    collector: { id: collectorId, name: '' },
+                                  };
+                                  setSelectedExpense(expenseWithCollector);
+                                }}
+                                variant="outline"
+                                size="sm"
+                                className="h-10 w-10 p-0 border-gray-600 text-gray-300 hover:bg-gray-700 touch-target"
+                                title="عرض التفاصيل"
+                              >
+                                <Eye className="w-5 h-5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Expense Approval Modal */}
+        {selectedExpense && (
+          <ExpenseApprovalModal
+            expense={selectedExpense}
+            collectorId={collectorId}
+            onClose={() => setSelectedExpense(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Desktop Layout
   return (
     <div className="space-y-6">
       {/* Summary Cards */}

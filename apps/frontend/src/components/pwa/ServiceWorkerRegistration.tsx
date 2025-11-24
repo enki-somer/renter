@@ -4,9 +4,18 @@ import { useEffect } from 'react';
 
 export default function ServiceWorkerRegistration() {
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      // Register service worker
-      window.addEventListener('load', () => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+
+    // Only register service worker in production
+    // In development, next-pwa is disabled and sw.js doesn't exist
+    if (process.env.NODE_ENV === 'development') {
+      return;
+    }
+
+    // Register service worker
+    window.addEventListener('load', () => {
         navigator.serviceWorker
           .register('/sw.js')
           .then((registration) => {
@@ -28,17 +37,16 @@ export default function ServiceWorkerRegistration() {
             console.error('Service Worker registration failed:', error);
           });
 
-        // Check if service worker is already controlling the page
-        if (navigator.serviceWorker.controller) {
-          console.log('Service Worker is controlling the page');
-        }
-      });
+      // Check if service worker is already controlling the page
+      if (navigator.serviceWorker.controller) {
+        console.log('Service Worker is controlling the page');
+      }
+    });
 
-      // Listen for service worker controller changes
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        console.log('Service Worker controller changed');
-      });
-    }
+    // Listen for service worker controller changes
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      console.log('Service Worker controller changed');
+    });
   }, []);
 
   return null;

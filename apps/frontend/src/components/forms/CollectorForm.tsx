@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
 import { toast } from 'sonner';
+import { useIsMobile } from '../../hooks/useMediaQuery';
 
 interface CollectorFormProps {
   collector?: Collector;
@@ -18,6 +19,7 @@ interface CollectorFormProps {
 
 export default function CollectorForm({ collector, onClose, onSuccess }: CollectorFormProps) {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const isEditing = !!collector;
 
   const [formData, setFormData] = useState({
@@ -159,24 +161,24 @@ export default function CollectorForm({ collector, onClose, onSuccess }: Collect
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
-        <div className="p-6">
+      <Card className={`w-full ${isMobile ? 'h-full max-h-screen rounded-none' : 'max-w-2xl max-h-[90vh]'} overflow-y-auto bg-white`}>
+        <div className={`${isMobile ? 'h-full flex flex-col' : 'p-6'}`}>
           {/* Header */}
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">
+          <div className={`flex items-center justify-between ${isMobile ? 'p-4 border-b sticky top-0 bg-white z-10' : 'mb-6'}`}>
+            <h2 className={`${isMobile ? 'text-xl' : 'text-2xl'} font-bold text-gray-900`}>
               {isEditing ? 'تعديل المحصل' : 'إضافة محصل جديد'}
             </h2>
             <Button
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="h-8 w-8 p-0"
+              className={`${isMobile ? 'h-10 w-10 touch-target' : 'h-8 w-8'} p-0`}
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className={`${isMobile ? 'flex-1 overflow-y-auto p-4 space-y-4' : 'space-y-6'}`}>
             {/* Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -237,7 +239,7 @@ export default function CollectorForm({ collector, onClose, onSuccess }: Collect
                   value={formData.username}
                   onChange={(e) => handleInputChange('username', e.target.value)}
                   className={`pr-10 ${errors.username ? 'border-red-500' : ''}`}
-                  placeholder="أدخل اسم المستخدم"
+                  placeholder="أدخل اسم المحصل"
                   dir="ltr"
                 />
               </div>
@@ -332,19 +334,20 @@ export default function CollectorForm({ collector, onClose, onSuccess }: Collect
             </div>
 
             {/* Actions */}
-            <div className="flex gap-3 justify-end pt-4 border-t">
+            <div className={`flex gap-3 ${isMobile ? 'flex-col' : 'justify-end'} pt-4 border-t ${isMobile ? 'sticky bottom-0 bg-white pb-4' : ''}`}>
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
                 disabled={isLoading}
+                className={isMobile ? 'w-full touch-target min-h-[44px]' : ''}
               >
                 إلغاء
               </Button>
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-primary hover:bg-primary/90"
+                className={`bg-primary hover:bg-primary/90 ${isMobile ? 'w-full touch-target min-h-[44px]' : ''}`}
               >
                 <Save className="w-4 h-4 ml-2" />
                 {isLoading ? 'جاري الحفظ...' : isEditing ? 'تحديث' : 'إنشاء'}
