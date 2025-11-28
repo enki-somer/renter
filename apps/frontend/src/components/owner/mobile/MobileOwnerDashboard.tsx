@@ -131,7 +131,7 @@ export default function MobileOwnerDashboard({
       </div>
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto mobile-scroll">
+      <div className="flex-1 overflow-y-auto mobile-scroll pb-20 md:pb-24 ios-content-padding">
         <div className="p-4">
           {activeTab === 'overview' && (
             <MobileOwnerOverviewTab 

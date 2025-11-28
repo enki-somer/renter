@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, ChevronDown, ChevronUp, Home, Users, Ruler, Percent, DollarSign, User } from 'lucide-react';
+import { Building2, ChevronDown, ChevronUp, Home, Users, Ruler, Percent, DollarSign, User, Filter } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ownerApi } from '@/lib/api';
@@ -85,8 +85,11 @@ export default function MobileOwnerBuildingsTab({ month, year, onViewUnit, selec
   );
 }
 
+type UnitFilter = 'all' | 'rented' | 'empty';
+
 function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData; onViewUnit: (unit: Unit) => void }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>('all');
   const { building, owner_area_sqm, share_percentage, collectors, total_units, occupied_units, total_income } = buildingData;
 
   const { data: buildingDetails, isLoading: isLoadingDetails } = useQuery({
@@ -94,6 +97,19 @@ function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData
     queryFn: () => ownerApi.getBuildingDetails(building.id),
     enabled: isExpanded,
   });
+
+  // Filter units based on selected filter
+  const filteredUnits = buildingDetails?.units?.filter((unit: Unit) => {
+    const hasRenter = !!(unit as any).renter && !!(unit as any).lease;
+    switch (unitFilter) {
+      case 'rented':
+        return hasRenter;
+      case 'empty':
+        return !hasRenter;
+      default:
+        return true;
+    }
+  }) || [];
 
   return (
     <Card className="bg-gray-800/60 border-gray-700/50">
@@ -180,12 +196,12 @@ function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData
               {collectors.map((collector) => (
                 <div
                   key={collector.id}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-primary/20 border border-primary/30 rounded-lg"
+                  className="flex items-center gap-2 px-3 py-1.5 bg-primary/30 border border-primary/50 rounded-lg backdrop-blur-sm"
                 >
-                  <User className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-xs font-medium text-primary">{collector.name}</span>
+                  <User className="h-3.5 w-3.5 text-gray-300" />
+                  <span className="text-xs font-semibold text-gray-300">{collector.name}</span>
                   {collector.phone && (
-                    <span className="text-xs text-gray-400">({collector.phone})</span>
+                    <span className="text-xs font-medium text-gray-300">({collector.phone})</span>
                   )}
                 </div>
               ))}
@@ -202,9 +218,51 @@ function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData
                 <p className="text-sm text-gray-400 mt-2">جاري تحميل الوحدات...</p>
               </div>
             ) : buildingDetails?.units && buildingDetails.units.length > 0 ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-300 mb-3">الوحدات:</p>
-                {buildingDetails.units.map((unit: Unit) => (
+              <div className="space-y-3">
+                {/* Filter Buttons */}
+                <div className="flex items-center gap-2 mb-3">
+                  <Filter className="h-4 w-4 text-gray-400" />
+                  <div className="flex items-center gap-2 flex-1 overflow-x-auto scrollbar-hide">
+                    <button
+                      onClick={() => setUnitFilter('all')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors touch-target whitespace-nowrap ${
+                        unitFilter === 'all'
+                          ? 'bg-primary text-white'
+                          : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      الكل ({buildingDetails.units.length})
+                    </button>
+                    <button
+                      onClick={() => setUnitFilter('rented')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors touch-target whitespace-nowrap ${
+                        unitFilter === 'rented'
+                          ? 'bg-green-500/20 text-green-400 border border-green-500/50'
+                          : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      مشغولة ({buildingDetails.units.filter((u: Unit) => !!(u as any).renter && !!(u as any).lease).length})
+                    </button>
+                    <button
+                      onClick={() => setUnitFilter('empty')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors touch-target whitespace-nowrap ${
+                        unitFilter === 'empty'
+                          ? 'bg-orange-500/20 text-orange-400 border border-orange-500/50'
+                          : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
+                      }`}
+                    >
+                      فارغة ({buildingDetails.units.filter((u: Unit) => !(u as any).renter || !(u as any).lease).length})
+                    </button>
+                  </div>
+                </div>
+
+                {/* Units List */}
+                {filteredUnits.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-gray-300">
+                      الوحدات ({filteredUnits.length}):
+                    </p>
+                    {filteredUnits.map((unit: Unit) => (
                   <div
                     key={unit.id}
                     onClick={() => onViewUnit(unit)}
@@ -227,7 +285,7 @@ function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData
                       {unit.lease && (
                         <div className="text-left ml-3">
                           <p className="text-xs text-gray-400">الإيجار</p>
-                          <p className="text-sm font-bold text-primary">
+                          <p className="text-sm font-bold text-emerald-400">
                             {formatCurrency(unit.lease.rent_amount)} د.ع
                           </p>
                         </div>
@@ -235,6 +293,19 @@ function BuildingCard({ buildingData, onViewUnit }: { buildingData: BuildingData
                     </div>
                   </div>
                 ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <Filter className="w-12 h-12 text-gray-600 mx-auto mb-2" />
+                    <p className="text-sm text-gray-400">
+                      {unitFilter === 'rented' 
+                        ? 'لا توجد وحدات مشغولة' 
+                        : unitFilter === 'empty'
+                        ? 'لا توجد وحدات فارغة'
+                        : 'لا توجد وحدات'}
+                    </p>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="text-center py-8">

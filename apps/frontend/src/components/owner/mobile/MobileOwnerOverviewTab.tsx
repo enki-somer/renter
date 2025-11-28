@@ -54,6 +54,8 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
   const { data: totalFinancialSummary, isLoading: isLoadingTotalSummary } = useQuery<FinancialSummary>({
     queryKey: ['owner-total-financial-summary', month, year],
     queryFn: () => ownerApi.getTotalFinancialSummary(month, year),
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 
   // Get building-specific financial summary
@@ -61,6 +63,8 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     queryKey: ['owner-financial-summary', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getFinancialSummary(month, year, selectedBuildingId || undefined),
     enabled: !!selectedBuildingId,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 
   // Get dashboard data (filtered by building if selected)

@@ -32,15 +32,29 @@ function OwnerDashboardContent() {
         queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
       });
       
-      // Invalidate relevant queries (will refetch with current selectedBuildingId)
-      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-receipts'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      // Invalidate and refetch relevant queries with exact parameters
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-receipts', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear] }),
+      ]);
       
-      // Wait for new data to be fetched, then calculate increase
+      // Force refetch the financial summary queries
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.refetchQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+      ]);
+      
+      // Wait a bit for queries to complete, then calculate increase
       setTimeout(async () => {
         try {
           const newSummary = await queryClient.fetchQuery({
@@ -55,7 +69,7 @@ function OwnerDashboardContent() {
         } catch (error) {
           console.error('Error calculating increase:', error);
         }
-      }, 1000);
+      }, 500);
       
       // Show toast notification
       toast.success('تم تسجيل دفعة جديدة', {
@@ -64,14 +78,29 @@ function OwnerDashboardContent() {
     });
 
     // Expense approved event
-    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+    const unsubscribeExpenseApproved = on('expense_approved', async (data: any) => {
       console.log('Expense approved:', data);
-      // Invalidate relevant queries (will refetch with current selectedBuildingId)
-      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      // Invalidate and refetch relevant queries with exact parameters
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear] }),
+      ]);
+      
+      // Force refetch the financial summary queries
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.refetchQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+        queryClient.refetchQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear] }),
+      ]);
       
       // Show toast notification
       toast.info('تم اعتماد مصروف', {
@@ -82,8 +111,9 @@ function OwnerDashboardContent() {
     // Expense rejected event
     const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
       console.log('Expense rejected:', data);
-      // Invalidate audit trail only
-      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
+      // Invalidate audit trail with exact parameters
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear, selectedBuildingId] });
+      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear] });
       
       // Show toast notification
       toast.warning('تم رفض مصروف', {
@@ -101,15 +131,29 @@ function OwnerDashboardContent() {
         queryFn: () => ownerApi.getTotalFinancialSummary(selectedMonth, selectedYear),
       });
       
-      // Invalidate relevant queries (will refetch with current selectedBuildingId)
-      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-audit-trail'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-receipts'] });
-      queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts'] });
+      // Invalidate and refetch relevant queries with exact parameters
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-audit-trail', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-receipts', selectedMonth, selectedYear] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', selectedMonth, selectedYear] }),
+      ]);
       
-      // Wait for new data to be fetched, then calculate increase
+      // Force refetch the financial summary queries
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['owner-total-financial-summary', selectedMonth, selectedYear] }),
+        queryClient.refetchQueries({ queryKey: ['owner-financial-summary', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear, selectedBuildingId] }),
+        queryClient.refetchQueries({ queryKey: ['owner-dashboard', selectedMonth, selectedYear] }),
+      ]);
+      
+      // Wait a bit for queries to complete, then calculate increase
       setTimeout(async () => {
         try {
           const newSummary = await queryClient.fetchQuery({
@@ -124,7 +168,7 @@ function OwnerDashboardContent() {
         } catch (error) {
           console.error('Error calculating increase:', error);
         }
-      }, 1000);
+      }, 500);
       
       // Show toast notification
       toast.success('تم تسجيل مجموعة من الإدارة', {
@@ -138,7 +182,7 @@ function OwnerDashboardContent() {
       unsubscribeExpenseRejected();
       unsubscribeAdminCollection();
     };
-  }, [socket, isConnected, on, queryClient, selectedMonth, selectedYear, triggerNetAmountAnimation]);
+  }, [socket, isConnected, on, queryClient, selectedMonth, selectedYear, selectedBuildingId, triggerNetAmountAnimation]);
 
   return (
     <ProtectedRoute allowedRoles={['owner']}>

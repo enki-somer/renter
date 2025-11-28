@@ -6,6 +6,9 @@ import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import path from 'path';
+import http from 'http';
+import { Server } from 'socket.io';
+import { initializeSocketIO } from './utils/socket';
 
 // Import database connection and services
 import pool from './config/database';
@@ -22,6 +25,33 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Create HTTP server
+const server = http.createServer(app);
+
+// Initialize Socket.IO server
+const io = new Server(server, {
+  cors: {
+    origin: process.env.NODE_ENV === 'production' 
+      ? (process.env.FRONTEND_URL || 'http://localhost:3000')
+      : true,
+    credentials: true,
+    methods: ['GET', 'POST'],
+  },
+  transports: ['polling', 'websocket'],
+});
+
+// Initialize socket utility with the io instance
+initializeSocketIO(io);
+
+// Socket.IO connection handling
+io.on('connection', (socket) => {
+  console.log('Socket client connected:', socket.id);
+
+  socket.on('disconnect', () => {
+    console.log('Socket client disconnected:', socket.id);
+  });
+});
 
 // Security middleware
 app.use(helmet());
@@ -131,10 +161,11 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 });
 
 // Start server
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
+  console.log(`🔌 Socket.IO server initialized`);
 });
 
 export default app;

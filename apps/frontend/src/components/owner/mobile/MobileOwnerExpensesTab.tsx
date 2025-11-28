@@ -3,10 +3,11 @@
 import { DollarSign, Calendar, Building2, FileText, CheckCircle, XCircle, Clock, Printer, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ownerApi } from '@/lib/api';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import OwnerExpenseReceiptPrint from './OwnerExpenseReceiptPrint';
+import { useSocket } from '@/hooks/useSocket';
 
 interface MobileOwnerExpensesTabProps {
   month: number;
@@ -31,12 +32,77 @@ interface ExpenseReceipt {
 
 export default function MobileOwnerExpensesTab({ month, year, selectedBuildingId }: MobileOwnerExpensesTabProps) {
   const [selectedExpense, setSelectedExpense] = useState<ExpenseReceipt | null>(null);
+  const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
 
   const { data: expenses = [], isLoading } = useQuery<ExpenseReceipt[]>({
     queryKey: ['owner-expense-receipts', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getExpenseReceipts(month, year, selectedBuildingId || undefined),
     enabled: !!selectedBuildingId,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
+
+  // Set up socket listeners for real-time expense updates
+  useEffect(() => {
+    if (!socket || !isConnected || !selectedBuildingId) return;
+
+    // Expense created event - show immediately regardless of status
+    const unsubscribeExpenseCreated = on('expense_created', (data: any) => {
+      console.log('Expense created:', data);
+      // Only invalidate if it's for the selected building
+      // Also handle expenses without building_id (building_id will be null)
+      if (data.building_id === selectedBuildingId || data.building_id === null) {
+        queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] });
+        queryClient.refetchQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] });
+      }
+    });
+
+    // Expense approved event - update status and financial summary
+    const unsubscribeExpenseApproved = on('expense_approved', async (data: any) => {
+      console.log('Expense approved:', data);
+      // Only invalidate if it's for the selected building
+      // Also handle expenses without building_id (building_id will be null)
+      if (data.building_id === selectedBuildingId || data.building_id === null) {
+        // Invalidate and refetch expenses
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', month, year] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-financial-summary', month, year, selectedBuildingId] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-total-financial-summary', month, year] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-dashboard', month, year, selectedBuildingId] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-dashboard', month, year] }),
+        ]);
+        
+        // Force refetch financial summary to update profit
+        await Promise.all([
+          queryClient.refetchQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] }),
+          queryClient.refetchQueries({ queryKey: ['owner-total-financial-summary', month, year] }),
+          queryClient.refetchQueries({ queryKey: ['owner-financial-summary', month, year, selectedBuildingId] }),
+        ]);
+      }
+    });
+
+    // Expense rejected event - update status
+    const unsubscribeExpenseRejected = on('expense_rejected', async (data: any) => {
+      console.log('Expense rejected:', data);
+      // Only invalidate if it's for the selected building
+      // Also handle expenses without building_id (building_id will be null)
+      if (data.building_id === selectedBuildingId || data.building_id === null) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] }),
+          queryClient.invalidateQueries({ queryKey: ['owner-expense-receipts', month, year] }),
+        ]);
+        await queryClient.refetchQueries({ queryKey: ['owner-expense-receipts', month, year, selectedBuildingId] });
+      }
+    });
+
+    return () => {
+      unsubscribeExpenseCreated();
+      unsubscribeExpenseApproved();
+      unsubscribeExpenseRejected();
+    };
+  }, [socket, isConnected, on, queryClient, month, year, selectedBuildingId]);
 
   if (!selectedBuildingId) {
     return (

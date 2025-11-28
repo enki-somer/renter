@@ -16,6 +16,11 @@ interface Receipt {
   collector_name?: string;
   payment_type?: string;
   payment_type_ar?: string;
+  receipt_data?: {
+    period_month?: number;
+    period_year?: number;
+    notes?: string;
+  };
 }
 
 interface OwnerCollectionReceiptPrintProps {
@@ -97,6 +102,14 @@ const formatDate = (dateString: string) => {
     month: 'long',
     day: 'numeric',
   });
+};
+
+const getMonthName = (month: number): string => {
+  const months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+  return months[month - 1] || '';
 };
 
 export default function OwnerCollectionReceiptPrint({
@@ -191,6 +204,14 @@ export default function OwnerCollectionReceiptPrint({
               <p className="text-xs font-bold text-black">تفاصيل الدفع</p>
             </div>
             <div className="text-xs text-black space-y-2">
+              {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+                <div className="flex justify-between">
+                  <span className="font-bold">الفترة:</span>
+                  <span className="font-medium">
+                    {getMonthName(receipt.receipt_data.period_month)} {receipt.receipt_data.period_year}
+                  </span>
+                </div>
+              )}
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
                   <span className="font-bold">المبلغ المحصل:</span>
@@ -204,6 +225,12 @@ export default function OwnerCollectionReceiptPrint({
                 <div className="flex justify-between">
                   <span>طريقة الدفع:</span>
                   <span className="font-medium">{receipt.payment_type_ar}</span>
+                </div>
+              )}
+              {receipt.receipt_data?.notes && (
+                <div className="mt-2 pt-2 border-t border-black">
+                  <p className="font-bold mb-1">ملاحظات:</p>
+                  <p className="text-xs">{receipt.receipt_data.notes}</p>
                 </div>
               )}
             </div>
@@ -223,4 +250,5 @@ export default function OwnerCollectionReceiptPrint({
     </div>
   );
 }
+
 

@@ -16,7 +16,7 @@ interface MobileOwnerUnitDetailsProps {
 }
 
 function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('ar-IQ', {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'IQD',
     minimumFractionDigits: 0,
@@ -221,7 +221,7 @@ export default function MobileOwnerUnitDetails({ unit, isOpen, onClose }: Mobile
                             {receipt.issued_date ? formatDate(receipt.issued_date) : ''}
                           </p>
                         </div>
-                        <p className="font-bold text-primary">
+                        <p className="font-bold text-green-400">
                           {formatCurrency(receipt.amount)}
                         </p>
                       </div>

@@ -1,12 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { collectorApi } from '../../lib/api';
 import { Card, CardContent } from '../ui/card';
 import { Receipt, DollarSign, Clock, CheckCircle, XCircle, Building2, User } from 'lucide-react';
 import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
 import { CollectorActivity } from '../../types';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useSocket } from '../../hooks/useSocket';
 
 interface CollectorActivityLogProps {
   collectorId: string;
@@ -20,10 +22,60 @@ export default function CollectorActivityLog({
   year,
 }: CollectorActivityLogProps) {
   const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
   const { data: activities = [], isLoading } = useQuery<CollectorActivity[]>({
     queryKey: ['collector-activities', collectorId, month, year],
     queryFn: () => collectorApi.getCollectorActivities(collectorId, month, year),
   });
+
+  // Set up socket listeners for real-time activity updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Payment recorded event
+    const unsubscribePayment = on('payment_recorded', (data: any) => {
+      console.log('Payment recorded:', data);
+      // Only invalidate if it's for this collector and matches the month/year
+      if (data.collector_id === collectorId && data.month === month && data.year === year) {
+        queryClient.invalidateQueries({ queryKey: ['collector-activities', collectorId, month, year] });
+      }
+    });
+
+    // Expense created event
+    const unsubscribeExpenseCreated = on('expense_created', (data: any) => {
+      console.log('Expense created:', data);
+      // Only invalidate if it's for this collector
+      if (data.collector_id === collectorId) {
+        queryClient.invalidateQueries({ queryKey: ['collector-activities', collectorId, month, year] });
+      }
+    });
+
+    // Expense approved event
+    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+      console.log('Expense approved:', data);
+      // Only invalidate if it's for this collector
+      if (data.collector_id === collectorId) {
+        queryClient.invalidateQueries({ queryKey: ['collector-activities', collectorId, month, year] });
+      }
+    });
+
+    // Expense rejected event
+    const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
+      console.log('Expense rejected:', data);
+      // Only invalidate if it's for this collector
+      if (data.collector_id === collectorId) {
+        queryClient.invalidateQueries({ queryKey: ['collector-activities', collectorId, month, year] });
+      }
+    });
+
+    return () => {
+      unsubscribePayment();
+      unsubscribeExpenseCreated();
+      unsubscribeExpenseApproved();
+      unsubscribeExpenseRejected();
+    };
+  }, [socket, isConnected, on, queryClient, collectorId, month, year]);
 
   const formatCurrency = (amount: number | undefined): string => {
     if (amount === undefined || amount === null) return '0';

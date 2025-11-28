@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ExpenseService } from '../services/expense.service';
 import { DatabaseService } from '../services/database.service';
 import { ApiResponse, UpdateExpenseStatusRequest } from '../types';
+import { emitSocketEvent } from '../utils/socket';
 
 export class ExpenseController {
   /**
@@ -238,6 +239,40 @@ export class ExpenseController {
         req.user.id,
         review_notes
       );
+
+      // Get full expense data with collector info for socket event
+      const expenseWithCollector = await ExpenseService.getExpenseById(id);
+
+      // Emit socket event for expense approval/rejection
+      if (status === 'approved') {
+        emitSocketEvent('expense_approved', {
+          id: expense.id,
+          collector_id: expense.collector_id,
+          building_id: expense.building_id,
+          amount: expense.amount,
+          description: expense.description,
+          description_ar: expense.description_ar,
+          status: expense.status,
+          reviewed_by: expense.reviewed_by,
+          reviewed_at: expense.reviewed_at,
+          review_notes: expense.review_notes,
+          collector: expenseWithCollector?.collector,
+        });
+      } else {
+        emitSocketEvent('expense_rejected', {
+          id: expense.id,
+          collector_id: expense.collector_id,
+          building_id: expense.building_id,
+          amount: expense.amount,
+          description: expense.description,
+          description_ar: expense.description_ar,
+          status: expense.status,
+          reviewed_by: expense.reviewed_by,
+          reviewed_at: expense.reviewed_at,
+          review_notes: expense.review_notes,
+          collector: expenseWithCollector?.collector,
+        });
+      }
 
       const response: ApiResponse = {
         success: true,

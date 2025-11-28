@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { collectorApi, expenseApi } from '../../lib/api';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -12,6 +12,8 @@ import ExpenseApprovalModal from './ExpenseApprovalModal';
 import { toast } from 'sonner';
 import { useMutation } from '@tanstack/react-query';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useSocket } from '../../hooks/useSocket';
+import { useAuth } from '../../hooks/useAuth';
 
 interface CollectorExpensesTabProps {
   collectorId: string;
@@ -22,6 +24,9 @@ type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 export default function CollectorExpensesTab({ collectorId }: CollectorExpensesTabProps) {
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [expandedBuildings, setExpandedBuildings] = useState<Set<string>>(new Set());
   const [selectedExpense, setSelectedExpense] = useState<ExpenseReceiptWithCollector | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -30,6 +35,50 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
     queryKey: ['collector-expenses', collectorId],
     queryFn: () => collectorApi.getCollectorExpenses(collectorId),
   });
+
+  // Set up socket listeners for real-time expense updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Expense created event
+    const unsubscribeExpenseCreated = on('expense_created', (data: any) => {
+      console.log('Expense created:', data);
+      // If admin, invalidate for the collector in the event data
+      // If not admin, only invalidate if it's for this collector
+      if (isAdmin || data.collector_id === collectorId) {
+        const targetCollectorId = isAdmin ? data.collector_id : collectorId;
+        queryClient.invalidateQueries({ queryKey: ['collector-expenses', targetCollectorId] });
+      }
+    });
+
+    // Expense approved event
+    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+      console.log('Expense approved:', data);
+      // If admin, invalidate for the collector in the event data
+      // If not admin, only invalidate if it's for this collector
+      if (isAdmin || data.collector_id === collectorId) {
+        const targetCollectorId = isAdmin ? data.collector_id : collectorId;
+        queryClient.invalidateQueries({ queryKey: ['collector-expenses', targetCollectorId] });
+      }
+    });
+
+    // Expense rejected event
+    const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
+      console.log('Expense rejected:', data);
+      // If admin, invalidate for the collector in the event data
+      // If not admin, only invalidate if it's for this collector
+      if (isAdmin || data.collector_id === collectorId) {
+        const targetCollectorId = isAdmin ? data.collector_id : collectorId;
+        queryClient.invalidateQueries({ queryKey: ['collector-expenses', targetCollectorId] });
+      }
+    });
+
+    return () => {
+      unsubscribeExpenseCreated();
+      unsubscribeExpenseApproved();
+      unsubscribeExpenseRejected();
+    };
+  }, [socket, isConnected, on, queryClient, collectorId, isAdmin]);
 
   const formatCurrency = (amount: number | undefined): string => {
     if (amount === undefined || amount === null) return '0';

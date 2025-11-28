@@ -1,12 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { collectorApi } from '../../lib/api';
 import { Card, CardContent } from '../ui/card';
 import { Building2, DollarSign, TrendingUp, TrendingDown, CheckCircle } from 'lucide-react';
 import { FullPageLoading } from '../ui/UnifiedLoadingSystem';
 import { BuildingStats } from '../../types';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useSocket } from '../../hooks/useSocket';
 
 interface CollectorBuildingsTabProps {
   collectorId: string;
@@ -20,10 +22,51 @@ export default function CollectorBuildingsTab({
   year,
 }: CollectorBuildingsTabProps) {
   const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
   const { data: buildingStats = [], isLoading } = useQuery<BuildingStats[]>({
     queryKey: ['collector-building-stats', collectorId, month, year],
     queryFn: () => collectorApi.getCollectorBuildingStats(collectorId, month, year),
   });
+
+  // Set up socket listeners for real-time updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Payment recorded event
+    const unsubscribePayment = on('payment_recorded', (data: any) => {
+      console.log('Payment recorded:', data);
+      // Only invalidate if it's for this collector and matches the month/year
+      if (data.collector_id === collectorId && data.month === month && data.year === year) {
+        queryClient.invalidateQueries({ queryKey: ['collector-building-stats', collectorId, month, year] });
+      }
+    });
+
+    // Expense approved event (affects building stats)
+    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+      console.log('Expense approved:', data);
+      // Only invalidate if it's for this collector
+      if (data.collector_id === collectorId) {
+        queryClient.invalidateQueries({ queryKey: ['collector-building-stats', collectorId, month, year] });
+      }
+    });
+
+    // Lease created event (new tenant added)
+    const unsubscribeLeaseCreated = on('lease_created', (data: any) => {
+      console.log('Lease created:', data);
+      // Check if this lease is for a building managed by this collector
+      if (data.collector_ids && data.collector_ids.includes(collectorId)) {
+        queryClient.invalidateQueries({ queryKey: ['collector-building-stats', collectorId, month, year] });
+        queryClient.invalidateQueries({ queryKey: ['collector-dashboard', collectorId, month, year] });
+      }
+    });
+
+    return () => {
+      unsubscribePayment();
+      unsubscribeExpenseApproved();
+      unsubscribeLeaseCreated();
+    };
+  }, [socket, isConnected, on, queryClient, collectorId, month, year]);
 
   const formatCurrency = (amount: number | undefined): string => {
     if (amount === undefined || amount === null) return '0';

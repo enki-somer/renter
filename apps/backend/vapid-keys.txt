@@ -1,0 +1,6 @@
+
+# VAPID Keys for Web Push Notifications
+# Generate new keys with: npm run generate-vapid-keys
+VAPID_PUBLIC_KEY=BGaLR1DJptOvNmY6dFgrC7tiwe5gpDNpD7lCvnnBMhxkHbkkymFvnyUjaLlGX4l7__D53EG8FfEe5L2uYvAixKQ
+VAPID_PRIVATE_KEY=2pChZc3oNubr6iRZqmzxSmCJdtrTDf2vJwJfGgw73Bg
+VAPID_SUBJECT=mailto:admin@example.com

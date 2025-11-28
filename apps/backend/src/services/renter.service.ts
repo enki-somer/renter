@@ -1,6 +1,7 @@
 import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
 import { WhatsAppService } from './whatsapp.service';
+import { emitSocketEvent } from '../utils/socket';
 import {
   Renter,
   RenterResponse,
@@ -322,6 +323,71 @@ export class RenterService {
     } catch (error) {
       console.error('Error sending WhatsApp welcome message:', error);
       // Don't fail the lease creation if WhatsApp fails
+    }
+
+    // Emit socket event for lease creation (non-blocking)
+    try {
+      // Get unit and building information
+      const unitQuery = `
+        SELECT u.building_id, b.name_ar as building_name_ar, u.unit_number
+        FROM units u
+        JOIN buildings b ON b.id = u.building_id
+        WHERE u.id = $1
+      `;
+      const unitResult = await DatabaseService.query(unitQuery, [data.unit_id]);
+      
+      if (unitResult.rows.length > 0) {
+        const unit = unitResult.rows[0];
+        const buildingId = unit.building_id;
+        
+        // Get collector IDs for this building
+        const collectorQuery = `
+          SELECT collector_id
+          FROM collector_buildings
+          WHERE building_id = $1
+        `;
+        const collectorResult = await DatabaseService.query(collectorQuery, [buildingId]);
+        const collectorIds = collectorResult.rows.map(row => row.collector_id);
+        
+        // Get renter information
+        const renterQuery = `
+          SELECT name, phone
+          FROM renters
+          WHERE id = $1
+        `;
+        const renterResult = await DatabaseService.query(renterQuery, [data.renter_id]);
+        const renter = renterResult.rows.length > 0 ? renterResult.rows[0] : null;
+        
+        // Emit socket event
+        emitSocketEvent('lease_created', {
+          lease_id: newLease.id,
+          unit_id: data.unit_id,
+          building_id: buildingId,
+          building_name_ar: unit.building_name_ar,
+          unit_number: unit.unit_number,
+          renter_id: data.renter_id,
+          renter_name: renter?.name || null,
+          renter_phone: renter?.phone || null,
+          collector_ids: collectorIds,
+          rent_amount: parseFloat(newLease.rent_amount.toString()),
+          rent_type: newLease.rent_type,
+          rent_type_ar: newLease.rent_type_ar,
+          lease_start_date: typeof newLease.lease_start_date === 'string' 
+            ? newLease.lease_start_date 
+            : (newLease.lease_start_date as Date).toISOString(),
+          lease_end_date: newLease.lease_end_date 
+            ? (typeof newLease.lease_end_date === 'string' 
+                ? newLease.lease_end_date 
+                : (newLease.lease_end_date as Date).toISOString())
+            : null,
+          created_at: typeof newLease.created_at === 'string' 
+            ? newLease.created_at 
+            : (newLease.created_at as Date).toISOString(),
+        });
+      }
+    } catch (error) {
+      console.error('Error emitting lease_created socket event:', error);
+      // Don't fail the lease creation if socket emission fails
     }
 
     return newLease;

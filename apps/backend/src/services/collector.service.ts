@@ -853,9 +853,9 @@ export class CollectorService {
       LEFT JOIN floors f ON f.id = u.floor_id
       LEFT JOIN renters ren ON ren.id = l.renter_id
       WHERE p.collector_id = $1
-        AND EXTRACT(MONTH FROM r.issued_date) = $2
-        AND EXTRACT(YEAR FROM r.issued_date) = $3
-      ORDER BY r.issued_date DESC
+        AND EXTRACT(MONTH FROM p.period_start) = $2
+        AND EXTRACT(YEAR FROM p.period_start) = $3
+      ORDER BY p.period_start DESC, r.issued_date DESC
     `;
 
     const result = await DatabaseService.query(query, [collectorId, targetMonth, targetYear]);
@@ -924,8 +924,8 @@ export class CollectorService {
       LEFT JOIN floors f ON f.id = u.floor_id
       LEFT JOIN renters ren ON ren.id = l.renter_id
       LEFT JOIN users c ON c.id = p.collector_id
-      WHERE EXTRACT(MONTH FROM r.issued_date) = $1
-        AND EXTRACT(YEAR FROM r.issued_date) = $2
+      WHERE EXTRACT(MONTH FROM p.period_start) = $1
+        AND EXTRACT(YEAR FROM p.period_start) = $2
     `;
 
     const params: any[] = [targetMonth, targetYear];
@@ -935,7 +935,7 @@ export class CollectorService {
       params.push(collectorId);
     }
 
-    query += ` ORDER BY r.issued_date DESC`;
+    query += ` ORDER BY p.period_start DESC, r.issued_date DESC`;
 
     const result = await DatabaseService.query(query, params);
     return result.rows;

@@ -999,6 +999,75 @@ body {
   .swiping .swipe-indicator {
     opacity: 1;
   }
+  
+  /* iOS Glassmorphism Bottom Navigation */
+  .ios-bottom-nav {
+    /* Ensure it stays above content but allows scrolling underneath */
+    pointer-events: none;
+  }
+  
+  .ios-bottom-nav > * {
+    pointer-events: auto;
+  }
+  
+  .ios-glass-backdrop {
+    background: linear-gradient(
+      to top,
+      rgba(17, 24, 39, 0.8) 0%,
+      rgba(17, 24, 39, 0.6) 50%,
+      rgba(17, 24, 39, 0.4) 100%
+    );
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 
+      0 -4px 32px rgba(0, 0, 0, 0.4),
+      0 -2px 8px rgba(0, 0, 0, 0.2),
+      0 -1px 0 rgba(255, 255, 255, 0.08) inset;
+  }
+  
+  /* Slow pulse animation for active indicator */
+  @keyframes pulse-slow {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.7;
+    }
+  }
+  
+  .animate-pulse-slow {
+    animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  
+  /* Content padding to prevent overlap with bottom nav on iOS */
+  .ios-content-padding {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+  
+  /* Fallback for non-iOS devices */
+  .non-ios-fallback {
+    display: block;
+  }
+  
+  @supports (-webkit-touch-callout: none) {
+    .non-ios-fallback {
+      display: none;
+    }
+  }
+}
+
+/* Non-iOS fallback styles */
+@supports not (-webkit-touch-callout: none) {
+  .ios-bottom-nav {
+    background: rgba(17, 24, 39, 0.95);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(55, 65, 81, 0.5);
+  }
+  
+  .ios-glass-backdrop {
+    display: none;
+  }
 }
 
 /* Field-optimized FAB */

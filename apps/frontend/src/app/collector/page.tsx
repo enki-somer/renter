@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collectorApi } from '@/lib/api';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
@@ -19,6 +19,7 @@ import ReceiptsModal from '@/components/collector/ReceiptsModal';
 import ExpenseUploadModal from '@/components/collector/ExpenseUploadModal';
 import ExpenseList from '@/components/collector/ExpenseList';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
+import { useSocket } from '@/hooks/useSocket';
 
 const formatCurrency = (amount: number | undefined): string => {
   if (amount === undefined || amount === null) return '0';
@@ -117,6 +118,7 @@ const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' |
 export default function CollectorCollectionPage() {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
+  const { socket, isConnected, on } = useSocket();
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
@@ -135,6 +137,66 @@ export default function CollectorCollectionPage() {
     queryFn: () => collectorApi.getMyDashboard(selectedMonth, selectedYear),
     refetchOnWindowFocus: true,
   });
+
+  // Set up socket listeners for real-time updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Payment recorded event
+    const unsubscribePayment = on('payment_recorded', (data: any) => {
+      console.log('Payment recorded:', data);
+      // Invalidate collector dashboard queries
+      queryClient.invalidateQueries({ queryKey: ['collector-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-receipts'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-building-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
+    });
+
+    // Expense created event
+    const unsubscribeExpenseCreated = on('expense_created', (data: any) => {
+      console.log('Expense created:', data);
+      // Invalidate expense-related queries
+      queryClient.invalidateQueries({ queryKey: ['collector-expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-building-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
+    });
+
+    // Expense approved event
+    const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
+      console.log('Expense approved:', data);
+      // Invalidate expense-related queries
+      queryClient.invalidateQueries({ queryKey: ['collector-expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-building-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
+    });
+
+    // Expense rejected event
+    const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
+      console.log('Expense rejected:', data);
+      // Invalidate expense-related queries
+      queryClient.invalidateQueries({ queryKey: ['collector-expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
+    });
+
+    // Lease created event - invalidate dashboard to show new tenant
+    const unsubscribeLeaseCreated = on('lease_created', (data: any) => {
+      console.log('Lease created:', data);
+      // Check if this lease is for a building managed by this collector
+      // The event includes collector_ids array, but we'll invalidate for all collectors
+      // since we don't have the current collector ID in this component context
+      // The query will filter appropriately on the backend
+      queryClient.invalidateQueries({ queryKey: ['collector-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['collector-building-stats'] });
+    });
+
+    return () => {
+      unsubscribePayment();
+      unsubscribeExpenseCreated();
+      unsubscribeExpenseApproved();
+      unsubscribeExpenseRejected();
+      unsubscribeLeaseCreated();
+    };
+  }, [socket, isConnected, on, queryClient]);
 
   // Get unique buildings for filter
   const buildings = useMemo(() => {

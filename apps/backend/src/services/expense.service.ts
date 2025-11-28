@@ -2,6 +2,7 @@ import { DatabaseService } from './database.service';
 import { ExpenseReceipt, ExpenseReceiptWithCollector } from '../types';
 import path from 'path';
 import fs from 'fs/promises';
+import { emitSocketEvent } from '../utils/socket';
 
 export class ExpenseService {
   // Use environment variable for upload directory, fallback to default
@@ -73,7 +74,21 @@ export class ExpenseService {
       receiptFileUrl,
     ]);
 
-    return result.rows[0];
+    const expense = result.rows[0];
+
+    // Emit socket event for expense creation
+    emitSocketEvent('expense_created', {
+      id: expense.id,
+      collector_id: expense.collector_id,
+      building_id: expense.building_id,
+      amount: expense.amount,
+      description: expense.description,
+      description_ar: expense.description_ar,
+      status: expense.status,
+      created_at: expense.created_at,
+    });
+
+    return expense;
   }
 
   /**

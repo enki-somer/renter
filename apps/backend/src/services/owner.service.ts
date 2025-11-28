@@ -1093,9 +1093,10 @@ export class OwnerService {
       INNER JOIN buildings b ON b.id = u.building_id
       LEFT JOIN renters r ON r.id = l.renter_id
       WHERE u.building_id = ANY($1::uuid[])
-        AND EXTRACT(MONTH FROM pt.transaction_date) = $2
-        AND EXTRACT(YEAR FROM pt.transaction_date) = $3
-        AND p.status IN ('paid', 'partial')
+        AND EXTRACT(MONTH FROM p.period_start) = $2
+        AND EXTRACT(YEAR FROM p.period_start) = $3
+        AND p.status IN ('paid', 'partial', 'partial_overdue')
+        AND p.paid_amount > 0
       ORDER BY pt.transaction_date DESC
     `;
 
@@ -1145,9 +1146,10 @@ export class OwnerService {
       INNER JOIN buildings b ON b.id = u.building_id
       LEFT JOIN renters r ON r.id = l.renter_id
       WHERE u.building_id = ANY($1::uuid[])
-        AND EXTRACT(MONTH FROM p.payment_date) = $2
-        AND EXTRACT(YEAR FROM p.payment_date) = $3
-        AND p.status IN ('paid', 'partial')
+        AND EXTRACT(MONTH FROM p.period_start) = $2
+        AND EXTRACT(YEAR FROM p.period_start) = $3
+        AND p.status IN ('paid', 'partial', 'partial_overdue')
+        AND p.paid_amount > 0
         AND (p.collector_id IS NULL OR NOT EXISTS (
           SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
         ))
@@ -1294,15 +1296,19 @@ export class OwnerService {
       if (buildingTotalArea > 0) {
         const buildingCollectionsQuery = `
           SELECT 
-            COALESCE(SUM(pt.amount), 0) as building_collections
-          FROM payment_transactions pt
-          INNER JOIN payments p ON p.id = pt.payment_id
+            COALESCE(SUM(p.paid_amount), 0) as building_collections
+          FROM payments p
           INNER JOIN leases l ON l.id = p.lease_id
           INNER JOIN units u ON u.id = l.unit_id
           WHERE u.building_id = $1
-            AND p.status IN ('paid', 'partial')
-            AND EXTRACT(MONTH FROM pt.transaction_date) = $2
-            AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+            AND p.status IN ('paid', 'partial', 'partial_overdue')
+            AND p.paid_amount > 0
+            AND EXTRACT(MONTH FROM p.period_start) = $2
+            AND EXTRACT(YEAR FROM p.period_start) = $3
+            AND p.collector_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
+            )
         `;
         const buildingCollectionsResult = await DatabaseService.query<{ building_collections: string }>(
           buildingCollectionsQuery,
@@ -1318,9 +1324,10 @@ export class OwnerService {
           INNER JOIN leases l ON l.id = p.lease_id
           INNER JOIN units u ON u.id = l.unit_id
           WHERE u.building_id = $1
-            AND p.status IN ('paid', 'partial')
-            AND EXTRACT(MONTH FROM p.payment_date) = $2
-            AND EXTRACT(YEAR FROM p.payment_date) = $3
+            AND p.status IN ('paid', 'partial', 'partial_overdue')
+            AND p.paid_amount > 0
+            AND EXTRACT(MONTH FROM p.period_start) = $2
+            AND EXTRACT(YEAR FROM p.period_start) = $3
             AND (p.collector_id IS NULL OR NOT EXISTS (
               SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
             ))
@@ -1372,6 +1379,64 @@ export class OwnerService {
             buildingTotalArea
           );
           totalExpensesShare += ownerShare;
+        }
+      }
+    }
+
+    // Handle expenses without building_id (legacy expenses)
+    // These should be distributed across collector's buildings proportionally
+    const expensesWithoutBuildingQuery = `
+      SELECT 
+        er.collector_id,
+        COALESCE(SUM(er.amount), 0) as collector_expenses
+      FROM expense_receipts er
+      INNER JOIN collector_buildings cb ON cb.collector_id = er.collector_id
+      WHERE cb.building_id = ANY($1::uuid[])
+        AND er.status = 'approved'
+        AND er.building_id IS NULL
+        AND EXTRACT(MONTH FROM er.created_at) = $2
+        AND EXTRACT(YEAR FROM er.created_at) = $3
+      GROUP BY er.collector_id
+    `;
+
+    const expensesWithoutBuildingResult = await DatabaseService.query<{ collector_id: string; collector_expenses: string }>(
+      expensesWithoutBuildingQuery,
+      [buildingIds, targetMonth, targetYear]
+    );
+
+    // For each collector, distribute expenses across their buildings proportionally
+    for (const expenseRow of expensesWithoutBuildingResult.rows) {
+      // Get buildings for this collector that are owned by this owner
+      const collectorBuildingsQuery = `
+        SELECT 
+          cb.building_id,
+          b.total_area_sqm
+        FROM collector_buildings cb
+        INNER JOIN buildings b ON b.id = cb.building_id
+        WHERE cb.collector_id = $1
+          AND cb.building_id = ANY($2::uuid[])
+      `;
+      const collectorBuildingsResult = await DatabaseService.query<{ building_id: string; total_area_sqm: number }>(
+        collectorBuildingsQuery,
+        [expenseRow.collector_id, buildingIds]
+      );
+
+      const totalArea = collectorBuildingsResult.rows.reduce((sum, b) => sum + Number(b.total_area_sqm || 0), 0);
+      const collectorExpenses = parseFloat(expenseRow.collector_expenses || '0');
+
+      if (totalArea > 0) {
+        for (const buildingRow of collectorBuildingsResult.rows) {
+          const ob = ownerBuildings.find(o => o.building.id === buildingRow.building_id);
+          if (ob) {
+            const buildingArea = Number(buildingRow.total_area_sqm) || 0;
+            const buildingExpenseShare = (collectorExpenses * buildingArea) / totalArea;
+            const ownerShare = this.calculateOwnerShareFromExpense(
+              buildingExpenseShare,
+              ob.owner_area_sqm,
+              Number(ob.building.total_area_sqm) || 0
+            );
+            totalExpensesShare += ownerShare;
+          }
         }
       }
     }
@@ -1451,9 +1516,9 @@ export class OwnerService {
       LEFT JOIN floors f ON f.id = u.floor_id
       LEFT JOIN renters ren ON ren.id = l.renter_id
       WHERE u.building_id = ANY($1::uuid[])
-        AND EXTRACT(MONTH FROM r.issued_date) = $2
-        AND EXTRACT(YEAR FROM r.issued_date) = $3
-      ORDER BY r.issued_date DESC
+        AND EXTRACT(MONTH FROM p.period_start) = $2
+        AND EXTRACT(YEAR FROM p.period_start) = $3
+      ORDER BY p.period_start DESC, r.issued_date DESC
     `;
 
     const result = await DatabaseService.query(query, [buildingIds, targetMonth, targetYear]);
@@ -1502,7 +1567,8 @@ export class OwnerService {
     const targetMonth = month || now.getMonth() + 1;
     const targetYear = year || now.getFullYear();
 
-    const query = `
+    // Query for expenses with building_id
+    const queryWithBuilding = `
       SELECT 
         er.id,
         er.amount,
@@ -1512,7 +1578,9 @@ export class OwnerService {
         er.status,
         er.created_at,
         er.reviewed_at,
+        er.review_notes,
         er.building_id,
+        er.collector_id,
         b.name_ar as building_name_ar,
         b.name as building_name,
         u.name as collector_name,
@@ -1521,22 +1589,54 @@ export class OwnerService {
       LEFT JOIN buildings b ON b.id = er.building_id
       LEFT JOIN users u ON u.id = er.collector_id
       WHERE er.building_id = ANY($1::uuid[])
-        AND er.status IN ('approved', 'rejected')
+        AND er.status IN ('approved', 'rejected', 'pending')
         AND EXTRACT(MONTH FROM er.created_at) = $2
         AND EXTRACT(YEAR FROM er.created_at) = $3
-      ORDER BY er.created_at DESC
     `;
 
-    const result = await DatabaseService.query(query, [buildingIds, targetMonth, targetYear]);
-    
+    // Query for expenses without building_id from collectors working on owner's buildings
+    const queryWithoutBuilding = `
+      SELECT DISTINCT
+        er.id,
+        er.amount,
+        er.description,
+        er.description_ar,
+        er.receipt_file_url,
+        er.status,
+        er.created_at,
+        er.reviewed_at,
+        er.review_notes,
+        cb.building_id,
+        er.collector_id,
+        b.name_ar as building_name_ar,
+        b.name as building_name,
+        u.name as collector_name,
+        u.phone as collector_phone
+      FROM expense_receipts er
+      INNER JOIN collector_buildings cb ON cb.collector_id = er.collector_id
+      LEFT JOIN buildings b ON b.id = cb.building_id
+      LEFT JOIN users u ON u.id = er.collector_id
+      WHERE cb.building_id = ANY($1::uuid[])
+        AND er.building_id IS NULL
+        AND er.status IN ('approved', 'rejected', 'pending')
+        AND EXTRACT(MONTH FROM er.created_at) = $2
+        AND EXTRACT(YEAR FROM er.created_at) = $3
+    `;
+
+    // Execute both queries
+    const [resultWithBuilding, resultWithoutBuilding] = await Promise.all([
+      DatabaseService.query(queryWithBuilding, [buildingIds, targetMonth, targetYear]),
+      DatabaseService.query(queryWithoutBuilding, [buildingIds, targetMonth, targetYear])
+    ]);
+
     // Create a map of building_id to share_percentage
     const buildingShareMap = new Map<string, number>();
     ownerBuildings.forEach(ob => {
       buildingShareMap.set(ob.building.id, ob.share_percentage);
     });
 
-    // Calculate owner share for each expense
-    return result.rows.map((row: any) => {
+    // Process expenses with building_id
+    const expensesWithBuilding = resultWithBuilding.rows.map((row: any) => {
       const amount = parseFloat(row.amount || '0');
       const sharePercentage = buildingShareMap.get(row.building_id) || 0;
       const ownerShare = parseFloat(((amount * sharePercentage) / 100).toFixed(2));
@@ -1547,6 +1647,82 @@ export class OwnerService {
         share_percentage: sharePercentage,
       };
     });
+
+    // Process expenses without building_id - need to distribute proportionally
+    const expensesWithoutBuilding: any[] = [];
+    
+    // Group expenses without building_id by expense id and collector
+    const expenseMap = new Map<string, any>();
+    resultWithoutBuilding.rows.forEach((row: any) => {
+      const key = `${row.id}_${row.collector_id}`;
+      if (!expenseMap.has(key)) {
+        expenseMap.set(key, {
+          expense: row,
+          buildings: []
+        });
+      }
+      expenseMap.get(key)!.buildings.push({
+        building_id: row.building_id,
+        building_name_ar: row.building_name_ar,
+        building_name: row.building_name,
+      });
+    });
+
+    // For each expense without building_id, distribute across buildings proportionally
+    for (const [key, data] of expenseMap.entries()) {
+      const expense = data.expense;
+      const buildings = data.buildings;
+      
+      // Get total area of all buildings this collector works on (that are owned by this owner)
+      const totalArea = buildings.reduce((sum: number, b: any) => {
+        const ob = ownerBuildings.find(o => o.building.id === b.building_id);
+        return sum + (ob ? Number(ob.building.total_area_sqm || 0) : 0);
+      }, 0);
+
+      if (totalArea > 0) {
+        // Create an entry for each building, with proportional amount
+        for (const building of buildings) {
+          const ob = ownerBuildings.find(o => o.building.id === building.building_id);
+          if (ob) {
+            const buildingArea = Number(ob.building.total_area_sqm || 0);
+            const expenseAmount = parseFloat(expense.amount || '0');
+            const buildingExpenseShare = (expenseAmount * buildingArea) / totalArea;
+            const sharePercentage = buildingShareMap.get(building.building_id) || 0;
+            const ownerShare = parseFloat(((buildingExpenseShare * sharePercentage) / 100).toFixed(2));
+            
+            expensesWithoutBuilding.push({
+              id: expense.id,
+              amount: parseFloat(buildingExpenseShare.toFixed(2)),
+              description: expense.description,
+              description_ar: expense.description_ar,
+              receipt_file_url: expense.receipt_file_url,
+              status: expense.status,
+              created_at: expense.created_at,
+              reviewed_at: expense.reviewed_at,
+              review_notes: expense.review_notes,
+              building_id: building.building_id,
+              collector_id: expense.collector_id,
+              building_name_ar: building.building_name_ar,
+              building_name: building.building_name,
+              collector_name: expense.collector_name,
+              collector_phone: expense.collector_phone,
+              owner_share: ownerShare,
+              share_percentage: sharePercentage,
+            });
+          }
+        }
+      }
+    }
+
+    // Combine and sort by created_at DESC
+    const allExpenses = [...expensesWithBuilding, ...expensesWithoutBuilding];
+    allExpenses.sort((a, b) => {
+      const dateA = new Date(a.created_at).getTime();
+      const dateB = new Date(b.created_at).getTime();
+      return dateB - dateA;
+    });
+
+    return allExpenses;
   }
 
   /**
@@ -1565,7 +1741,8 @@ export class OwnerService {
       INNER JOIN leases l ON l.id = p.lease_id
       INNER JOIN units u ON u.id = l.unit_id
       WHERE u.building_id = $1
-        AND p.status IN ('paid', 'partial')
+        AND p.status IN ('paid', 'partial', 'partial_overdue')
+        AND p.paid_amount > 0
         AND EXTRACT(MONTH FROM pt.transaction_date) = $2
         AND EXTRACT(YEAR FROM pt.transaction_date) = $3
     `;
@@ -1582,7 +1759,8 @@ export class OwnerService {
       INNER JOIN leases l ON l.id = p.lease_id
       INNER JOIN units u ON u.id = l.unit_id
       WHERE u.building_id = $1
-        AND p.status IN ('paid', 'partial')
+        AND p.status IN ('paid', 'partial', 'partial_overdue')
+        AND p.paid_amount > 0
         AND EXTRACT(MONTH FROM p.payment_date) = $2
         AND EXTRACT(YEAR FROM p.payment_date) = $3
         AND (p.collector_id IS NULL OR NOT EXISTS (

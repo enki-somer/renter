@@ -1,7 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState, useEffect } from 'react';
 import { collectorApi } from '../../lib/api';
 import { Card, CardContent } from '../ui/card';
 import { Input } from '../ui/input';
@@ -12,6 +12,7 @@ import { useIsMobile } from '../../hooks/useMediaQuery';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import ReceiptPrint from '../collector/ReceiptPrint';
 import { PaymentReceipt, UnitWithRenter } from '../../types';
+import { useSocket } from '../../hooks/useSocket';
 
 interface CollectorCollectionsTabProps {
   collectorId: string;
@@ -25,6 +26,8 @@ export default function CollectorCollectionsTab({
   year,
 }: CollectorCollectionsTabProps) {
   const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const { socket, isConnected, on } = useSocket();
   const [searchTerm, setSearchTerm] = useState('');
   const [buildingFilter, setBuildingFilter] = useState<string>('all');
   const [selectedReceipt, setSelectedReceipt] = useState<{
@@ -38,6 +41,24 @@ export default function CollectorCollectionsTab({
     queryKey: ['collector-receipts', collectorId, month, year],
     queryFn: () => collectorApi.getCollectorReceipts(collectorId, month, year),
   });
+
+  // Set up socket listeners for real-time payment updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Payment recorded event
+    const unsubscribePayment = on('payment_recorded', (data: any) => {
+      console.log('Payment recorded:', data);
+      // Only invalidate if it's for this collector and matches the month/year
+      if (data.collector_id === collectorId && data.month === month && data.year === year) {
+        queryClient.invalidateQueries({ queryKey: ['collector-receipts', collectorId, month, year] });
+      }
+    });
+
+    return () => {
+      unsubscribePayment();
+    };
+  }, [socket, isConnected, on, queryClient, collectorId, month, year]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);

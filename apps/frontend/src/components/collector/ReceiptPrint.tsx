@@ -113,6 +113,14 @@ export default function ReceiptPrint({
     });
   };
 
+  const getMonthName = (month: number): string => {
+    const months = [
+      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
+    return months[month - 1] || '';
+  };
+
   const rentAmount = unit.lease?.rent_amount || 0;
   const remainingBalance = calculateRemainingBalance(unit, amount);
   const isPartialPayment = amount < rentAmount;
@@ -204,6 +212,14 @@ export default function ReceiptPrint({
               <p className="text-xs font-bold text-black">تفاصيل الدفع</p>
             </div>
             <div className="text-xs text-black space-y-2">
+              {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+                <div className="flex justify-between">
+                  <span className="font-bold">الفترة:</span>
+                  <span className="font-medium">
+                    {getMonthName(receipt.receipt_data.period_month)} {receipt.receipt_data.period_year}
+                  </span>
+                </div>
+              )}
               {unit.lease && (
                 <div className="flex justify-between">
                   <span>مبلغ الإيجار:</span>

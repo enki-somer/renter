@@ -1,6 +1,7 @@
 import { DatabaseService } from './database.service';
 import { WhatsAppService } from './whatsapp.service';
 import { Lease } from '../types';
+import { emitSocketEvent } from '../utils/socket';
 
 export interface PaymentRecord {
   id: string;
@@ -576,6 +577,7 @@ export class PaymentService {
             r.name as renter_name,
             r.phone as renter_phone,
             u.unit_number,
+            u.building_id,
             b.name as building_name,
             b.name_ar as building_name_ar,
             p.balance,
@@ -615,6 +617,30 @@ export class PaymentService {
               receiptData.promotion_info
             );
           }
+
+          // Emit socket event for payment recording
+          emitSocketEvent('payment_recorded', {
+            payment_id: updatedPayment.id,
+            lease_id: leaseId,
+            collector_id: collectorId,
+            collector_name: collectorName,
+            amount: parseFloat(amount.toString()),
+            payment_method: paymentMethod,
+            payment_method_ar: paymentMethodAr,
+            month: month,
+            year: year,
+            building_id: renterInfo.building_id,
+            building_name: renterInfo.building_name,
+            building_name_ar: renterInfo.building_name_ar,
+            unit_number: renterInfo.unit_number,
+            renter_name: renterInfo.renter_name,
+            receipt_number: receipt.receipt_number,
+            receipt_id: receipt.id,
+            transaction_id: transactionResult.rows[0].id,
+            paid_amount: parseFloat(updatedPayment.paid_amount.toString()),
+            status: updatedPayment.status,
+            status_ar: updatedPayment.status_ar,
+          });
         }
       } catch (error) {
         console.error('Error sending WhatsApp receipt message:', error);
@@ -974,6 +1000,7 @@ export class PaymentService {
             r.name as renter_name,
             r.phone as renter_phone,
             u.unit_number,
+            u.building_id,
             b.name as building_name,
             b.name_ar as building_name_ar,
             p.balance,
@@ -1014,6 +1041,33 @@ export class PaymentService {
               `Advance payment for ${periodMonths} months / دفعة مقدمة لـ ${periodMonths} أشهر`
             );
           }
+
+          // Emit socket event for advance payment recording
+          emitSocketEvent('payment_recorded', {
+            payment_id: advancePayment.id,
+            lease_id: leaseId,
+            collector_id: collectorId,
+            collector_name: collectorName,
+            amount: parseFloat(totalAmount.toString()),
+            payment_method: paymentMethod,
+            payment_method_ar: paymentMethodAr,
+            month: startMonth,
+            year: startYear,
+            building_id: renterInfo.building_id,
+            building_name: renterInfo.building_name,
+            building_name_ar: renterInfo.building_name_ar,
+            unit_number: renterInfo.unit_number,
+            renter_name: renterInfo.renter_name,
+            receipt_number: receipt.receipt_number,
+            receipt_id: receipt.id,
+            transaction_id: transactionResult.rows[0].id,
+            paid_amount: parseFloat(advancePayment.paid_amount.toString()),
+            status: advancePayment.status,
+            status_ar: advancePayment.status_ar,
+            is_advance_payment: true,
+            advance_period_months: periodMonths,
+            future_payments_count: futurePayments.length,
+          });
         }
       } catch (error) {
         console.error('Error sending WhatsApp receipt message for advance payment:', error);
