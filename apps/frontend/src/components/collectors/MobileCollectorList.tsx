@@ -123,57 +123,57 @@ export default function MobileCollectorList({
       {/* Stats Cards */}
       <div className="p-4 pb-0">
         <div className="grid grid-cols-2 gap-3 mb-4">
-          <Card className="bg-gray-800/60 border-gray-700/50">
+          <Card className="bg-gradient-to-br from-gray-800/80 to-gray-800/60 border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-gray-400 mb-1">المحصل</p>
+                  <p className="text-xs text-gray-400 mb-1 font-medium">المحصل</p>
                   <p className="text-lg font-bold text-green-400">{formatCurrency(overallStats.totalCollected)}</p>
                   <p className="text-xs text-gray-500 mt-1">د.ع</p>
                 </div>
-                <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shadow-lg shadow-green-500/20">
                   <DollarSign className="w-6 h-6 text-green-400" />
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-gray-800/60 border-gray-700/50">
+          <Card className="bg-gradient-to-br from-gray-800/80 to-gray-800/60 border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-gray-400 mb-1">المتوقع</p>
+                  <p className="text-xs text-gray-400 mb-1 font-medium">المتوقع</p>
                   <p className="text-lg font-bold text-white">{formatCurrency(overallStats.totalExpected)}</p>
                   <p className="text-xs text-gray-500 mt-1">د.ع</p>
                 </div>
-                <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center shadow-lg shadow-blue-500/20">
                   <TrendingUp className="w-6 h-6 text-blue-400" />
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-gray-800/60 border-gray-700/50">
+          <Card className="bg-gradient-to-br from-gray-800/80 to-gray-800/60 border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-gray-400 mb-1">المتبقي</p>
+                  <p className="text-xs text-gray-400 mb-1 font-medium">المتبقي</p>
                   <p className="text-lg font-bold text-yellow-400">{formatCurrency(overallStats.totalRemaining)}</p>
                   <p className="text-xs text-gray-500 mt-1">د.ع</p>
                 </div>
-                <div className="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center shadow-lg shadow-yellow-500/20">
                   <TrendingDown className="w-6 h-6 text-yellow-400" />
                 </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-gray-800/60 border-gray-700/50">
+          <Card className="bg-gradient-to-br from-gray-800/80 to-gray-800/60 border-gray-700/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-gray-400 mb-1">العدد</p>
+                  <p className="text-xs text-gray-400 mb-1 font-medium">العدد</p>
                   <p className="text-lg font-bold text-white">{formatNumber(overallStats.totalCount)}</p>
                   <p className="text-xs text-gray-500 mt-1">تحصيل</p>
                 </div>
-                <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center shadow-lg shadow-purple-500/20">
                   <Package className="w-6 h-6 text-purple-400" />
                 </div>
               </div>
@@ -185,30 +185,32 @@ export default function MobileCollectorList({
       {/* Search Bar */}
       <div className="px-4 pb-3">
         <div className="relative">
-          <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 z-10" />
           <Input
             type="text"
             placeholder="بحث بالاسم، اسم المستخدم، أو الهاتف..."
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pr-10 h-12 text-sm bg-gray-800 text-white border-gray-600 focus:border-primary touch-target"
+            className="pr-10 h-12 text-sm bg-gray-800/80 text-white border-gray-600 focus:border-primary focus:ring-2 focus:ring-primary/20 touch-target transition-all duration-200 hover:border-gray-500"
           />
         </div>
-        <p className="text-xs text-gray-400 mt-2 text-center">
+        <p className="text-xs text-gray-400 mt-2 text-center font-medium">
           {formatNumber(filteredCollectors.length)} من {formatNumber(collectors.length)} محصل
         </p>
       </div>
 
       {/* Collectors List */}
-      <div className="px-3 pb-4 space-y-2">
+      <div className="px-3 pb-4 space-y-3">
         {filteredCollectors.length === 0 ? (
-          <div className="text-center text-gray-400 py-12">
-            <User className="w-16 h-16 text-gray-500 mx-auto mb-4" />
-            <p className="text-base font-medium">لا توجد نتائج</p>
-            <p className="text-sm text-gray-500 mt-2">جرب تغيير البحث</p>
+          <div className="text-center text-gray-400 py-16 animate-fade-in">
+            <div className="w-20 h-20 rounded-full bg-gray-800/60 flex items-center justify-center mx-auto mb-4">
+              <User className="w-10 h-10 text-gray-500" />
+            </div>
+            <p className="text-base font-semibold text-white mb-1">لا توجد نتائج</p>
+            <p className="text-sm text-gray-500">جرب تغيير البحث</p>
           </div>
         ) : (
-          filteredCollectors.map((collector) => {
+          filteredCollectors.map((collector, index) => {
             const collectorId = collector.id;
             const swipe = swipeState[collectorId];
             const swipeOffset = swipe ? swipe.currentX - swipe.startX : 0;
@@ -223,31 +225,32 @@ export default function MobileCollectorList({
                 onTouchStart={(e) => handleTouchStart(e, collectorId)}
                 onTouchMove={(e) => handleTouchMove(e, collectorId)}
                 onTouchEnd={() => handleTouchEnd(collector, collectorId)}
-                className={`bg-gray-800/60 border rounded-xl p-4 card-press ios-smooth hover:bg-gray-800/80 transition-all relative overflow-hidden touch-target ${
-                  isSelected ? 'border-primary border-2' : 'border-gray-700/50'
+                className={`bg-gradient-to-br from-gray-800/80 to-gray-800/60 border rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all duration-300 relative overflow-hidden touch-target active:scale-[0.98] ${
+                  isSelected ? 'border-blue-500/50 border-2 shadow-blue-500/20' : 'border-gray-700/50 hover:border-gray-600'
                 }`}
                 style={{
                   transform: swipeOffset !== 0 ? `translateX(${clampedOffset}px)` : undefined,
-                  transition: swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none'
+                  transition: swipeOffset === 0 ? 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), all 0.3s' : 'transform 0.1s linear',
+                  animationDelay: `${index * 50}ms`
                 }}
               >
                 {/* Swipe indicators */}
                 {swipeOffset < -30 && (
-                  <div className="absolute left-0 top-0 bottom-0 w-20 bg-blue-500/20 flex items-center justify-center text-blue-400">
+                  <div className="absolute left-0 top-0 bottom-0 w-20 bg-blue-500/30 backdrop-blur-sm flex items-center justify-center text-blue-400 rounded-r-2xl transition-opacity duration-200">
                     <Edit className="w-6 h-6" />
                   </div>
                 )}
                 {swipeOffset > 30 && (
-                  <div className="absolute right-0 top-0 bottom-0 w-20 bg-green-500/20 flex items-center justify-center text-green-400">
+                  <div className="absolute right-0 top-0 bottom-0 w-20 bg-green-500/30 backdrop-blur-sm flex items-center justify-center text-green-400 rounded-l-2xl transition-opacity duration-200">
                     <Building2 className="w-6 h-6" />
                   </div>
                 )}
 
                 <div className="flex items-start gap-3">
                   {/* Avatar */}
-                  <div className={`w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0 ${
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg transition-all duration-300 ${
                     isSelected
-                      ? 'bg-primary text-white'
+                      ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white ring-2 ring-blue-500/50'
                       : 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300'
                   }`}>
                     <User className="w-7 h-7" />
@@ -258,7 +261,7 @@ export default function MobileCollectorList({
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex-1 min-w-0">
                         <h3 className={`text-base font-bold mb-1 truncate ${
-                          isSelected ? 'text-primary' : 'text-white'
+                          isSelected ? 'text-blue-400' : 'text-white'
                         }`}>
                           {collector.name}
                         </h3>
@@ -267,7 +270,7 @@ export default function MobileCollectorList({
                           {collector.phone && (
                             <>
                               <span className="text-gray-500">-</span>
-                              <a href={`tel:${collector.phone}`} className="text-sm text-primary flex items-center gap-1">
+                              <a href={`tel:${collector.phone}`} className="text-sm text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors">
                                 <Phone className="w-3 h-3" />
                                 {collector.phone}
                               </a>
@@ -323,7 +326,7 @@ export default function MobileCollectorList({
                       <Button
                         onClick={() => onSelectCollector(collector.id)}
                         size="sm"
-                        className="flex-1 h-10 bg-primary hover:bg-primary/90 text-white text-sm font-semibold touch-target"
+                        className="flex-1 h-11 bg-primary hover:bg-primary/90 text-white text-sm font-semibold touch-target transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg shadow-primary/20"
                       >
                         عرض التفاصيل
                       </Button>
@@ -334,7 +337,7 @@ export default function MobileCollectorList({
                         }}
                         variant="ghost"
                         size="sm"
-                        className="h-10 w-10 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 touch-target"
+                        className="h-11 w-11 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 touch-target transition-all duration-300 hover:scale-110 active:scale-95 rounded-xl"
                         title="حذف المحصل"
                       >
                         <Trash2 className="w-5 h-5" />
@@ -350,5 +353,3 @@ export default function MobileCollectorList({
     </div>
   );
 }
-
-
