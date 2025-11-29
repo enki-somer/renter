@@ -22,8 +22,11 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   const [showReviewNotes, setShowReviewNotes] = useState(false);
   const [isImageLightboxOpen, setIsImageLightboxOpen] = useState(false);
 
-  const formatCurrency = (amount: number): string => {
-    return amount.toLocaleString('en-US', {
+ const formatCurrency = (amount: number | string | undefined): string => {
+    if (amount === undefined || amount === null) return '0';
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    if (isNaN(numAmount)) return '0';
+    return numAmount.toLocaleString('en-US', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     });
@@ -126,7 +129,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   const canApprove = expense.status === 'pending' && !isLoading;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 pb-24 md:pb-4" onClick={onClose}>
       <Card 
         className="w-full max-w-4xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -172,7 +175,9 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
                   <User className="w-5 h-5 text-gray-600 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm text-gray-600">المحصل</div>
-                    <div className="font-semibold text-gray-900">{expense.collector?.name || 'غير محدد'}</div>
+                    <div className="font-semibold text-gray-900">
+                      {expense.collector && expense.collector.name ? expense.collector.name : 'غير محدد'}
+                    </div>                 
                   </div>
                 </div>
 
@@ -319,7 +324,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
 
         {/* Footer - Action Buttons */}
         {canApprove && (
-          <div className="border-t border-gray-200 bg-gray-50 p-4 flex items-center justify-end gap-3">
+          <div className="border-t border-gray-200 bg-gray-50 p-4 flex items-center justify-end gap-3 sticky bottom-0 z-10">
             <Button
               variant="outline"
               onClick={onClose}
