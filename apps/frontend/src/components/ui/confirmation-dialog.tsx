@@ -71,17 +71,39 @@ export default function ConfirmationDialog({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={handleBackdropClick}
+      style={{
+        background: 'rgba(0, 0, 0, 0.6)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+      }}
     >
-      <Card className="w-full max-w-md mx-4 animate-in zoom-in-95 duration-200">
-        <CardHeader className="pb-4">
+      <Card 
+        className="w-full max-w-md mx-4 shadow-2xl border-0 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300"
+        style={{
+          background: 'white'
+        }}
+      >
+        <CardHeader className="pb-4 pt-6 px-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-full ${bgColor}`}>
-                <Icon className={`h-5 w-5 ${iconColor}`} />
+            <div className="flex items-center gap-4">
+              <div 
+                className={`p-3 rounded-2xl shadow-lg transition-all duration-300 ${
+                  variant === 'success' ? 'bg-green-100' :
+                  variant === 'destructive' ? 'bg-red-100' :
+                  variant === 'warning' ? 'bg-amber-100' :
+                  'bg-blue-100'
+                }`}
+              >
+                <Icon className={`h-6 w-6 ${
+                  variant === 'success' ? 'text-green-600' :
+                  variant === 'destructive' ? 'text-red-600' :
+                  variant === 'warning' ? 'text-amber-600' :
+                  'text-blue-600'
+                }`} />
               </div>
-              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-white">
+              <CardTitle className="text-xl font-bold text-gray-900">
                 {title}
               </CardTitle>
             </div>
@@ -89,40 +111,46 @@ export default function ConfirmationDialog({
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="h-8 w-8 p-0 hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="h-9 w-9 p-0 hover:bg-gray-100 rounded-lg transition-colors"
+              disabled={isLoading}
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5 text-gray-500" />
             </Button>
           </div>
         </CardHeader>
         
-        <CardContent className="space-y-4">
+        <CardContent className="px-6 pb-6 space-y-6">
           {description && (
-            <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-              {description}
-            </p>
+            <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+              <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+                {description}
+              </p>
+            </div>
           )}
           
           <div className="flex gap-3 pt-2">
             <Button
               variant="outline"
               onClick={onClose}
-              className="flex-1"
+              className="flex-1 h-11 font-semibold border-2 hover:bg-gray-50 transition-all duration-200"
               disabled={isLoading}
             >
               {cancelText}
             </Button>
             <Button
-              variant={variant === 'destructive' ? 'destructive' : 'default'}
+              variant={variant === 'destructive' ? 'destructive' : variant === 'success' ? 'default' : 'default'}
               onClick={handleConfirm}
-              className="flex-1"
+              className={`flex-1 h-11 font-semibold transition-all duration-200 shadow-lg hover:shadow-xl ${
+                variant === 'success' 
+                  ? 'bg-green-600 hover:bg-green-700 text-white' 
+                  : variant === 'destructive'
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : ''
+              }`}
               loading={isLoading}
+              disabled={isLoading}
             >
               {confirmText}
             </Button>
           </div>
         </CardContent>
-      </Card>
-    </div>
-  );
-}
