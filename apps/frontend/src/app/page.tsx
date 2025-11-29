@@ -1,5 +1,6 @@
 'use client';
-
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { healthApi, buildingApi, renterApi, collectorApi, ownerApi } from '../lib/api';
 import Link from 'next/link';
@@ -14,6 +15,15 @@ import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 
 export default function Home() {
+    const router = useRouter();
+  const isMobile = useIsMobile();
+
+  // Redirect mobile users to collectors page
+  useEffect(() => {
+    if (isMobile) {
+      router.replace('/collectors');
+    }
+  }, [isMobile, router]);
   // Check API health
   const { data: health, isLoading, error } = useQuery({
     queryKey: ['health'],
