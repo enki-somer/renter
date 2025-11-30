@@ -3,6 +3,7 @@ import { ExpenseReceipt, ExpenseReceiptWithCollector } from '../types';
 import path from 'path';
 import fs from 'fs/promises';
 import { emitSocketEvent } from '../utils/socket';
+import { FCMService } from './fcm.service';
 
 export class ExpenseService {
   // Use environment variable for upload directory, fallback to default
@@ -87,6 +88,48 @@ export class ExpenseService {
       status: expense.status,
       created_at: expense.created_at,
     });
+
+    // Send FCM notification to admin users
+    try {
+      // Get collector name and building name for notification
+      const collectorQuery = `SELECT name FROM users WHERE id = $1`;
+      const collectorResult = await DatabaseService.query<{ name: string }>(collectorQuery, [collectorId]);
+      const collectorName = collectorResult.rows[0]?.name || 'غير محدد';
+
+      let buildingName = null;
+      if (buildingId) {
+        const buildingQuery = `SELECT name_ar FROM buildings WHERE id = $1`;
+        const buildingResult = await DatabaseService.query<{ name_ar: string }>(buildingQuery, [buildingId]);
+        buildingName = buildingResult.rows[0]?.name_ar || null;
+      }
+
+      // Format amount with Arabic number formatting
+      const formattedAmount = amount.toLocaleString('ar-EG', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      });
+
+      // Create Arabic notification text
+      let bodyAr = `مصروف جديد بقيمة ${formattedAmount} دينار من المحصل ${collectorName}`;
+      if (buildingName) {
+        bodyAr = `مصروف جديد بقيمة ${formattedAmount} دينار من المحصل ${collectorName} - مبنى ${buildingName}`;
+      }
+
+      const title = 'مصروف جديد يحتاج موافقة';
+      const body = bodyAr;
+      const data = {
+        type: 'expense_pending',
+        expenseId: expense.id,
+        collectorId: expense.collector_id,
+        amount: amount.toString(),
+        url: '/collectors',
+      };
+
+      await FCMService.sendNotificationToAdmins(title, body, data);
+    } catch (error) {
+      // Don't fail expense creation if notification fails
+      console.error('Error sending FCM notification:', error);
+    }
 
     return expense;
   }

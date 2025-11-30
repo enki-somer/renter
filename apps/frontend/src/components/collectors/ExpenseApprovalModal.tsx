@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { expenseApi } from '@/lib/api';
 import { ExpenseReceiptWithCollector } from '@/types';
@@ -22,8 +22,11 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   const [showReviewNotes, setShowReviewNotes] = useState(false);
   const [isImageLightboxOpen, setIsImageLightboxOpen] = useState(false);
 
-  const formatCurrency = (amount: number): string => {
-    return amount.toLocaleString('en-US', {
+  const formatCurrency = (amount: number | string | undefined): string => {
+    if (amount === undefined || amount === null) return '0';
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    if (isNaN(numAmount)) return '0';
+    return numAmount.toLocaleString('en-US', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     });
@@ -125,12 +128,34 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   const isLoading = approveMutation.isPending || rejectMutation.isPending;
   const canApprove = expense.status === 'pending' && !isLoading;
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isLoading && !isImageLightboxOpen) {
+        onClose();
+      }
+      if (e.key === 'Escape' && isImageLightboxOpen) {
+        setIsImageLightboxOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    // Prevent body scroll when modal is open
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+      document.body.style.overflow = '';
+    };
+  }, [onClose, isLoading, isImageLightboxOpen]);
+
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <Card 
-        className="w-full max-w-4xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 pb-24 md:pb-4" onClick={onClose}>
+        <Card 
+          className="w-full max-w-4xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* Header */}
         <CardHeader className="border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
           <div className="flex items-center justify-between">
@@ -172,7 +197,9 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
                   <User className="w-5 h-5 text-gray-600 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm text-gray-600">المحصل</div>
-                    <div className="font-semibold text-gray-900">{expense.collector?.name || 'غير محدد'}</div>
+                    <div className="font-semibold text-gray-900">
+                      {expense.collector && expense.collector.name ? expense.collector.name : 'غير محدد'}
+                    </div>
                   </div>
                 </div>
 
@@ -319,7 +346,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
 
         {/* Footer - Action Buttons */}
         {canApprove && (
-          <div className="border-t border-gray-200 bg-gray-50 p-4 flex items-center justify-end gap-3">
+          <div className="border-t border-gray-200 bg-gray-50 p-4 flex items-center justify-end gap-3 sticky bottom-0 z-10">
             <Button
               variant="outline"
               onClick={onClose}
@@ -346,12 +373,13 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
             </Button>
           </div>
         )}
-      </Card>
+        </Card>
+      </div>
 
       {/* Full-Screen Image Lightbox */}
       {isImageLightboxOpen && expense.receipt_file_url && (
         <div 
-          className="fixed inset-0 bg-black/95 backdrop-blur-sm z-[60] flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/95 backdrop-blur-sm z-[70] flex items-center justify-center p-4"
           onClick={() => setIsImageLightboxOpen(false)}
         >
           <div className="relative w-full h-full flex items-center justify-center">
@@ -430,7 +458,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

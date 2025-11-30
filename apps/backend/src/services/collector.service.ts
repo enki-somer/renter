@@ -432,17 +432,31 @@ export class CollectorService {
     // Fetch buildings for each collector
     const collectors = await Promise.all(
       result.rows.map(async (row) => {
-        const buildings = await this.getCollectorBuildings(row.id);
-        const units = await this.getCollectorUnitsAndRenters(row.id, targetMonth, targetYear);
-        const { owners, total_expected_collection } = await this.getCollectorOwnersAndExpectedCollection(row.id);
-        return {
-          ...row,
-          username: row.username,
-          buildings,
-          units,
-          owners,
-          total_expected_collection,
-        } as Collector;
+        try {
+          const buildings = await this.getCollectorBuildings(row.id);
+          const units = await this.getCollectorUnitsAndRenters(row.id, targetMonth, targetYear);
+          const { owners, total_expected_collection } = await this.getCollectorOwnersAndExpectedCollection(row.id);
+          return {
+            ...row,
+            username: row.username,
+            buildings,
+            units,
+            owners,
+            total_expected_collection,
+          } as Collector;
+        } catch (error: any) {
+          console.error(`Error fetching data for collector ${row.id}:`, error);
+          console.error(`Error in getCollectorBuildings/getCollectorUnitsAndRenters/getCollectorOwnersAndExpectedCollection`);
+          // Return collector with empty data rather than failing completely
+          return {
+            ...row,
+            username: row.username,
+            buildings: [],
+            units: [],
+            owners: [],
+            total_expected_collection: 0,
+          } as Collector;
+        }
       })
     );
 

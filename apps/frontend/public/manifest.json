@@ -37,5 +37,6 @@
     }
   ],
   "categories": ["business", "productivity", "finance"],
-  "prefer_related_applications": false
+  "prefer_related_applications": false,
+  "gcm_sender_id": "476325051698"
 }

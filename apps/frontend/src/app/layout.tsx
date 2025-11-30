@@ -6,6 +6,7 @@ import { QueryProvider } from "../providers/query-provider";
 import { Toaster } from "sonner";
 import InstallPrompt from "../components/pwa/InstallPrompt";
 import ServiceWorkerRegistration from "../components/pwa/ServiceWorkerRegistration";
+import FCMProvider from "../components/fcm/FCMProvider";
 
 const cairo = Cairo({
   variable: "--font-cairo",
@@ -50,23 +51,25 @@ export default function RootLayout({
     <html lang="ar" dir="rtl">
       <body className={`${cairo.variable} font-sans antialiased`}>
         <QueryProvider>
-          {children}
+          <FCMProvider>
+            {children}
+          </FCMProvider>
+          <Toaster 
+            position="top-center"
+            dir="rtl"
+            theme="system"
+            toastOptions={{
+              style: {
+                fontFamily: 'var(--font-cairo), system-ui, sans-serif',
+              },
+              className: 'rtl:text-right',
+            }}
+            richColors
+            closeButton
+          />
+          <InstallPrompt />
+          <ServiceWorkerRegistration />
         </QueryProvider>
-        <Toaster 
-          position="top-center"
-          dir="rtl"
-          theme="system"
-          toastOptions={{
-            style: {
-              fontFamily: 'var(--font-cairo), system-ui, sans-serif',
-            },
-            className: 'rtl:text-right',
-          }}
-          richColors
-          closeButton
-        />
-        <InstallPrompt />
-        <ServiceWorkerRegistration />
       </body>
     </html>
   );

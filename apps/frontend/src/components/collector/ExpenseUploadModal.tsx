@@ -284,18 +284,7 @@ export default function ExpenseUploadModal({ onClose, onSuccess }: ExpenseUpload
           </div>
 
           {/* Description Arabic */}
-          <div>
-            <label className="block text-sm md:text-base font-medium text-gray-700 mb-2">
-              الوصف بالعربية (اختياري)
-            </label>
-            <textarea
-              value={descriptionAr}
-              onChange={(e) => setDescriptionAr(e.target.value)}
-              placeholder="أضف وصفاً للمصروف بالعربية..."
-              className="w-full mobile-input px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary min-h-[80px] touch-action-manipulation"
-              disabled={uploadMutation.isPending}
-            />
-          </div>
+          
 
           {/* Actions */}
           <div className="flex flex-col md:flex-row gap-3 justify-end pt-4 border-t sticky bottom-0 bg-white pb-2 md:pb-0">

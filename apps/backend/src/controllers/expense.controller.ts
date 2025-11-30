@@ -3,6 +3,7 @@ import { ExpenseService } from '../services/expense.service';
 import { DatabaseService } from '../services/database.service';
 import { ApiResponse, UpdateExpenseStatusRequest } from '../types';
 import { emitSocketEvent } from '../utils/socket';
+import { FCMService } from '../services/fcm.service';
 
 export class ExpenseController {
   /**
@@ -243,6 +244,12 @@ export class ExpenseController {
       // Get full expense data with collector info for socket event
       const expenseWithCollector = await ExpenseService.getExpenseById(id);
 
+      // Format amount for display
+      const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(expense.amount);
+
       // Emit socket event for expense approval/rejection
       if (status === 'approved') {
         emitSocketEvent('expense_approved', {
@@ -258,6 +265,24 @@ export class ExpenseController {
           review_notes: expense.review_notes,
           collector: expenseWithCollector?.collector,
         });
+
+        // Send FCM push notification to collector
+        try {
+          await FCMService.sendNotificationToUser(
+            expense.collector_id,
+            'تم الموافقة على مصروفك',
+            `المبلغ: ${formattedAmount} د.ع`,
+            {
+              type: 'expense_approved',
+              expenseId: expense.id,
+              amount: expense.amount.toString(),
+              url: '/collector?tab=expenses',
+            }
+          );
+        } catch (fcmError) {
+          console.error('Error sending FCM notification for expense approval:', fcmError);
+          // Don't fail the request if FCM fails
+        }
       } else {
         emitSocketEvent('expense_rejected', {
           id: expense.id,
@@ -272,6 +297,29 @@ export class ExpenseController {
           review_notes: expense.review_notes,
           collector: expenseWithCollector?.collector,
         });
+
+        // Send FCM push notification to collector
+        try {
+          const notificationBody = expense.review_notes
+            ? `المبلغ: ${formattedAmount} د.ع\nملاحظات: ${expense.review_notes}`
+            : `المبلغ: ${formattedAmount} د.ع`;
+          
+          await FCMService.sendNotificationToUser(
+            expense.collector_id,
+            'تم رفض مصروفك',
+            notificationBody,
+            {
+              type: 'expense_rejected',
+              expenseId: expense.id,
+              amount: expense.amount.toString(),
+              reviewNotes: expense.review_notes || '',
+              url: '/collector?tab=expenses',
+            }
+          );
+        } catch (fcmError) {
+          console.error('Error sending FCM notification for expense rejection:', fcmError);
+          // Don't fail the request if FCM fails
+        }
       }
 
       const response: ApiResponse = {

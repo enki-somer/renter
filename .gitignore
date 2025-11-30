@@ -108,3 +108,40 @@ Thumbs.db
 
 # Mobile app (excluded from build and git)
 apps/mobile/
+
+# Sensitive keys and certificates
+**/vapid-keys.txt
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Upload directories (contains user-uploaded files)
+**/uploads/
+apps/backend/uploads/
+apps/frontend/uploads/
+
+# Test files with credentials
+**/test-login.js
+**/test-*.js
+
+# Documentation files that may contain sensitive configuration/debug info
+**/*CONFIGURATION*.md
+**/*SETUP*.md
+**/*DEBUG*.md
+**/*DEPLOYMENT*.md
+**/*BUILD*.md
+**/*LOG*.md
+**/*ERROR*.md
+**/*FIX*.md
+**/*ANALYSIS*.md
+**/*STORAGE*.md
+**/*SCALABILITY*.md
+builderror.md
+coolify-build-log.md
+**/build-log*.md
+
+# Sensitive documentation files
+**/*KB*.md
+**/*TRACKER*.md
+fix-*.sql

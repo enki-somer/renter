@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
-import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle, ChevronDown, ChevronUp, Phone, X, Home, User } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle, ChevronDown, ChevronUp, Phone, X, Home, User, Building2, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import CollectionModal from '@/components/collector/CollectionModal';
 import { useAuth } from '@/hooks/useAuth';
@@ -20,6 +20,7 @@ import ExpenseUploadModal from '@/components/collector/ExpenseUploadModal';
 import ExpenseList from '@/components/collector/ExpenseList';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
 import { useSocket } from '@/hooks/useSocket';
+import NotificationPanel from '@/components/fcm/NotificationPanel';
 
 const formatCurrency = (amount: number | undefined): string => {
   if (amount === undefined || amount === null) return '0';
@@ -117,7 +118,7 @@ const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' |
 
 export default function CollectorCollectionPage() {
   const queryClient = useQueryClient();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { socket, isConnected, on } = useSocket();
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
@@ -130,7 +131,19 @@ export default function CollectorCollectionPage() {
   const [selectedReceipt, setSelectedReceipt] = useState<{ receipt: PaymentReceipt; unit: UnitWithRenter } | null>(null);
   const [showExpenseUpload, setShowExpenseUpload] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'payments' | 'expenses'>('dashboard');
+
+  // Read tab from URL query parameter (client-side only)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('tab');
+    if (tab === 'expenses' || tab === 'payments' || tab === 'dashboard') {
+      setActiveTab(tab);
+    }
+  }, []);
   const [swipeState, setSwipeState] = useState<{ [key: string]: { startX: number; currentX: number } }>({});
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
 
   const { data: dashboardData, isLoading, error } = useQuery<CollectorDashboardResponse>({
     queryKey: ['collector-dashboard', selectedMonth, selectedYear],
@@ -161,7 +174,7 @@ export default function CollectorCollectionPage() {
       queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
     });
 
-    // Expense approved event
+    // Expense approved event - Push notifications are sent via FCM from backend
     const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
       console.log('Expense approved:', data);
       // Invalidate expense-related queries
@@ -170,7 +183,7 @@ export default function CollectorCollectionPage() {
       queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
     });
 
-    // Expense rejected event
+    // Expense rejected event - Push notifications are sent via FCM from backend
     const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
       console.log('Expense rejected:', data);
       // Invalidate expense-related queries
@@ -196,7 +209,7 @@ export default function CollectorCollectionPage() {
       unsubscribeExpenseRejected();
       unsubscribeLeaseCreated();
     };
-  }, [socket, isConnected, on, queryClient]);
+  }, [socket, isConnected, on, queryClient, user]);
 
   // Get unique buildings for filter
   const buildings = useMemo(() => {
@@ -209,6 +222,93 @@ export default function CollectorCollectionPage() {
     });
     return Array.from(uniqueBuildings).sort();
   }, [dashboardData]);
+
+  // Group units by building for building cards
+  const buildingsWithStats = useMemo(() => {
+    if (!dashboardData?.units) return [];
+    
+    const buildingMap = new Map<string, {
+      building_id: string;
+      building_name_ar: string;
+      units: UnitWithRenter[];
+      totalUnits: number;
+      paidCount: number;
+      unpaidCount: number;
+      partialCount: number;
+      paidAdvanceCount: number;
+      totalExpected: number;
+      totalCollected: number;
+      collectionRate: number;
+    }>();
+
+    dashboardData.units.forEach(unit => {
+      // Only include units with renters
+      if (!unit.renter || !unit.lease) return;
+
+      const buildingId = unit.building_id || unit.building_name_ar || 'unknown';
+      const buildingName = unit.building_name_ar || 'غير محدد';
+
+      if (!buildingMap.has(buildingId)) {
+        buildingMap.set(buildingId, {
+          building_id: buildingId,
+          building_name_ar: buildingName,
+          units: [],
+          totalUnits: 0,
+          paidCount: 0,
+          unpaidCount: 0,
+          partialCount: 0,
+          paidAdvanceCount: 0,
+          totalExpected: 0,
+          totalCollected: 0,
+          collectionRate: 0,
+        });
+      }
+
+      const building = buildingMap.get(buildingId)!;
+      building.units.push(unit);
+      building.totalUnits++;
+
+      // Count payment statuses
+      if (unit.payment_status === 'paid') {
+        building.paidCount++;
+      } else if (unit.payment_status === 'unpaid') {
+        building.unpaidCount++;
+      } else if (unit.payment_status === 'partial') {
+        building.partialCount++;
+      } else if (unit.payment_status === 'paid_advance') {
+        building.paidAdvanceCount++;
+      }
+
+      // Calculate expected and collected amounts
+      building.totalExpected += unit.lease.rent_amount || 0;
+      if (unit.payment_status === 'paid' || unit.payment_status === 'paid_advance') {
+        building.totalCollected += unit.lease.rent_amount || 0;
+      } else if (unit.payment_status === 'partial' && unit.payment_details) {
+        building.totalCollected += unit.payment_details.paid_amount || 0;
+      }
+    });
+
+    // Calculate collection rate for each building
+    buildingMap.forEach(building => {
+      building.collectionRate = building.totalExpected > 0
+        ? (building.totalCollected / building.totalExpected) * 100
+        : 0;
+    });
+
+    return Array.from(buildingMap.values()).sort((a, b) => 
+      a.building_name_ar.localeCompare(b.building_name_ar)
+    );
+  }, [dashboardData]);
+
+  // Get units for selected building
+  const selectedBuildingUnits = useMemo(() => {
+    if (!selectedBuildingId || !dashboardData?.units) return [];
+    return dashboardData.units.filter(unit => 
+      (unit.building_id === selectedBuildingId || unit.building_name_ar === selectedBuildingId) &&
+      unit.renter &&
+      unit.lease
+    );
+  }, [selectedBuildingId, dashboardData]);
 
   // Filter units - only show units with renters (tenants)
   const filteredUnits = useMemo(() => {
@@ -401,6 +501,7 @@ export default function CollectorCollectionPage() {
                     ))}
                   </select>
                 </div>
+                <NotificationPanel />
                 <Button
                   onClick={handleLogout}
                   variant="ghost"
@@ -418,98 +519,321 @@ export default function CollectorCollectionPage() {
         {/* Main Content Area */}
         <div className="flex-1 overflow-y-auto mobile-scroll">
           {activeTab === 'dashboard' && (
-            <div className="p-4 space-y-4">
-              {/* Stats Cards */}
-              <div className="grid grid-cols-2 gap-3">
-                <Card className="bg-gray-800/60 border-gray-700/50">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">المحصل</p>
-                        <p className="text-lg font-bold text-green-400">{formatCurrency(stats.total_collected_amount)}</p>
-                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
-                      </div>
-                      <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
-                        <DollarSign className="w-6 h-6 text-green-400" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="bg-gray-800/60 border-gray-700/50">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">المتوقع</p>
-                        <p className="text-lg font-bold text-white">{formatCurrency(stats.total_expected_collection)}</p>
-                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
-                      </div>
-                      <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
-                        <TrendingUp className="w-6 h-6 text-blue-400" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="bg-gray-800/60 border-gray-700/50">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">المتبقي</p>
-                        <p className="text-lg font-bold text-yellow-400">{formatCurrency(stats.remaining_amount)}</p>
-                        <p className="text-xs text-gray-500 mt-1">د.ع</p>
-                      </div>
-                      <div className="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center">
-                        <TrendingDown className="w-6 h-6 text-yellow-400" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="bg-gray-800/60 border-gray-700/50">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">العدد</p>
-                        <p className="text-lg font-bold text-white">{formatCurrency(stats.collection_count)}</p>
-                        <p className="text-xs text-gray-500 mt-1">تحصيل</p>
-                      </div>
-                      <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
-                        <Package className="w-6 h-6 text-purple-400" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+            <>
+              {!selectedBuildingId ? (
+                // Building Cards View
+                <div className="p-4 space-y-4">
+                  {/* Stats Cards */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <Card className="bg-gray-800/60 border-gray-700/50">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs text-gray-400 mb-1">المحصل</p>
+                            <p className="text-lg font-bold text-green-400">{formatCurrency(stats.total_collected_amount)}</p>
+                            <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                          </div>
+                          <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
+                            <DollarSign className="w-6 h-6 text-green-400" />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-gray-800/60 border-gray-700/50">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs text-gray-400 mb-1">المتوقع</p>
+                            <p className="text-lg font-bold text-white">{formatCurrency(stats.total_expected_collection)}</p>
+                            <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                          </div>
+                          <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
+                            <TrendingUp className="w-6 h-6 text-blue-400" />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-gray-800/60 border-gray-700/50">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs text-gray-400 mb-1">المتبقي</p>
+                            <p className="text-lg font-bold text-yellow-400">{formatCurrency(stats.remaining_amount)}</p>
+                            <p className="text-xs text-gray-500 mt-1">د.ع</p>
+                          </div>
+                          <div className="w-12 h-12 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                            <TrendingDown className="w-6 h-6 text-yellow-400" />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-gray-800/60 border-gray-700/50">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs text-gray-400 mb-1">العدد</p>
+                            <p className="text-lg font-bold text-white">{formatCurrency(stats.collection_count)}</p>
+                            <p className="text-xs text-gray-500 mt-1">تحصيل</p>
+                          </div>
+                          <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
+                            <Package className="w-6 h-6 text-purple-400" />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
 
-              {/* Quick Actions */}
-              <div className="space-y-2">
-                <Button
-                  onClick={() => setActiveTab('payments')}
-                  className="w-full bg-primary hover:bg-primary/90 text-white h-12 text-base font-semibold touch-target"
-                >
-                  <DollarSign className="w-5 h-5 ml-2" />
-                  عرض قائمة المدفوعات
-                </Button>
-                <Button
-                  onClick={() => setActiveTab('expenses')}
-                  variant="outline"
-                  className="w-full border-gray-600 text-white hover:bg-gray-700/50 h-12 text-base font-semibold touch-target"
-                >
-                  <Receipt className="w-5 h-5 ml-2" />
-                  عرض المصروفات
-                </Button>
-              </div>
+                  {/* Quick Actions */}
+                  <div className="space-y-2">
+                    <Button
+                      onClick={() => {
+                        setActiveTab('payments');
+                        setSelectedBuildingId(null);
+                      }}
+                      className="w-full bg-primary hover:bg-primary/90 text-white h-12 text-base font-semibold touch-target"
+                    >
+                      <DollarSign className="w-5 h-5 ml-2" />
+                      عرض قائمة المدفوعات
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setActiveTab('expenses');
+                        setSelectedBuildingId(null);
+                      }}
+                      variant="outline"
+                      className="w-full border-gray-600 text-white hover:bg-gray-700/50 h-12 text-base font-semibold touch-target"
+                    >
+                      <Receipt className="w-5 h-5 ml-2" />
+                      عرض المصروفات
+                    </Button>
+                  </div>
 
-              {/* Summary Info */}
-              <Card className="bg-gray-800/60 border-gray-700/50">
-                <CardContent className="p-4">
-                  <p className="text-sm text-gray-300 text-center">
-                    إجمالي الوحدات: <span className="font-semibold text-white">{formatCurrency(dashboardData?.units?.length || 0)}</span>
-                  </p>
-                  <p className="text-sm text-gray-300 text-center mt-2">
-                    الوحدات غير المدفوعة: <span className="font-semibold text-red-400">{formatCurrency(unpaidUnitsCount)}</span>
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+                  {/* Building Cards */}
+                  <div className="space-y-3">
+                    <h2 className="text-lg font-bold text-white">المباني المخصصة</h2>
+                    {buildingsWithStats.length === 0 ? (
+                      <Card className="bg-gray-800/60 border-gray-700/50">
+                        <CardContent className="p-8 text-center">
+                          <Building2 className="w-16 h-16 mx-auto mb-4 text-gray-500" />
+                          <p className="text-base font-medium text-white">لا توجد مباني</p>
+                          <p className="text-sm text-gray-400 mt-2">لا توجد مباني مخصصة لك</p>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      buildingsWithStats.map((building) => (
+                        <Card
+                          key={building.building_id}
+                          onClick={() => setSelectedBuildingId(building.building_id)}
+                          className="bg-gray-800/60 border-gray-700/50 hover:bg-gray-800/80 cursor-pointer transition-all touch-target active:scale-[0.98]"
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start gap-3 mb-3">
+                              <div className="w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <Building2 className="w-6 h-6 text-primary" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-base font-bold text-white mb-1">{building.building_name_ar}</h3>
+                                <p className="text-sm text-gray-400">{building.totalUnits} وحدة</p>
+                              </div>
+                              <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 mt-3">
+                              <div className="bg-green-500/10 rounded-lg p-2">
+                                <p className="text-xs text-gray-400 mb-1">مدفوع</p>
+                                <p className="text-sm font-bold text-green-400">{building.paidCount + building.paidAdvanceCount}</p>
+                              </div>
+                              <div className="bg-red-500/10 rounded-lg p-2">
+                                <p className="text-xs text-gray-400 mb-1">غير مدفوع</p>
+                                <p className="text-sm font-bold text-red-400">{building.unpaidCount}</p>
+                              </div>
+                              <div className="bg-yellow-500/10 rounded-lg p-2">
+                                <p className="text-xs text-gray-400 mb-1">جزئي</p>
+                                <p className="text-sm font-bold text-yellow-400">{building.partialCount}</p>
+                              </div>
+                              <div className="bg-blue-500/10 rounded-lg p-2">
+                                <p className="text-xs text-gray-400 mb-1">نسبة التحصيل</p>
+                                <p className={`text-sm font-bold ${
+                                  building.collectionRate >= 100
+                                    ? 'text-green-400'
+                                    : building.collectionRate >= 80
+                                    ? 'text-yellow-400'
+                                    : 'text-red-400'
+                                }`}>
+                                  {building.collectionRate.toFixed(1)}%
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 pt-3 border-t border-gray-700/50">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-gray-400">المحصّل</span>
+                                <span className="font-semibold text-green-400">{formatCurrency(building.totalCollected)} د.ع</span>
+                              </div>
+                              <div className="flex items-center justify-between text-xs mt-1">
+                                <span className="text-gray-400">المتوقع</span>
+                                <span className="font-semibold text-white">{formatCurrency(building.totalExpected)} د.ع</span>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : (
+                // Building Detail View - Show Tenants
+                <div className="pb-4">
+                  {/* Header with Back Button */}
+                  <div className="sticky top-0 z-30 bg-gray-900/95 backdrop-blur-sm border-b border-gray-700/50 px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => setSelectedBuildingId(null)}
+                        className="h-10 w-10 flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-700/60 rounded-xl touch-target transition-all duration-300"
+                      >
+                        <ArrowRight className="w-5 h-5" />
+                      </button>
+                      <div className="flex-1">
+                        <h2 className="text-lg font-bold text-white">
+                          {buildingsWithStats.find(b => b.building_id === selectedBuildingId)?.building_name_ar || 'المبنى'}
+                        </h2>
+                        <p className="text-xs text-gray-400 mt-1">
+                          {selectedBuildingUnits.length} مستأجر
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tenant List */}
+                  <div className="px-3 pt-4 space-y-2">
+                    {selectedBuildingUnits.length === 0 ? (
+                      <div className="text-center text-gray-400 py-12">
+                        <User className="w-16 h-16 text-gray-500 mx-auto mb-4" />
+                        <p className="text-base font-medium">لا توجد وحدات</p>
+                        <p className="text-sm text-gray-500 mt-2">لا توجد وحدات مستأجرة في هذا المبنى</p>
+                      </div>
+                    ) : (
+                      selectedBuildingUnits.map((unit, index) => {
+                        const unitId = `${unit.id}-${unit.lease?.id || 'no-lease'}-${index}`;
+                        const swipe = swipeState[unitId];
+                        const swipeOffset = swipe ? swipe.currentX - swipe.startX : 0;
+                        const maxSwipe = 80;
+                        const clampedOffset = Math.max(-maxSwipe, Math.min(maxSwipe, swipeOffset));
+
+                        return (
+                          <div
+                            key={unitId}
+                            onTouchStart={(e) => handleTouchStart(e, unitId)}
+                            onTouchMove={(e) => handleTouchMove(e, unitId)}
+                            onTouchEnd={() => handleTouchEnd(unit, unitId)}
+                            className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-4 card-press ios-smooth hover:bg-gray-800/80 transition-all relative overflow-hidden touch-target"
+                            style={{
+                              transform: swipeOffset !== 0 ? `translateX(${clampedOffset}px)` : undefined,
+                              transition: swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none'
+                            }}
+                          >
+                            {/* Swipe indicator */}
+                            {swipeOffset > 30 && unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance' && (
+                              <div className="absolute right-0 top-0 bottom-0 w-20 bg-green-500/20 flex items-center justify-center text-green-400">
+                                <DollarSign className="w-6 h-6" />
+                              </div>
+                            )}
+                            {swipeOffset < -30 && unit.lease && (
+                              <div className="absolute left-0 top-0 bottom-0 w-20 bg-blue-500/20 flex items-center justify-center text-blue-400">
+                                <Receipt className="w-6 h-6" />
+                              </div>
+                            )}
+
+                            <div className="flex items-start gap-3">
+                              {/* Profile Picture */}
+                              <ProfileAvatar renter={unit.renter} size={56} />
+
+                              {/* Tenant Info */}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <div className="flex-1 min-w-0">
+                                    <h3 className="text-base font-bold text-white mb-1 truncate">
+                                      {unit.renter?.name || 'لا يوجد مستأجر'}
+                                    </h3>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      {unit.floor_number !== undefined && (
+                                        <>
+                                          <span className="text-sm text-gray-300">طابق {unit.floor_number}</span>
+                                          <span className="text-gray-500">-</span>
+                                        </>
+                                      )}
+                                      <span className="text-sm text-gray-300 font-medium">{unit.unit_number}</span>
+                                    </div>
+                                  </div>
+                                  {getStatusBadge(unit.payment_status, unit.advance_payment_info)}
+                                </div>
+
+                                {/* Amount and Details */}
+                                {unit.lease && (
+                                  <div className="flex items-center justify-between mt-3">
+                                    <div>
+                                      <p className="text-lg font-bold text-white">{formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span></p>
+                                      {unit.payment_status === 'partial' && unit.payment_details && (
+                                        <div className="mt-1 space-y-0.5 text-xs">
+                                          <p className="text-yellow-400">
+                                            مدفوع: {formatCurrency(unit.payment_details.paid_amount)} د.ع
+                                          </p>
+                                          <p className="text-red-400">
+                                            المتبقي: {formatCurrency(unit.payment_details.balance)} د.ع
+                                          </p>
+                                        </div>
+                                      )}
+                                      {unit.renter?.phone && (
+                                        <a href={`tel:${unit.renter.phone}`} className="text-sm text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1 mt-1 transition-colors">
+                                          <Phone className="w-4 h-4" />
+                                          {unit.renter.phone}
+                                        </a>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      {unit.lease && (
+                                        <Button
+                                          onClick={() => {
+                                            if (unit.lease) {
+                                              setSelectedLeaseForReceipts({
+                                                leaseId: unit.lease.id,
+                                                unitNumber: unit.unit_number,
+                                                renterName: unit.renter?.name,
+                                                buildingName: unit.building_name_ar,
+                                                rentAmount: unit.lease.rent_amount
+                                              });
+                                            }
+                                          }}
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-10 w-10 p-0 text-gray-400 hover:text-primary hover:bg-primary/10 touch-target"
+                                          title="الإيصالات"
+                                        >
+                                          <Receipt className="w-5 h-5" />
+                                        </Button>
+                                      )}
+                                      {unit.lease && unit.renter && unit.payment_status !== 'paid' && unit.payment_status !== 'paid_advance' && (
+                                        <Button
+                                          onClick={() => setSelectedUnit(unit)}
+                                          size="sm"
+                                          className="h-10 px-4 bg-primary hover:bg-primary/90 text-white text-sm font-semibold touch-target"
+                                        >
+                                          تحصيل
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {activeTab === 'payments' && (
@@ -669,7 +993,7 @@ export default function CollectorCollectionPage() {
                                     </div>
                                   )}
                                   {unit.renter?.phone && (
-                                    <a href={`tel:${unit.renter.phone}`} className="text-sm text-primary flex items-center gap-1 mt-1">
+                                    <a href={`tel:${unit.renter.phone}`} className="text-sm text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1 mt-1 transition-colors">
                                       <Phone className="w-4 h-4" />
                                       {unit.renter.phone}
                                     </a>
@@ -726,42 +1050,233 @@ export default function CollectorCollectionPage() {
           )}
         </div>
 
-        {/* Bottom Navigation Bar */}
-        <div className="fixed bottom-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur-sm border-t border-gray-700/50 ios-safe-area">
-          <div className="flex items-center justify-around h-16 md:h-20">
-            <button
-              onClick={() => setActiveTab('dashboard')}
-              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
-                activeTab === 'dashboard'
-                  ? 'text-primary'
-                  : 'text-gray-400'
-              }`}
-            >
-              <Home className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'dashboard' ? 'text-primary' : ''}`} />
-              <span className="text-xs md:text-sm font-medium">الرئيسية</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('payments')}
-              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
-                activeTab === 'payments'
-                  ? 'text-primary'
-                  : 'text-gray-400'
-              }`}
-            >
-              <DollarSign className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'payments' ? 'text-primary' : ''}`} />
-              <span className="text-xs md:text-sm font-medium">المدفوعات</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('expenses')}
-              className={`flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors touch-target ${
-                activeTab === 'expenses'
-                  ? 'text-primary'
-                  : 'text-gray-400'
-              }`}
-            >
-              <Receipt className={`w-6 h-6 md:w-7 md:h-7 ${activeTab === 'expenses' ? 'text-primary' : ''}`} />
-              <span className="text-xs md:text-sm font-medium">المصروفات</span>
-            </button>
+        {/* Bottom Navigation Bar - iOS Glassmorphism */}
+        <div 
+          className="fixed bottom-0 left-0 right-0 z-50 ios-safe-area"
+          style={{
+            paddingBottom: 'env(safe-area-inset-bottom)'
+          }}
+        >
+          {/* iPhone-style glassmorphism container */}
+          <div 
+            className="mx-4 mb-4 rounded-3xl overflow-hidden"
+            style={{
+              background: 'rgba(255, 255, 255, 0.08)',
+              backdropFilter: 'blur(40px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+              border: '1px solid rgba(255, 255, 255, 0.18)',
+              boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            <div className="flex items-center justify-around h-16 md:h-20 px-2">
+              <button
+                onClick={() => {
+                  setActiveTab('dashboard');
+                  setSelectedBuildingId(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
+                  activeTab === 'dashboard'
+                    ? 'text-blue-500'
+                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
+                }`}
+                style={{
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {/* Water droplet watermark effect */}
+                {activeTab === 'dashboard' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 60%)',
+                      borderRadius: '1rem',
+                    }}
+                  />
+                )}
+                <div 
+                  className={`relative transition-all duration-300 ${
+                    activeTab === 'dashboard' 
+                      ? 'text-blue-500 scale-110' 
+                      : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <Home className="w-6 h-6 md:w-7 md:h-7" />
+                  {activeTab === 'dashboard' && (
+                    <div 
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        filter: 'blur(8px)',
+                        transform: 'scale(1.5)',
+                        zIndex: -1
+                      }}
+                    />
+                  )}
+                </div>
+                <span 
+                  className={`text-xs md:text-sm font-medium transition-all duration-300 relative z-10 ${
+                    activeTab === 'dashboard' ? 'text-white font-semibold' : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  الرئيسية
+                </span>
+                {activeTab === 'dashboard' && (
+                  <div 
+                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    style={{
+                      width: '32px',
+                      height: '4px',
+                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                    }}
+                  />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('payments');
+                  setSelectedBuildingId(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
+                  activeTab === 'payments'
+                    ? 'text-blue-500'
+                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
+                }`}
+                style={{
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {/* Water droplet watermark effect */}
+                {activeTab === 'payments' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 60%)',
+                      borderRadius: '1rem',
+                    }}
+                  />
+                )}
+                <div 
+                  className={`relative transition-all duration-300 ${
+                    activeTab === 'payments' 
+                      ? 'text-blue-500 scale-110' 
+                      : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <DollarSign className="w-6 h-6 md:w-7 md:h-7" />
+                  {activeTab === 'payments' && (
+                    <div 
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        filter: 'blur(8px)',
+                        transform: 'scale(1.5)',
+                        zIndex: -1
+                      }}
+                    />
+                  )}
+                </div>
+                <span 
+                  className={`text-xs md:text-sm font-medium transition-all duration-300 relative z-10 ${
+                    activeTab === 'payments' ? 'text-white font-semibold' : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  المدفوعات
+                </span>
+                {activeTab === 'payments' && (
+                  <div 
+                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    style={{
+                      width: '32px',
+                      height: '4px',
+                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                    }}
+                  />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('expenses');
+                  setSelectedBuildingId(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
+                  activeTab === 'expenses'
+                    ? 'text-blue-500'
+                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
+                }`}
+                style={{
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {/* Water droplet watermark effect */}
+                {activeTab === 'expenses' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 60%)',
+                      borderRadius: '1rem',
+                    }}
+                  />
+                )}
+                <div 
+                  className={`relative transition-all duration-300 ${
+                    activeTab === 'expenses' 
+                      ? 'text-blue-500 scale-110' 
+                      : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <Receipt className="w-6 h-6 md:w-7 md:h-7" />
+                  {activeTab === 'expenses' && (
+                    <div 
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        filter: 'blur(8px)',
+                        transform: 'scale(1.5)',
+                        zIndex: -1
+                      }}
+                    />
+                  )}
+                </div>
+                <span 
+                  className={`text-xs md:text-sm font-medium transition-all duration-300 relative z-10 ${
+                    activeTab === 'expenses' ? 'text-white font-semibold' : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  المصروفات
+                </span>
+                {activeTab === 'expenses' && (
+                  <div 
+                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    style={{
+                      width: '32px',
+                      height: '4px',
+                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                    }}
+                  />
+                )}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -19,6 +19,7 @@ import collectorRoutes from './routes/collector.routes';
 import ownerRoutes from './routes/owner.routes';
 import authRoutes from './routes/auth.routes';
 import expenseRoutes from './routes/expense.routes';
+import fcmRoutes from './routes/fcm.routes';
 
 // Load environment variables
 dotenv.config();
@@ -140,6 +141,7 @@ app.use('/api', renterRoutes);
 app.use('/api', collectorRoutes);
 app.use('/api', ownerRoutes);
 app.use('/api', expenseRoutes);
+app.use('/api', fcmRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

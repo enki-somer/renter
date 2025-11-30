@@ -10,8 +10,16 @@ const getSocketUrl = () => {
     // Remove /api suffix if present
     return apiUrl.replace(/\/api\/?$/, '');
   }
-  // Default to same origin for production, localhost for dev
+  // In development, connect directly to backend (port 5000)
+  // In production, use same origin (Next.js rewrite will handle it)
   if (typeof window !== 'undefined') {
+    // Check if we're in development mode
+    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (isDev && window.location.port === '3000') {
+      // Development: connect directly to backend
+      return 'http://localhost:5000';
+    }
+    // Production or other: use same origin (rewrite will proxy)
     return window.location.origin;
   }
   return 'http://localhost:5000';

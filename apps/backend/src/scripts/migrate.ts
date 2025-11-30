@@ -16,7 +16,17 @@ class MigrationRunner {
   private migrationTableName = 'schema_migrations';
 
   constructor() {
-    this.migrationsDir = path.join(__dirname, '../models/migrations');
+    // In production (dist/), migrations are in src/models/migrations (relative to project root)
+    // In development (src/), migrations are in ../models/migrations
+    const isProduction = __dirname.includes('dist');
+    if (isProduction) {
+      // Production: dist/scripts/migrate.js -> go up to app root (/app/apps/backend), then to src/models/migrations
+      // Path: /app/apps/backend/dist/scripts -> /app/apps/backend/src/models/migrations
+      this.migrationsDir = path.join(__dirname, '../../src/models/migrations');
+    } else {
+      // Development: src/scripts/migrate.ts -> ../models/migrations
+      this.migrationsDir = path.join(__dirname, '../models/migrations');
+    }
   }
 
   /**

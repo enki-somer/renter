@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Plus, Users } from 'lucide-react';
+import { Plus, Users, LogOut } from 'lucide-react';
+import NotificationPanel from '../../components/fcm/NotificationPanel';
 import { collectorApi, buildingApi } from '../../lib/api';
 import { Collector, Building } from '../../types';
 import { Button } from '../../components/ui/button';
@@ -15,14 +16,17 @@ import MobileCollectorList from '../../components/collectors/MobileCollectorList
 import MobileCollectorDetail from '../../components/collectors/MobileCollectorDetail';
 import CollectorBottomNav from '../../components/collectors/CollectorBottomNav';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
+import MonthYearSelector from '../../components/ui/MonthYearSelector';
 import { toast } from 'sonner';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useAuth } from '../../hooks/useAuth';
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
 export default function CollectorsPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const { logout } = useAuth();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingCollector, setEditingCollector] = useState<Collector | null>(null);
   const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
@@ -42,6 +46,31 @@ export default function CollectorsPage() {
     queryKey: ['collectors', selectedMonth, selectedYear],
     queryFn: () => collectorApi.getAll(selectedMonth, selectedYear),
   });
+
+  // Listen for navigation events from notifications
+  useEffect(() => {
+    const handleNavigateToExpenses = (event: CustomEvent) => {
+      const { collectorId } = event.detail || {};
+      
+      // Navigate to expenses tab
+      setActiveTab('expenses');
+      
+      // Select collector if provided
+      if (collectorId) {
+        setSelectedCollectorId(collectorId);
+        // For mobile view, switch to details if collector is selected
+        if (isMobile) {
+          setMobileView('details');
+        }
+      }
+    };
+
+    window.addEventListener('navigate-to-expenses', handleNavigateToExpenses as EventListener);
+
+    return () => {
+      window.removeEventListener('navigate-to-expenses', handleNavigateToExpenses as EventListener);
+    };
+  }, [isMobile]);
 
   // Fetch buildings for building assignment modal
   const { data: buildings = [] } = useQuery({
@@ -118,6 +147,15 @@ export default function CollectorsPage() {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success('تم تسجيل الخروج بنجاح');
+    } catch (error) {
+      toast.error('فشل تسجيل الخروج');
+    }
+  };
+
   if (isLoading) {
     return <FullPageLoading text="جاري تحميل المحصلين..." />;
   }
@@ -130,43 +168,45 @@ export default function CollectorsPage() {
   if (isMobile) {
     return (
       <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
-          {/* Top Header - Compact */}
-          <div className="sticky top-0 z-40 bg-gray-900/95 backdrop-blur-sm border-b border-gray-700/50 ios-safe-area">
-            <div className="px-3 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <h1 className="text-lg font-bold text-white">المحصلين</h1>
+          {/* Top Header - Enhanced */}
+          <div className="sticky top-0 z-40 bg-gradient-to-r from-gray-900/98 via-gray-800/98 to-gray-900/98 backdrop-blur-xl border-b border-gray-700/50 ios-safe-area shadow-xl">
+            <div className="px-4 py-3.5">
+              <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                      className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
-                    >
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
-                        <option key={month} value={month}>{month}</option>
-                      ))}
-                    </select>
-                    <span className="text-gray-400 text-xs">/</span>
-                    <select
-                      value={selectedYear}
-                      onChange={(e) => setSelectedYear(Number(e.target.value))}
-                      className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
-                    >
-                      {Array.from({ length: 10 }, (_, i) => now.getFullYear() - 5 + i).map(year => (
-                        <option key={year} value={year}>{year}</option>
-                      ))}
-                    </select>
+                  <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                    <Users className="w-5 h-5 text-primary" />
                   </div>
+                  <h1 className="text-xl font-bold text-white tracking-tight"> ادارة المحصلين</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                  <NotificationPanel />
+                  <button
+                    onClick={handleLogout}
+                    className="h-11 w-11 flex items-center justify-center rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-300 hover:scale-110 active:scale-95 touch-target shadow-lg shadow-red-500/10"
+                    title="تسجيل الخروج"
+                  >
+                    <LogOut className="h-5 w-5" />
+                  </button>
                   <Button
                     onClick={() => setShowCreateForm(true)}
                     size="sm"
-                    className="h-10 px-3 bg-primary hover:bg-primary/90 text-white touch-target"
+                    className="h-11 px-4 bg-primary hover:bg-primary/90 text-white touch-target transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg shadow-primary/20 font-semibold"
                   >
-                    <Plus className="w-4 h-4 ml-1" />
-                    <span className="text-xs">إضافة</span>
+                    <Plus className="w-4 h-4 ml-1.5" />
+                    <span className="text-sm">إضافة</span>
                   </Button>
                 </div>
               </div>
+              {mobileView === 'list' && (
+                <div className="flex items-center justify-end gap-2">
+                  <MonthYearSelector
+                    month={selectedMonth}
+                    year={selectedYear}
+                    onMonthChange={setSelectedMonth}
+                    onYearChange={setSelectedYear}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
@@ -316,13 +356,16 @@ export default function CollectorsPage() {
                   </p>
                 </div>
               </div>
-              <Button
-                onClick={() => setShowCreateForm(true)}
-                className="bg-primary hover:bg-primary/90 text-white"
-              >
-                <Plus className="w-5 h-5 ml-2" />
-                إضافة محصل
-              </Button>
+              <div className="flex items-center gap-3">
+                <NotificationPanel />
+                <Button
+                  onClick={() => setShowCreateForm(true)}
+                  className="bg-primary hover:bg-primary/90 text-white"
+                >
+                  <Plus className="w-5 h-5 ml-2" />
+                  إضافة محصل
+                </Button>
+              </div>
             </div>
           </div>
         </div>

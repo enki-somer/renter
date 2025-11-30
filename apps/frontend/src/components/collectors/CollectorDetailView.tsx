@@ -124,7 +124,11 @@ export default function CollectorDetailView({
           />
         )}
         {activeTab === 'expenses' && (
-          <CollectorExpensesTab collectorId={collector.id} />
+          <CollectorExpensesTab 
+            collectorId={collector.id} 
+            month={selectedMonth}
+            year={selectedYear}
+          />
         )}
         {activeTab === 'buildings' && (
           <CollectorBuildingsTab

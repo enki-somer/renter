@@ -27,10 +27,17 @@ export class CollectorController {
       res.json(response);
     } catch (error: any) {
       console.error('Error getting collectors:', error);
+      console.error('Error stack:', error.stack);
+      console.error('Error details:', {
+        message: error.message,
+        code: error.code,
+        detail: error.detail,
+        hint: error.hint,
+      });
       
       const response: ApiResponse = {
         success: false,
-        error: error.message,
+        error: error.message || 'Unknown error',
         message: 'Failed to retrieve collectors',
         message_ar: 'فشل في استرجاع المحصلين',
         timestamp: new Date().toISOString(),

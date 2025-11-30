@@ -8,6 +8,15 @@ echo "🚀 Starting application..."
 echo "📱 Frontend will run on port $FRONTEND_PORT"
 echo "🔧 Backend will run on port $BACKEND_PORT"
 
+# Run database migrations before starting backend
+echo "🔄 Running database migrations..."
+cd /app/apps/backend
+if npm run migrate:prod; then
+  echo "✅ Migrations completed successfully"
+else
+  echo "⚠️  Migration failed or no migrations to run"
+fi
+
 # Start backend in background (port 5000)
 cd /app/apps/backend && PORT=$BACKEND_PORT npm run start &
 

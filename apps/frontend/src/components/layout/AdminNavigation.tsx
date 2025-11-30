@@ -10,7 +10,8 @@ import {
   Menu,
   X,
   Sparkles,
-  LogOut
+  LogOut,
+  Bell
 } from 'lucide-react';
 import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
@@ -278,8 +279,19 @@ export default function AdminNavigation() {
                 </div>
               </div>
               
-              {/* Right: Menu + Logout */}
+              {/* Right: Notifications + Menu + Logout */}
               <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && (window as any).showNotificationPermissionModal) {
+                      (window as any).showNotificationPermissionModal();
+                    }
+                  }}
+                  className="p-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-200 hover:text-blue-100 transition-all duration-200 hover:scale-105 active:scale-95"
+                  title="تفعيل الإشعارات"
+                >
+                  <Bell className="h-4 w-4" />
+                </button>
                 <button
                   onClick={handleLogout}
                   className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-200 hover:scale-105 active:scale-95"

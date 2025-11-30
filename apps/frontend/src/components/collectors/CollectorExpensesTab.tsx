@@ -14,14 +14,17 @@ import { useMutation } from '@tanstack/react-query';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useSocket } from '../../hooks/useSocket';
 import { useAuth } from '../../hooks/useAuth';
+import ConfirmationDialog from '../ui/confirmation-dialog';
 
 interface CollectorExpensesTabProps {
   collectorId: string;
+  month?: number;
+  year?: number;
 }
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
-export default function CollectorExpensesTab({ collectorId }: CollectorExpensesTabProps) {
+export default function CollectorExpensesTab({ collectorId, month, year }: CollectorExpensesTabProps) {
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const { socket, isConnected, on } = useSocket();
@@ -30,9 +33,14 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
   const [expandedBuildings, setExpandedBuildings] = useState<Set<string>>(new Set());
   const [selectedExpense, setSelectedExpense] = useState<ExpenseReceiptWithCollector | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [approvalDialog, setApprovalDialog] = useState<{ isOpen: boolean; expenseId: string | null; action: 'approve' | 'reject' | null }>({
+    isOpen: false,
+    expenseId: null,
+    action: null,
+  });
 
   const { data: expenseGroups = [], isLoading } = useQuery({
-    queryKey: ['collector-expenses', collectorId],
+    queryKey: ['collector-expenses', collectorId, month, year],
     queryFn: () => collectorApi.getCollectorExpenses(collectorId),
   });
 
@@ -135,16 +143,32 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
 
   const handleQuickApprove = (expenseId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('هل أنت متأكد من الموافقة على هذا المصروف؟')) {
-      approveMutation.mutate(expenseId);
-    }
+    setApprovalDialog({ isOpen: true, expenseId, action: 'approve' });
   };
 
   const handleQuickReject = (expenseId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('هل أنت متأكد من رفض هذا المصروف؟')) {
-      rejectMutation.mutate(expenseId);
+    setApprovalDialog({ isOpen: true, expenseId, action: 'reject' });
+  };
+
+  const handleConfirmApproval = () => {
+    if (approvalDialog.expenseId && approvalDialog.action === 'approve') {
+      approveMutation.mutate(approvalDialog.expenseId);
+      setApprovalDialog({ isOpen: false, expenseId: null, action: null });
+    } else if (approvalDialog.expenseId && approvalDialog.action === 'reject') {
+      rejectMutation.mutate(approvalDialog.expenseId);
+      setApprovalDialog({ isOpen: false, expenseId: null, action: null });
     }
+  };
+
+  const getExpenseForDialog = () => {
+    if (!approvalDialog.expenseId) return null;
+    // Find the expense in the expense groups
+    for (const group of expenseGroups) {
+      const expense = group.expenses.find((e: ExpenseReceipt) => e.id === approvalDialog.expenseId);
+      if (expense) return expense;
+    }
+    return null;
   };
 
   const getStatusBadge = (status: string) => {
@@ -173,14 +197,28 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
     }
   };
 
-  // Filter expenses based on status
+  // Filter expenses based on status and month/year
   const filteredExpenseGroups = useMemo(() => {
+    let filtered = expenseGroups;
+
+    // First filter by month/year if provided
+    if (month && year) {
+      filtered = expenseGroups.map((group: any) => ({
+        ...group,
+        expenses: group.expenses.filter((expense: ExpenseReceipt) => {
+          const expenseDate = new Date(expense.created_at);
+          return expenseDate.getMonth() + 1 === month && expenseDate.getFullYear() === year;
+        }),
+      }));
+    }
+
+    // Then filter by status
     if (statusFilter === 'all') {
       // Filter out groups with no expenses even when showing all
-      return expenseGroups.filter((group: any) => group.expenses.length > 0);
+      return filtered.filter((group: any) => group.expenses.length > 0);
     }
     
-    return expenseGroups.map((group: any) => ({
+    const statusFiltered = filtered.map((group: any) => ({
       ...group,
       expenses: group.expenses.filter((expense: ExpenseReceipt) => {
         if (statusFilter === 'pending') return expense.status === 'pending';
@@ -189,27 +227,38 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
         return true;
       }),
     })).filter((group: any) => group.expenses.length > 0);
-  }, [expenseGroups, statusFilter]);
 
-  // Calculate counts for each status
+    return statusFiltered;
+  }, [expenseGroups, statusFilter, month, year]);
+
+  // Calculate counts for each status (respecting month/year filter)
   const statusCounts = useMemo(() => {
-    const allExpenses = expenseGroups.flatMap((group: any) => group.expenses);
+    // Use filtered groups if month/year is set, otherwise use all groups
+    const groupsToUse = (month && year) ? filteredExpenseGroups : expenseGroups;
+    const allExpenses = groupsToUse.flatMap((group: any) => group.expenses);
     return {
       all: allExpenses.length,
       pending: allExpenses.filter((e: ExpenseReceipt) => e.status === 'pending').length,
       approved: allExpenses.filter((e: ExpenseReceipt) => e.status === 'approved').length,
       rejected: allExpenses.filter((e: ExpenseReceipt) => e.status === 'rejected').length,
     };
-  }, [expenseGroups]);
+  }, [expenseGroups, filteredExpenseGroups, month, year]);
+
+  // Calculate totals from filtered groups (respects month/year and status filters)
+  const totals = useMemo(() => {
+    return {
+      total: filteredExpenseGroups.reduce((sum: number, group: any) => sum + group.total_amount, 0),
+      approved: filteredExpenseGroups.reduce((sum: number, group: any) => sum + group.approved_amount, 0),
+      pending: filteredExpenseGroups.reduce((sum: number, group: any) => sum + group.pending_amount, 0),
+      rejected: filteredExpenseGroups.reduce((sum: number, group: any) => sum + (group.rejected_amount || 0), 0),
+    };
+  }, [filteredExpenseGroups]);
+
+  const { total: totalExpenses, approved: totalApproved, pending: totalPending, rejected: totalRejected } = totals;
 
   if (isLoading) {
     return <FullPageLoading text="جاري تحميل المصروفات..." />;
   }
-
-  const totalExpenses = expenseGroups.reduce((sum: number, group: any) => sum + group.total_amount, 0);
-  const totalApproved = expenseGroups.reduce((sum: number, group: any) => sum + group.approved_amount, 0);
-  const totalPending = expenseGroups.reduce((sum: number, group: any) => sum + group.pending_amount, 0);
-  const totalRejected = expenseGroups.reduce((sum: number, group: any) => sum + (group.rejected_amount || 0), 0);
 
   if (isMobile) {
     return (
@@ -440,6 +489,23 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
             onClose={() => setSelectedExpense(null)}
           />
         )}
+
+        {/* Approval Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={approvalDialog.isOpen}
+          onClose={() => setApprovalDialog({ isOpen: false, expenseId: null, action: null })}
+          onConfirm={handleConfirmApproval}
+          title={approvalDialog.action === 'approve' ? 'تأكيد الموافقة على المصروف' : 'تأكيد رفض المصروف'}
+          description={
+            approvalDialog.action === 'approve'
+              ? `هل أنت متأكد من الموافقة على هذا المصروف؟${getExpenseForDialog() ? `\nالمبلغ: ${formatCurrency(getExpenseForDialog()?.amount)} د.ع` : ''}`
+              : `هل أنت متأكد من رفض هذا المصروف؟${getExpenseForDialog() ? `\nالمبلغ: ${formatCurrency(getExpenseForDialog()?.amount)} د.ع` : ''}`
+          }
+          confirmText={approvalDialog.action === 'approve' ? 'موافقة' : 'رفض'}
+          cancelText="إلغاء"
+          variant={approvalDialog.action === 'approve' ? 'success' : 'destructive'}
+          isLoading={approveMutation.isPending || rejectMutation.isPending}
+        />
       </div>
     );
   }
@@ -662,6 +728,23 @@ export default function CollectorExpensesTab({ collectorId }: CollectorExpensesT
           onClose={() => setSelectedExpense(null)}
         />
       )}
+
+      {/* Approval Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={approvalDialog.isOpen}
+        onClose={() => setApprovalDialog({ isOpen: false, expenseId: null, action: null })}
+        onConfirm={handleConfirmApproval}
+        title={approvalDialog.action === 'approve' ? 'تأكيد الموافقة على المصروف' : 'تأكيد رفض المصروف'}
+        description={
+          approvalDialog.action === 'approve'
+            ? `هل أنت متأكد من الموافقة على هذا المصروف؟${getExpenseForDialog() ? `\nالمبلغ: ${formatCurrency(getExpenseForDialog()?.amount)} د.ع` : ''}`
+            : `هل أنت متأكد من رفض هذا المصروف؟${getExpenseForDialog() ? `\nالمبلغ: ${formatCurrency(getExpenseForDialog()?.amount)} د.ع` : ''}`
+        }
+        confirmText={approvalDialog.action === 'approve' ? 'موافقة' : 'رفض'}
+        cancelText="إلغاء"
+        variant={approvalDialog.action === 'approve' ? 'success' : 'destructive'}
+        isLoading={approveMutation.isPending || rejectMutation.isPending}
+      />
     </div>
   );
 }
