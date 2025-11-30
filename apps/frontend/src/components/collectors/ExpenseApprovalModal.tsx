@@ -150,20 +150,12 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
   }, [onClose, isLoading, isImageLightboxOpen]);
 
   return (
-<<<<<<< HEAD
     <>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 pb-24 md:pb-4" onClick={onClose}>
         <Card 
           className="w-full max-w-4xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
-=======
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 pb-24 md:pb-4" onClick={onClose}>
-      <Card 
-        className="w-full max-w-4xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
->>>>>>> 7fd9f4b676c87f9ba6fa517d0a2e76313b333198
         {/* Header */}
         <CardHeader className="border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
           <div className="flex items-center justify-between">
@@ -207,11 +199,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
                     <div className="text-sm text-gray-600">المحصل</div>
                     <div className="font-semibold text-gray-900">
                       {expense.collector && expense.collector.name ? expense.collector.name : 'غير محدد'}
-<<<<<<< HEAD
                     </div>
-=======
-                    </div>                 
->>>>>>> 7fd9f4b676c87f9ba6fa517d0a2e76313b333198
                   </div>
                 </div>
 
