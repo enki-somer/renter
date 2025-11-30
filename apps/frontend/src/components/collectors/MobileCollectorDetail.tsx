@@ -33,7 +33,7 @@ export default function MobileCollectorDetail({
   onTabChange,
 }: MobileCollectorDetailProps) {
 
-  if (!collector) {
+ if (!collector) {
     return (
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
         <div className="text-center px-4 animate-fade-in">
@@ -68,6 +68,31 @@ export default function MobileCollectorDetail({
               <p className="text-xs text-gray-400 mt-1 font-medium">
                 {formatNumber(collector.buildings?.length || 0)} مبنى • {formatNumber(collector.total_collections_count || 0)} تحصيل
               </p>
+            </div>
+          </div>
+
+          {/* Month/Year Selector */}
+          <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center gap-1.5 bg-gray-800/60 rounded-lg px-2 py-1.5 border border-gray-700/50">
+              <select
+                value={selectedMonth}
+                onChange={(e) => onMonthChange(Number(e.target.value))}
+                className="text-sm bg-transparent text-white border-none focus:outline-none focus:ring-0 touch-action-manipulation min-h-[44px] cursor-pointer font-medium"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
+                  <option key={month} value={month}>{month}</option>
+                ))}
+              </select>
+              <span className="text-gray-400 text-sm">/</span>
+              <select
+                value={selectedYear}
+                onChange={(e) => onYearChange(Number(e.target.value))}
+                className="text-sm bg-transparent text-white border-none focus:outline-none focus:ring-0 touch-action-manipulation min-h-[44px] cursor-pointer font-medium"
+              >
+                {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i).map(year => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
             </div>
           </div>
         </div>

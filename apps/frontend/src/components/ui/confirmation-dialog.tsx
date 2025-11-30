@@ -154,7 +154,3 @@ export default function ConfirmationDialog({
             </Button>
           </div>
         </CardContent>
-      </Card>
-    </div>
-  );
-}
