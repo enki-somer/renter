@@ -1,20 +1,121 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { healthApi, buildingApi, renterApi, collectorApi, ownerApi } from '../lib/api';
-import Link from 'next/link';
+import { buildingApi, renterApi, ownerApi, floorApi, unitApi, leaseApi } from '../lib/api';
 import { 
-  Building2, Users, BarChart3, UserCheck, Receipt, 
-  DollarSign, FileText, CreditCard, TrendingUp, 
-  Smartphone, Database, Server, Shield,
-  Layers, Briefcase, Store
+  Building2, Users, Briefcase, Home as HomeIcon, Square
 } from 'lucide-react';
 import AdminLayout from '../components/layout/AdminLayout';
 import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import { useIsMobile } from '../hooks/useMediaQuery';
+
+// Animated counter component
+function AnimatedNumber({ value, duration = 1000 }: { value: number; duration?: number }) {
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    let startTime: number;
+    const startValue = displayValue;
+    const endValue = value;
+
+    const animate = (currentTime: number) => {
+      if (!startTime) startTime = currentTime;
+      const progress = Math.min((currentTime - startTime) / duration, 1);
+      
+      const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+      const current = Math.floor(startValue + (endValue - startValue) * easeOutQuart);
+      
+      setDisplayValue(current);
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        setDisplayValue(endValue);
+      }
+    };
+
+    requestAnimationFrame(animate);
+  }, [value, duration]);
+
+  return <>{displayValue}</>;
+}
+
+interface StatCardProps {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  gradient: string;
+  iconBg: string;
+  iconColor: string;
+  delay?: number;
+}
+
+function StatCard({ title, value, icon: Icon, gradient, iconBg, iconColor, delay = 0 }: StatCardProps) {
+  const occupancyRate = title.includes('مستاجره') && value > 0 ? 100 : title.includes('فارغه') ? 0 : undefined;
+  const totalUnits = title.includes('مستاجره') || title.includes('فارغه') ? value : undefined;
+
+  return (
+    <div
+      className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white/10 via-white/5 to-transparent backdrop-blur-xl border border-white/10 p-6 shadow-2xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_20px_50px_rgba(0,0,0,0.3)] hover:border-white/20"
+      style={{
+        animationDelay: `${delay}ms`,
+        animation: 'fadeInUp 0.6s ease-out forwards',
+        opacity: 0,
+      }}
+    >
+      {/* Animated gradient background */}
+      <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+      
+      {/* Glowing effect */}
+      <div className="absolute -inset-1 bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 blur-xl transition-opacity duration-500" />
+      
+      {/* Content */}
+      <div className="relative z-10">
+        {/* Icon */}
+        <div className="flex items-center justify-between mb-6">
+          <div className={`relative p-4 rounded-2xl ${iconBg} shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+            <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl" />
+            <Icon className={`relative h-7 w-7 ${iconColor} drop-shadow-lg`} />
+          </div>
+          {occupancyRate !== undefined && (
+            <div className="text-xs font-semibold text-gray-300 bg-white/5 px-3 py-1.5 rounded-full border border-white/10">
+              {occupancyRate}%
+            </div>
+          )}
+        </div>
+
+        {/* Value */}
+        <div className="mb-2">
+          <div className="text-4xl lg:text-5xl font-bold text-white mb-1 tracking-tight">
+            <AnimatedNumber value={value} />
+          </div>
+        </div>
+
+        {/* Title */}
+        <div className="text-sm font-medium text-gray-300 group-hover:text-white transition-colors duration-300">
+          {title}
+        </div>
+
+        {/* Progress bar for units */}
+        {(title.includes('مستاجره') || title.includes('فارغه')) && totalUnits !== undefined && (
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+              <div
+                className={`h-full bg-gradient-to-r ${gradient} rounded-full transition-all duration-1000 ease-out`}
+                style={{
+                  width: occupancyRate !== undefined ? `${occupancyRate}%` : '0%',
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const router = useRouter();
@@ -26,390 +127,235 @@ export default function Home() {
       router.replace('/collectors');
     }
   }, [isMobile, router]);
-  // Check API health
-  const { data: health, isLoading, error } = useQuery({
-    queryKey: ['health'],
-    queryFn: healthApi.check,
-    retry: false,
-  });
 
-  // Fetch additional data for statistics
-  const { data: buildings = [] } = useQuery({
+  // Fetch buildings
+  const { data: buildings = [], isLoading: isLoadingBuildings } = useQuery({
     queryKey: ['buildings'],
     queryFn: buildingApi.getAll,
-    enabled: !!health?.database?.connected,
   });
 
-  const { data: renters = [] } = useQuery({
+  // Fetch renters
+  const { data: renters = [], isLoading: isLoadingRenters } = useQuery({
     queryKey: ['renters'],
     queryFn: renterApi.getAll,
-    enabled: !!health?.database?.connected,
   });
 
-  const { data: collectors = [] } = useQuery({
-    queryKey: ['collectors'],
-    queryFn: () => collectorApi.getAll(),
-    enabled: !!health?.database?.connected,
-  });
-
-  const { data: owners = [] } = useQuery({
+  // Fetch owners
+  const { data: owners = [], isLoading: isLoadingOwners } = useQuery({
     queryKey: ['owners'],
     queryFn: ownerApi.getAll,
-    enabled: !!health?.database?.connected,
   });
 
-  const isApiConnected = health?.status === 'success';
-  const isDatabaseConnected = health?.database?.connected;
-  const stats = health?.database?.stats || {};
+  // Fetch all floors for all buildings
+  const { data: allFloors = [] } = useQuery({
+    queryKey: ['floors', 'all'],
+    queryFn: async () => {
+      if (!buildings?.length) return [];
+      const floorsPromises = buildings.map(building => 
+        floorApi.getByBuildingId(building.id)
+      );
+      const floorsArrays = await Promise.all(floorsPromises);
+      return floorsArrays.flat();
+    },
+    enabled: !!buildings?.length,
+    staleTime: 5 * 60 * 1000,
+  });
 
-  // Calculate additional statistics
-  const totalUnits = stats.units || 0;
-  const totalFloors = stats.floors || 0;
-  const totalLeases = stats.leases || 0;
-  const totalPayments = stats.payments || 0;
-  const occupiedUnits = totalLeases; // Active leases = occupied units
-  const availableUnits = totalUnits - occupiedUnits;
-  const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
+  // Fetch all units
+  const { data: allUnits = [] } = useQuery({
+    queryKey: ['units', 'all'],
+    queryFn: async () => {
+      if (!allFloors?.length) return [];
+      const unitsPromises = allFloors.map(floor => 
+        unitApi.getByFloorId(floor.id, false)
+      );
+      const unitsArrays = await Promise.all(unitsPromises);
+      return unitsArrays.flat();
+    },
+    enabled: !!allFloors?.length,
+    staleTime: 5 * 60 * 1000,
+  });
 
-  // Show loading spinner while checking API health
+  // Fetch occupied units
+  const { data: occupiedUnits = [] } = useQuery({
+    queryKey: ['units', 'occupied'],
+    queryFn: leaseApi.getOccupiedUnits,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Calculate statistics
+  const stats = useMemo(() => {
+    const totalBuildings = buildings.length;
+    const totalRenters = renters.length;
+    const totalOwners = owners.length;
+    const totalUnits = allUnits.length;
+    const rentedUnits = occupiedUnits.length;
+    const emptyUnits = totalUnits - rentedUnits;
+
+    return {
+      totalBuildings,
+      totalRenters,
+      totalOwners,
+      totalUnits,
+      rentedUnits,
+      emptyUnits,
+    };
+  }, [buildings, renters, owners, allUnits, occupiedUnits]);
+
+  const isLoading = isLoadingBuildings || isLoadingRenters || isLoadingOwners;
+
   if (isLoading) {
-    return <FullPageLoading text="جاري التحقق من حالة النظام..." />;
+    return <FullPageLoading text="جاري تحميل البيانات..." />;
   }
 
-  // Show error state with loading spinner if API fails
-  if (error) {
-    return <FullPageLoading text="جاري إعادة المحاولة..." />;
-  }
+  const occupancyRate = stats.totalUnits > 0 ? Math.round((stats.rentedUnits / stats.totalUnits) * 100) : 0;
 
   return (
     <ProtectedRoute allowedRoles={['admin']}>
       <AdminLayout>
-      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-8 min-h-screen -mt-6">
-      <div className="max-w-7xl mx-auto">
-        <header className="text-center mb-12">
-          <h1 className="text-4xl md:text-6xl font-bold text-white mb-4">
-            نظام إدارة الإيجارات
-          </h1>
-          <p className="text-xl text-gray-300 mb-8">
-            نظام شامل لإدارة العقارات والإيجارات مع دعم كامل للغة العربية
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
-            <div className="bg-green-900/20 border border-green-500/30 text-green-200 px-4 py-2 rounded-lg backdrop-blur-sm">
-              ✅ الواجهة الأمامية تعمل بنجاح
-            </div>
-            <div className={`px-4 py-2 rounded-lg backdrop-blur-sm border ${
-              isApiConnected 
-                ? 'bg-green-900/20 border-green-500/30 text-green-200' 
-                : 'bg-red-900/20 border-red-500/30 text-red-200'
-            }`}>
-              {isApiConnected ? '✅ الخادم متصل' : '❌ الخادم غير متصل'}
-            </div>
-            <div className={`px-4 py-2 rounded-lg backdrop-blur-sm border ${
-              isDatabaseConnected 
-                ? 'bg-green-900/20 border-green-500/30 text-green-200' 
-                : 'bg-yellow-900/20 border-yellow-500/30 text-yellow-200'
-            }`}>
-              {isDatabaseConnected ? '✅ قاعدة البيانات متصلة' : '⚠️ قاعدة البيانات غير متصلة'}
-            </div>
+        <div className="relative min-h-screen p-6 lg:p-10 overflow-hidden">
+          {/* Animated background elements */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute top-0 -left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
+            <div className="absolute bottom-0 -right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-red-500/5 rounded-full blur-3xl" />
           </div>
-        </header>
 
-        {/* System Statistics */}
-        {isDatabaseConnected && (
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <Building2 className="h-8 w-8 text-blue-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{stats.buildings || 0}</div>
-              <div className="text-xs text-gray-400">مبنى</div>
+          <div className="relative z-10 max-w-7xl mx-auto">
+            {/* Page Header */}
+            <div className="mb-10 lg:mb-12">
+              <div className="inline-block mb-4">
+                <h1 className="text-4xl lg:text-5xl xl:text-6xl font-bold text-white mb-3 bg-gradient-to-r from-white via-gray-100 to-gray-300 bg-clip-text text-transparent">
+                  لوحة التحكم الرئيسية
+                </h1>
+                <div className="h-1 w-24 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-full" />
+              </div>
+              <p className="text-lg text-gray-400 mt-4">
+                نظرة شاملة على إحصائيات وإدارة النظام
+              </p>
             </div>
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <Layers className="h-8 w-8 text-purple-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{totalFloors}</div>
-              <div className="text-xs text-gray-400">طابق</div>
-            </div>
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <Store className="h-8 w-8 text-green-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{totalUnits}</div>
-              <div className="text-xs text-gray-400">وحدة</div>
-            </div>
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <Users className="h-8 w-8 text-yellow-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{stats.renters || 0}</div>
-              <div className="text-xs text-gray-400">مستأجر</div>
-            </div>
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <FileText className="h-8 w-8 text-orange-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{totalLeases}</div>
-              <div className="text-xs text-gray-400">عقد إيجار</div>
-            </div>
-            <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-4 rounded-xl shadow-lg">
-              <DollarSign className="h-8 w-8 text-emerald-400 mb-2" />
-              <div className="text-2xl font-bold text-white">{totalPayments}</div>
-              <div className="text-xs text-gray-400">دفعة</div>
-            </div>
-          </div>
-        )}
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Link 
-            href="/buildings" 
-            className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group hover-lift"
-          >
-            <Building2 className="h-12 w-12 text-blue-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-semibold text-white">إدارة المباني</h3>
-            <p className="text-sm text-gray-300 mt-1">إضافة وإدارة المباني والطوابق والوحدات</p>
-            {isDatabaseConnected && (
-              <div className="text-xs text-blue-400 mt-2">{buildings.length} مبنى</div>
+            {/* Statistics Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 lg:gap-8">
+              <StatCard
+                title="عدد المباني"
+                value={stats.totalBuildings}
+                icon={Building2}
+                gradient="from-blue-500 to-cyan-500"
+                iconBg="bg-gradient-to-br from-blue-500/30 to-cyan-500/20"
+                iconColor="text-blue-300"
+                delay={0}
+              />
+
+              <StatCard
+                title="كم مستاجر"
+                value={stats.totalRenters}
+                icon={Users}
+                gradient="from-green-500 to-emerald-500"
+                iconBg="bg-gradient-to-br from-green-500/30 to-emerald-500/20"
+                iconColor="text-green-300"
+                delay={100}
+              />
+
+              <StatCard
+                title="كم مالك"
+                value={stats.totalOwners}
+                icon={Briefcase}
+                gradient="from-orange-500 to-amber-500"
+                iconBg="bg-gradient-to-br from-orange-500/30 to-amber-500/20"
+                iconColor="text-orange-300"
+                delay={200}
+              />
+
+              <StatCard
+                title="كم وحده مستاجره"
+                value={stats.rentedUnits}
+                icon={HomeIcon}
+                gradient="from-purple-500 to-pink-500"
+                iconBg="bg-gradient-to-br from-purple-500/30 to-pink-500/20"
+                iconColor="text-purple-300"
+                delay={300}
+              />
+
+              <StatCard
+                title="كم وحده فارغه"
+                value={stats.emptyUnits}
+                icon={Square}
+                gradient="from-red-500 to-rose-500"
+                iconBg="bg-gradient-to-br from-red-500/30 to-rose-500/20"
+                iconColor="text-red-300"
+                delay={400}
+              />
+            </div>
+
+            {/* Summary Card */}
+            {stats.totalUnits > 0 && (
+              <div className="mt-10 lg:mt-12 rounded-2xl bg-gradient-to-br from-white/10 via-white/5 to-transparent backdrop-blur-xl border border-white/10 p-8 shadow-2xl">
+                <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                  <div className="flex-1">
+                    <h3 className="text-xl font-bold text-white mb-2">نسبة الإشغال الإجمالية</h3>
+                    <p className="text-gray-400 text-sm">
+                      {stats.rentedUnits} من {stats.totalUnits} وحدة مستأجرة
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-6">
+                    <div className="text-right">
+                      <div className="text-4xl font-bold text-white mb-1">
+                        {occupancyRate}%
+                      </div>
+                      <div className="text-sm text-gray-400">نسبة الإشغال</div>
+                    </div>
+                    <div className="w-32 h-32 relative">
+                      <svg className="transform -rotate-90 w-32 h-32">
+                        <circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="currentColor"
+                          strokeWidth="8"
+                          fill="none"
+                          className="text-white/10"
+                        />
+                        <circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="url(#gradient)"
+                          strokeWidth="8"
+                          fill="none"
+                          strokeDasharray={`${2 * Math.PI * 56}`}
+                          strokeDashoffset={`${2 * Math.PI * 56 * (1 - occupancyRate / 100)}`}
+                          className="transition-all duration-1000 ease-out"
+                          strokeLinecap="round"
+                        />
+                        <defs>
+                          <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#3b82f6" />
+                            <stop offset="50%" stopColor="#a855f7" />
+                            <stop offset="100%" stopColor="#ec4899" />
+                          </linearGradient>
+                        </defs>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
-          </Link>
+          </div>
 
-          <Link 
-            href="/renters" 
-            className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group hover-lift"
-          >
-            <Users className="h-12 w-12 text-green-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-semibold text-white">إدارة المستأجرين</h3>
-            <p className="text-sm text-gray-300 mt-1">إضافة وإدارة بيانات المستأجرين</p>
-            {isDatabaseConnected && (
-              <div className="text-xs text-green-400 mt-2">{renters.length} مستأجر</div>
-            )}
-          </Link>
-
-          <Link 
-            href="/collectors" 
-            className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group hover-lift"
-          >
-            <UserCheck className="h-12 w-12 text-purple-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-semibold text-white">إدارة المحصلين</h3>
-            <p className="text-sm text-gray-300 mt-1">تعيين وإدارة المحصلين والمباني</p>
-            {isDatabaseConnected && (
-              <div className="text-xs text-purple-400 mt-2">{(collectors as any[]).length} محصل</div>
-            )}
-          </Link>
-
-          <Link 
-            href="/owners" 
-            className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group hover-lift"
-          >
-            <Briefcase className="h-12 w-12 text-orange-400 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-semibold text-white">إدارة الملاك</h3>
-            <p className="text-sm text-gray-300 mt-1">إدارة الملاك وربطهم بالمباني</p>
-            {isDatabaseConnected && (
-              <div className="text-xs text-orange-400 mt-2">{owners.length} مالك</div>
-            )}
-          </Link>
+          <style jsx>{`
+            @keyframes fadeInUp {
+              from {
+                opacity: 0;
+                transform: translateY(20px);
+              }
+              to {
+                opacity: 1;
+                transform: translateY(0);
+              }
+            }
+          `}</style>
         </div>
-
-        {/* System Features */}
-        <div className="grid md:grid-cols-2 gap-8 mb-12">
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <h2 className="text-2xl font-semibold text-white mb-4 flex items-center gap-2">
-              <Server className="h-6 w-6 text-blue-400" />
-              واجهة سطح المكتب
-            </h2>
-            <ul className="space-y-2 text-gray-300">
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>إنشاء وإدارة المباني والطوابق والوحدات</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>تعيين المستأجرين وتفاصيل الإيجار</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>إدارة المدفوعات والإيصالات</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>إدارة المحصلين والملاك</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>تتبع المصروفات والموافقات</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>محرر طوابق مرئي بسحب وإفلات</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>أنواع وحدات متعددة (شقة، محل، مكتب)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>عقود إيجار شهرية وسنوية</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <h2 className="text-2xl font-semibold text-white mb-4 flex items-center gap-2">
-              <Smartphone className="h-6 w-6 text-purple-400" />
-              تطبيق المحصل المتنقل
-            </h2>
-            <ul className="space-y-2 text-gray-300">
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>جمع الإيجارات في الميدان</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>طباعة الإيصالات فورياً</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>مزامنة تلقائية مع الخادم</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>يعمل بدون اتصال بالإنترنت</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>رفع إيصالات المصروفات</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>لوحة تحكم للمحصل</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>تتبع حالة الدفع</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>مدفوعات مقدمة ومجزأة</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Additional Features Grid */}
-        <div className="grid md:grid-cols-3 gap-6 mb-12">
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <Receipt className="h-10 w-10 text-emerald-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">إدارة الإيصالات</h3>
-            <p className="text-sm text-gray-300">
-              إنشاء وطباعة إيصالات الدفع والمصروفات مع تتبع كامل
-            </p>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <CreditCard className="h-10 w-10 text-yellow-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">نظام الدفع</h3>
-            <p className="text-sm text-gray-300">
-              تتبع المدفوعات الكاملة والجزئية والمقدمة مع نظام حمل متقدم
-            </p>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <TrendingUp className="h-10 w-10 text-blue-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">لوحات التحكم</h3>
-            <p className="text-sm text-gray-300">
-              لوحات تحكم مخصصة للمحصلين والملاك مع إحصائيات شاملة
-            </p>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <FileText className="h-10 w-10 text-orange-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">العقود</h3>
-            <p className="text-sm text-gray-300">
-              إدارة عقود الإيجار مع دعم العقود الترويجية والمنتظمة
-            </p>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <Shield className="h-10 w-10 text-red-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">الأمان والصلاحيات</h3>
-            <p className="text-sm text-gray-300">
-              نظام صلاحيات متقدم (مدير، محصل، مالك) مع حماية كاملة
-            </p>
-          </div>
-
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-            <Database className="h-10 w-10 text-purple-400 mb-3" />
-            <h3 className="text-lg font-semibold text-white mb-2">قاعدة البيانات</h3>
-            <p className="text-sm text-gray-300">
-              PostgreSQL مع مزامنة فورية وتخزين محلي للعمل بدون إنترنت
-            </p>
-          </div>
-        </div>
-
-        {/* Occupancy Statistics */}
-        {isDatabaseConnected && totalUnits > 0 && (
-          <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg mb-12">
-            <h2 className="text-2xl font-semibold text-white mb-4 flex items-center gap-2">
-              <BarChart3 className="h-6 w-6 text-green-400" />
-              إحصائيات الإشغال
-            </h2>
-            <div className="grid md:grid-cols-3 gap-6">
-              <div className="text-center">
-                <div className="text-4xl font-bold text-green-400 mb-2">{occupancyRate}%</div>
-                <div className="text-sm text-gray-300">نسبة الإشغال</div>
-                <div className="text-xs text-gray-400 mt-1">{occupiedUnits} من {totalUnits} وحدة</div>
-              </div>
-              <div className="text-center">
-                <div className="text-4xl font-bold text-blue-400 mb-2">{occupiedUnits}</div>
-                <div className="text-sm text-gray-300">وحدات مشغولة</div>
-                <div className="text-xs text-gray-400 mt-1">مع عقود إيجار نشطة</div>
-              </div>
-              <div className="text-center">
-                <div className="text-4xl font-bold text-yellow-400 mb-2">{availableUnits}</div>
-                <div className="text-sm text-gray-300">وحدات متاحة</div>
-                <div className="text-xs text-gray-400 mt-1">جاهزة للإيجار</div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-gray-700">
-              <div className="w-full bg-gray-700 rounded-full h-3">
-                <div 
-                  className="bg-gradient-to-r from-green-500 to-emerald-500 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${occupancyRate}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* System Status */}
-        <div className="bg-gray-800/60 backdrop-blur-sm border border-gray-700/50 p-6 rounded-xl shadow-lg hover-lift">
-          <h2 className="text-2xl font-semibold text-white mb-4">
-            🚀 حالة النظام
-          </h2>
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div className="text-center">
-              <div className="text-3xl mb-2">✅</div>
-              <div className="text-sm text-gray-300">
-                الواجهة الأمامية
-                <br />
-                <span className="text-green-400 font-semibold">تعمل</span>
-              </div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl mb-2">{isApiConnected ? '✅' : '❌'}</div>
-              <div className="text-sm text-gray-300">
-                الخادم
-                <br />
-                <span className={isApiConnected ? 'text-green-400' : 'text-red-400'}>{isApiConnected ? 'يعمل' : 'غير متصل'}</span>
-              </div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl mb-2">{isDatabaseConnected ? '✅' : '⚠️'}</div>
-              <div className="text-sm text-gray-300">
-                قاعدة البيانات
-                <br />
-                <span className={isDatabaseConnected ? 'text-green-400' : 'text-yellow-400'}>{isDatabaseConnected ? 'متصلة' : 'غير متصلة'}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <footer className="text-center mt-12 text-gray-400">
-          <p>جميع الحقوق محفوظة لشركة الملكية للاستشارات والخدمات القانونية</p>
-        </footer>
-      </div>
-      </div>
       </AdminLayout>
     </ProtectedRoute>
   );

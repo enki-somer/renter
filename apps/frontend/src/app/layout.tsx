@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import React, { ReactNode } from "react";
-import { Cairo } from "next/font/google";
+import { Changa } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "../providers/query-provider";
 import { Toaster } from "sonner";
@@ -8,10 +8,11 @@ import InstallPrompt from "../components/pwa/InstallPrompt";
 import ServiceWorkerRegistration from "../components/pwa/ServiceWorkerRegistration";
 import FCMProvider from "../components/fcm/FCMProvider";
 
-const cairo = Cairo({
-  variable: "--font-cairo",
+const changa = Changa({
+  variable: "--font-changa",
   subsets: ["arabic", "latin"],
   display: "swap",
+  weight: ["200", "300", "400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -49,7 +50,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body className={`${cairo.variable} font-sans antialiased`}>
+      <body className={`${changa.variable} font-sans antialiased`}>
         <QueryProvider>
           <FCMProvider>
             {children}
@@ -60,7 +61,7 @@ export default function RootLayout({
             theme="system"
             toastOptions={{
               style: {
-                fontFamily: 'var(--font-cairo), system-ui, sans-serif',
+                fontFamily: 'var(--font-changa), system-ui, sans-serif',
               },
               className: 'rtl:text-right',
             }}

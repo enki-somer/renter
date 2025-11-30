@@ -77,6 +77,22 @@ if (process.env.NODE_ENV === 'production') {
     message: {
       error: 'Too many requests from this IP, please try again later.',
       message_ar: 'عدد كبير جداً من الطلبات من هذا العنوان، يرجى المحاولة لاحقاً.'
+    },
+    // Custom key generator to properly handle X-Forwarded-For header when behind reverse proxy
+    // This prevents the trust proxy warning by manually extracting the real client IP
+    keyGenerator: (req) => {
+      // Get the real IP from X-Forwarded-For header (first IP in the chain)
+      const forwardedFor = req.headers['x-forwarded-for'];
+      if (forwardedFor) {
+        const ips = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor;
+        return ips.split(',')[0].trim();
+      }
+      // Fallback to connection remote address
+      return req.ip || req.socket.remoteAddress || 'unknown';
+    },
+    // Skip rate limiting for health check endpoint
+    skip: (req) => {
+      return req.path === '/api/health';
     }
   });
   app.use(limiter);

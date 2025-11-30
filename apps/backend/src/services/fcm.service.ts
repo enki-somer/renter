@@ -22,30 +22,49 @@ export class FCMService {
         return;
       }
 
+      // Strip surrounding quotes (single or double) that might be added by environment variable handling
+      privateKey = privateKey.trim();
+      if ((privateKey.startsWith('"') && privateKey.endsWith('"')) ||
+          (privateKey.startsWith("'") && privateKey.endsWith("'"))) {
+        privateKey = privateKey.slice(1, -1);
+      }
+
       // Handle private key formatting for different environments
       // In Docker/Coolify, newlines might be stored as literal \n or \\n
       // Also handle base64 encoded keys
       if (privateKey.startsWith('-----BEGIN')) {
-        // Already formatted PEM, just normalize newlines
-        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n');
+        // Already formatted PEM, normalize newlines
+        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        // Ensure consistent newline format
+        privateKey = privateKey.replace(/\n{2,}/g, '\n');
       } else if (privateKey.includes('\\n')) {
         // Has escaped newlines
-        privateKey = privateKey.replace(/\\n/g, '\n');
+        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
       } else {
         // Might be base64 encoded or single line - try to decode
         try {
           const decoded = Buffer.from(privateKey, 'base64').toString('utf-8');
           if (decoded.includes('BEGIN')) {
-            privateKey = decoded.replace(/\r\n/g, '\n');
+            privateKey = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
           }
         } catch {
           // Not base64, assume it's already correct format
         }
       }
 
+      // Final normalization: ensure proper newlines
+      privateKey = privateKey.trim();
+
       // Ensure proper PEM format
       if (!privateKey.includes('BEGIN PRIVATE KEY') && !privateKey.includes('BEGIN RSA PRIVATE KEY')) {
         console.error('❌ Invalid private key format: Must be PEM formatted');
+        console.error('❌ Private key preview (first 50 chars):', privateKey.substring(0, 50));
+        return;
+      }
+
+      // Validate PEM structure
+      if (!privateKey.includes('END PRIVATE KEY') && !privateKey.includes('END RSA PRIVATE KEY')) {
+        console.error('❌ Invalid private key format: Missing END marker');
         return;
       }
 
@@ -62,8 +81,14 @@ export class FCMService {
 
       this.initialized = true;
       console.log('✅ Firebase Admin SDK initialized successfully');
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error initializing Firebase Admin SDK:', error);
+      if (error.message) {
+        console.error('❌ Error message:', error.message);
+      }
+      if (error.code) {
+        console.error('❌ Error code:', error.code);
+      }
       this.initialized = false;
     }
   }
