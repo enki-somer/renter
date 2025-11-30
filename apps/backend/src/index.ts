@@ -54,6 +54,10 @@ io.on('connection', (socket) => {
   });
 });
 
+// Trust proxy - Required when behind reverse proxy (Coolify/nginx)
+// This allows Express to trust X-Forwarded-* headers
+app.set('trust proxy', true);
+
 // Security middleware
 app.use(helmet());
 

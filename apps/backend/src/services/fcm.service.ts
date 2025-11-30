@@ -15,10 +15,37 @@ export class FCMService {
     try {
       const projectId = process.env.FIREBASE_PROJECT_ID;
       const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-      const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+      let privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
       if (!projectId || !clientEmail || !privateKey) {
         console.warn('⚠️ Firebase Admin SDK not initialized: Missing environment variables');
+        return;
+      }
+
+      // Handle private key formatting for different environments
+      // In Docker/Coolify, newlines might be stored as literal \n or \\n
+      // Also handle base64 encoded keys
+      if (privateKey.startsWith('-----BEGIN')) {
+        // Already formatted PEM, just normalize newlines
+        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n');
+      } else if (privateKey.includes('\\n')) {
+        // Has escaped newlines
+        privateKey = privateKey.replace(/\\n/g, '\n');
+      } else {
+        // Might be base64 encoded or single line - try to decode
+        try {
+          const decoded = Buffer.from(privateKey, 'base64').toString('utf-8');
+          if (decoded.includes('BEGIN')) {
+            privateKey = decoded.replace(/\r\n/g, '\n');
+          }
+        } catch {
+          // Not base64, assume it's already correct format
+        }
+      }
+
+      // Ensure proper PEM format
+      if (!privateKey.includes('BEGIN PRIVATE KEY') && !privateKey.includes('BEGIN RSA PRIVATE KEY')) {
+        console.error('❌ Invalid private key format: Must be PEM formatted');
         return;
       }
 
