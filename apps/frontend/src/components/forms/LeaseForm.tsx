@@ -474,7 +474,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                       const occupancy = getFloorOccupancyStatus(floor.id);
                       return (
                         <option key={floor.id} value={floor.id}>
-                          {occupancy.icon} الطابق {floor.floor_number} {floor.name_ar && `- ${floor.name_ar}`} ({occupancy.text})
+                          {occupancy.icon} {floor.name_ar || `${floor.floor_number}`} ({occupancy.text})
                         </option>
                       );
                     })}
@@ -577,7 +577,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                   )}
                   {selectedFloor && (
                     <p className="text-sm text-gray-600">
-                      <strong>الطابق:</strong> الطابق {selectedFloor.floor_number} {selectedFloor.name_ar && `- ${selectedFloor.name_ar}`}
+                      <strong>الطابق:</strong> {selectedFloor.name_ar || `${selectedFloor.floor_number}`}
                     </p>
                   )}
                   {selectedUnit && (

@@ -180,7 +180,7 @@ export default function BuildingReviewStep({
                     </div>
                     <div>
                       <h5 className="font-bold text-gray-900">
-                        {floor.name_ar || `الطابق ${floor.floor_number}`}
+                        {floor.name_ar || `${floor.floor_number}`}
                       </h5>
                       <p className="text-sm text-gray-500">
                         {floor.units.length} وحدة • {floor.total_units} متوقعة

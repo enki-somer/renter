@@ -20,6 +20,16 @@ const queryClient = new QueryClient({
     },
     mutations: {
       retry: false,
+      throwOnError: false, // Don't throw errors, handle them in onError callbacks
+      onError: (error: any) => {
+        // Suppress console errors for expected user errors (400s)
+        // These are already handled gracefully in component onError callbacks
+        if (error?.response?.status >= 400 && error?.response?.status < 500) {
+          return; // Don't log expected user errors
+        }
+        // Only log unexpected errors (500+)
+        console.error('Unexpected mutation error:', error);
+      },
     },
   },
 });

@@ -414,7 +414,7 @@ export const useBuildingWizard = () => {
     try {
       const floorsData = state.floors.map(floor => ({
         floor_number: floor.floor_number,
-        name_ar: floor.name_ar || undefined,
+        name_ar: floor.name_ar !== undefined && floor.name_ar !== null ? floor.name_ar : undefined,
         total_units: floor.units.length,
         units: floor.units.map(unit => ({
           unit_number: unit.unit_number,

@@ -5,19 +5,20 @@ import { ArrowRight, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
-import { ownerApi } from '@/lib/api';
+import { ownerApi, insuranceApi } from '@/lib/api';
 import MobileOwnerOverviewTab from './MobileOwnerOverviewTab';
 import MobileOwnerBuildingsTab from './MobileOwnerBuildingsTab';
 import MobileOwnerReceiptsTab from './MobileOwnerReceiptsTab';
 import MobileOwnerExpensesTab from './MobileOwnerExpensesTab';
 import MobileOwnerAuditTrailTab from './MobileOwnerAuditTrailTab';
 import MobileOwnerTenantsTab from './MobileOwnerTenantsTab';
+import MobileOwnerInsuranceDepositsTab from './MobileOwnerInsuranceDepositsTab';
 import MobileOwnerUnitDetails from './MobileOwnerUnitDetails';
 import OwnerBottomNav from './OwnerBottomNav';
 import OwnerBuildingSelector from './OwnerBuildingSelector';
 import { Unit } from '@/types';
 
-type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants';
+type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
 
 interface MobileOwnerDashboardProps {
   month: number;
@@ -45,6 +46,25 @@ export default function MobileOwnerDashboard({
     queryKey: ['owner-dashboard', month, year],
     queryFn: () => ownerApi.getMyDashboard(month, year),
   });
+
+  // Check if owner has insurance deposits
+  const { data: insuranceDeposits = [] } = useQuery({
+    queryKey: ['owner-insurance-deposits', user?.id],
+    queryFn: () => {
+      if (!user?.id) return [];
+      return insuranceApi.getOwnerDeposits(user.id);
+    },
+    enabled: !!user?.id,
+  });
+
+  const hasInsuranceDeposits = insuranceDeposits.length > 0;
+
+  // Redirect to overview if user is on insurance tab but has no deposits
+  useEffect(() => {
+    if (activeTab === 'insurances' && !hasInsuranceDeposits) {
+      setActiveTab('overview');
+    }
+  }, [activeTab, hasInsuranceDeposits]);
 
   const buildings = dashboardData?.buildings?.map((b: any) => ({
     id: b.building.id,
@@ -176,11 +196,21 @@ export default function MobileOwnerDashboard({
               selectedBuildingId={selectedBuildingId}
             />
           )}
+          {activeTab === 'insurances' && (
+            <MobileOwnerInsuranceDepositsTab 
+              month={month} 
+              year={year} 
+            />
+          )}
         </div>
       </div>
 
       {/* Bottom Navigation */}
-      <OwnerBottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      <OwnerBottomNav 
+        activeTab={activeTab} 
+        onTabChange={setActiveTab}
+        showInsuranceTab={hasInsuranceDeposits}
+      />
 
       {/* Unit Details Modal */}
       {selectedUnit && (

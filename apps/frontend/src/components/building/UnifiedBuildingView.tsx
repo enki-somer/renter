@@ -38,6 +38,7 @@ interface UnifiedBuildingViewProps {
   onMoreUnitActions?: (unit: Unit) => void;
   onManageLease?: (unit: Unit, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
+  onDeleteUnit?: (unit: Unit) => void;
 }
 
 export default function UnifiedBuildingView({ 
@@ -52,7 +53,8 @@ export default function UnifiedBuildingView({
   onEditUnit,
   onMoreUnitActions,
   onManageLease,
-  onRenterDetails
+  onRenterDetails,
+  onDeleteUnit
 }: UnifiedBuildingViewProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'occupied' | 'vacant'>('all');
@@ -214,7 +216,7 @@ export default function UnifiedBuildingView({
                 <option value="all">جميع الطوابق</option>
                 {floors.map(floor => (
                   <option key={floor.id} value={floor.id}>
-                    الطابق {floor.floor_number}
+                    {floor.name_ar || `${floor.floor_number}`}
                   </option>
                 ))}
               </select>
@@ -317,6 +319,7 @@ export default function UnifiedBuildingView({
               onMoreUnitActions={onMoreUnitActions}
               onManageLease={onManageLease}
               onRenterDetails={onRenterDetails}
+              onDeleteUnit={onDeleteUnit}
             />
           ))}
 

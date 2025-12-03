@@ -29,6 +29,13 @@ import {
   ExpenseReceipt,
   UnitWithRenter,
   Payment,
+  UnitInsuranceWithDetails,
+  InsuranceSummary,
+  PaymentStatus,
+  InsuranceStatus,
+  DepositToOwnerRequest,
+  DepositBuildingInsurancesRequest,
+  ReturnToTenantRequest,
 } from '../types';
 
 // Create axios instance with base configuration
@@ -58,10 +65,16 @@ api.interceptors.response.use(
     const isAuthCheck = url.includes('/auth/me');
     const isLoginAttempt = url.includes('/auth/login');
     
-    // Don't log errors for auth checks or login attempts (expected user errors)
+    // Don't log errors for auth checks, login attempts, or expected user errors (400s)
     // These are handled by the UI components
-    if (!isAuthCheck && !isLoginAttempt) {
+    const isExpectedError = isAuthCheck || isLoginAttempt || (error.response?.status >= 400 && error.response?.status < 500);
+    if (!isExpectedError) {
       console.error(`❌ API Error: ${error.response?.status} ${error.config?.url}`, JSON.stringify(error.response?.data, null, 2));
+    }
+    
+    // Mark 400 errors as silent to prevent React Query from logging them
+    if (error.response?.status >= 400 && error.response?.status < 500) {
+      (error as any)._silent = true;
     }
     
     // Handle 401 errors - redirect to login (but not for /auth/me calls or login attempts)
@@ -716,11 +729,17 @@ export const ownerApi = {
     username: string;
     password: string;
   }): Promise<Owner> => {
-    const response = await api.post<ApiResponse<Owner>>('/owners', data);
-    if (!response.data.data) {
-      throw new Error('Failed to create owner');
+    try {
+      const response = await api.post<ApiResponse<Owner>>('/owners', data);
+      if (!response.data.data) {
+        throw new Error('Failed to create owner');
+      }
+      return response.data.data;
+    } catch (error: any) {
+      // Re-throw the error so React Query can handle it
+      // The error is already handled gracefully in the mutation's onError
+      throw error;
     }
-    return response.data.data;
   },
 
   // Update owner
@@ -905,6 +924,74 @@ export const authApi = {
   // Get user's buildings
   getMyBuildings: async () => {
     const response = await api.get<ApiResponse<Building[]>>('/auth/my-buildings');
+    return response.data.data || [];
+  },
+};
+
+// Insurance API
+export const insuranceApi = {
+  // Get all insurances with optional filters
+  getAll: async (buildingId?: string, paymentStatus?: PaymentStatus, insuranceStatus?: InsuranceStatus): Promise<UnitInsuranceWithDetails[]> => {
+    const params = new URLSearchParams();
+    if (buildingId) params.append('building_id', buildingId);
+    if (paymentStatus) params.append('payment_status', paymentStatus);
+    if (insuranceStatus) params.append('insurance_status', insuranceStatus);
+    
+    const queryString = params.toString();
+    const url = `/insurances${queryString ? `?${queryString}` : ''}`;
+    const response = await api.get<ApiResponse<UnitInsuranceWithDetails[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get insurance by ID
+  getById: async (id: string): Promise<UnitInsuranceWithDetails> => {
+    const response = await api.get<ApiResponse<UnitInsuranceWithDetails>>(`/insurances/${id}`);
+    if (!response.data.data) {
+      throw new Error('Insurance not found');
+    }
+    return response.data.data;
+  },
+
+  // Get insurance summary
+  getSummary: async (buildingId?: string): Promise<InsuranceSummary> => {
+    const url = buildingId ? `/insurances/summary?building_id=${buildingId}` : '/insurances/summary';
+    const response = await api.get<ApiResponse<InsuranceSummary>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get insurance summary');
+    }
+    return response.data.data;
+  },
+
+  // Deposit insurance to owner
+  depositToOwner: async (insuranceId: string, data: DepositToOwnerRequest): Promise<UnitInsuranceWithDetails> => {
+    const response = await api.post<ApiResponse<UnitInsuranceWithDetails>>(`/insurances/${insuranceId}/deposit-to-owner`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to deposit insurance to owner');
+    }
+    return response.data.data;
+  },
+
+  // Deposit all building insurances to owner
+  depositBuildingInsurances: async (buildingId: string, data: DepositBuildingInsurancesRequest): Promise<{ count: number; total_amount: number }> => {
+    const response = await api.post<ApiResponse<{ count: number; total_amount: number }>>(`/insurances/building/${buildingId}/deposit-to-owner`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to deposit building insurances');
+    }
+    return response.data.data;
+  },
+
+  // Return insurance to tenant
+  returnToTenant: async (insuranceId: string, data: ReturnToTenantRequest): Promise<UnitInsuranceWithDetails> => {
+    const response = await api.post<ApiResponse<UnitInsuranceWithDetails>>(`/insurances/${insuranceId}/return-to-tenant`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to return insurance to tenant');
+    }
+    return response.data.data;
+  },
+
+  // Get owner deposits
+  getOwnerDeposits: async (ownerId: string): Promise<UnitInsuranceWithDetails[]> => {
+    const response = await api.get<ApiResponse<UnitInsuranceWithDetails[]>>(`/insurances/owner/${ownerId}/deposits`);
     return response.data.data || [];
   },
 };

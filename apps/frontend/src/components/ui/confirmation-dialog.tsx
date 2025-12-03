@@ -132,7 +132,7 @@ export default function ConfirmationDialog({
             <Button
               variant="outline"
               onClick={onClose}
-              className="flex-1 h-11 font-semibold border-2 hover:bg-gray-50 transition-all duration-200"
+              className="flex-1 h-11 font-semibold border-2 border-gray-300 text-gray-700 hover:bg-gray-50 hover:text-gray-700 transition-all duration-200"
               disabled={isLoading}
             >
               {cancelText}

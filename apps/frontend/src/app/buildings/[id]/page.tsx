@@ -15,6 +15,7 @@ import BuildingSettingsModal from '../../../components/building/BuildingSettings
 import FloorFormModal from '../../../components/building/FloorFormModal';
 import RenterSelectionModal from '../../../components/building/RenterSelectionModal';
 import LeaseForm from '../../../components/forms/LeaseForm';
+import ConfirmationDialog from '../../../components/ui/confirmation-dialog';
 import { ArrowLeft, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -35,6 +36,7 @@ export default function BuildingDetailPage() {
   const [selectedRenter, setSelectedRenter] = useState<any>(null);
   const [selectedFloorId, setSelectedFloorId] = useState<string | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
+  const [unitToDelete, setUnitToDelete] = useState<Unit | null>(null);
 
   // Fetch building with details
   const { data: building, isLoading, error } = useQuery({
@@ -129,6 +131,24 @@ export default function BuildingDetailPage() {
     },
     onError: (error: Error) => {
       toast.error('فشل في تحديث الوحدة', {
+        description: error?.message || 'حدث خطأ غير متوقع',
+      });
+    },
+  });
+
+  // Delete unit mutation
+  const deleteUnitMutation = useMutation({
+    mutationFn: (id: string) => unitApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
+      toast.success('تم حذف الوحدة بنجاح', {
+        description: 'تم حذف الوحدة من النظام',
+      });
+    },
+    onError: (error: Error) => {
+      toast.error('فشل في حذف الوحدة', {
         description: error?.message || 'حدث خطأ غير متوقع',
       });
     },
@@ -391,6 +411,17 @@ export default function BuildingDetailPage() {
     // TODO: Implement more actions menu
   };
 
+  const handleDeleteUnit = (unit: Unit) => {
+    setUnitToDelete(unit);
+  };
+
+  const handleConfirmDeleteUnit = () => {
+    if (unitToDelete) {
+      deleteUnitMutation.mutate(unitToDelete.id);
+      setUnitToDelete(null);
+    }
+  };
+
   const handleAddRenter = (unit: Unit) => {
     console.log('Add renter for unit:', unit.id);
     setSelectedUnit(unit);
@@ -508,6 +539,7 @@ export default function BuildingDetailPage() {
             onMoreUnitActions={handleMoreUnitActions}
             onManageLease={handleManageLease}
             onRenterDetails={handleRenterDetails}
+            onDeleteUnit={handleDeleteUnit}
           />
           </div>
           
@@ -635,6 +667,19 @@ export default function BuildingDetailPage() {
             </div>
           </div>
         )}
+
+        {/* Delete Unit Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={!!unitToDelete}
+          onClose={() => setUnitToDelete(null)}
+          onConfirm={handleConfirmDeleteUnit}
+          title="حذف الوحدة"
+          description={unitToDelete ? `هل أنت متأكد من حذف الوحدة "${unitToDelete.unit_number}" بشكل دائم؟ لا يمكن التراجع عن هذا الإجراء.` : ''}
+          confirmText="حذف"
+          cancelText="إلغاء"
+          variant="destructive"
+          isLoading={deleteUnitMutation.isPending}
+        />
       </div>
     </AdminLayout>
   );

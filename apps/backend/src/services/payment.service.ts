@@ -1,5 +1,6 @@
 import { DatabaseService } from './database.service';
 import { WhatsAppService } from './whatsapp.service';
+import { InsuranceService } from './insurance.service';
 import { Lease } from '../types';
 import { emitSocketEvent } from '../utils/socket';
 
@@ -993,6 +994,14 @@ export class PaymentService {
 
       await client.query('COMMIT');
 
+      // Sync insurance payment status (non-blocking)
+      try {
+        await InsuranceService.syncInsuranceFromLease(leaseId);
+      } catch (error) {
+        console.error('Error syncing insurance after advance payment:', error);
+        // Don't fail payment if insurance sync fails
+      }
+
       // Send WhatsApp receipt message for advance payment (non-blocking)
       try {
         const renterInfoQuery = `
@@ -1267,6 +1276,14 @@ export class PaymentService {
 
         await client.query('COMMIT');
 
+        // Sync insurance payment status (non-blocking)
+        try {
+          await InsuranceService.syncInsuranceFromLease(leaseId);
+        } catch (error) {
+          console.error('Error syncing insurance after insurance payment:', error);
+          // Don't fail payment if insurance sync fails
+        }
+
         return {
           payment: updatedPayment,
           receipt: receipt,
@@ -1416,6 +1433,14 @@ export class PaymentService {
       );
 
       await client.query('COMMIT');
+
+      // Sync insurance payment status (non-blocking)
+      try {
+        await InsuranceService.syncInsuranceFromLease(leaseId);
+      } catch (error) {
+        console.error('Error syncing insurance after insurance payment creation:', error);
+        // Don't fail payment if insurance sync fails
+      }
 
       return {
         payment: payment,

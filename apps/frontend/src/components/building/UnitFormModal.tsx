@@ -142,7 +142,7 @@ export default function UnitFormModal({
                       <option value="">اختر الطابق</option>
                       {floors.map((floor) => (
                         <option key={floor.id} value={floor.id}>
-                          الطابق {floor.floor_number} {floor.name_ar ? `- ${floor.name_ar}` : ''}
+                          {floor.name_ar || `${floor.floor_number}`}
                         </option>
                       ))}
                     </select>

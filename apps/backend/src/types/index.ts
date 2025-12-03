@@ -456,3 +456,91 @@ export interface UpdateExpenseStatusRequest {
   review_notes?: string;
 }
 
+// Insurance types
+export type PaymentStatus = 'paid' | 'unpaid';
+export type InsuranceStatus = 'held' | 'deposited_to_owner' | 'returned_to_tenant';
+
+export interface UnitInsurance {
+  id: string;
+  lease_id: string;
+  unit_id: string;
+  building_id: string;
+  insurance_amount: number;
+  payment_status: PaymentStatus;
+  insurance_status: InsuranceStatus;
+  deposited_to_owner_id?: string;
+  deposit_date?: Date;
+  return_date?: Date;
+  deposit_receipt_id?: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface UnitInsuranceWithDetails extends UnitInsurance {
+  unit?: {
+    id: string;
+    unit_number: string;
+    unit_display_name?: string;
+    unit_type: 'apartment' | 'shop' | 'office';
+    unit_type_ar: string;
+  };
+  building?: {
+    id: string;
+    name_ar: string;
+  };
+  lease?: {
+    id: string;
+    rent_amount: number;
+    status: 'active' | 'expired' | 'terminated';
+  };
+  renter?: {
+    id: string;
+    name: string;
+    phone?: string;
+  };
+  owner?: {
+    id: string;
+    name?: string;
+  };
+  deposit_receipt?: {
+    id: string;
+    receipt_number: string;
+    amount: number;
+    issued_date: Date;
+  };
+}
+
+export interface InsuranceSummary {
+  total_amount: number;
+  paid_amount: number;
+  unpaid_amount: number;
+  held_amount: number;
+  deposited_amount: number;
+  returned_amount: number;
+  total_count: number;
+  paid_count: number;
+  unpaid_count: number;
+  held_count: number;
+  deposited_count: number;
+  returned_count: number;
+}
+
+export interface DepositToOwnerRequest {
+  owner_id: string;
+  notes?: string;
+  notes_ar?: string;
+}
+
+export interface DepositBuildingInsurancesRequest {
+  owner_id: string;
+  notes?: string;
+  notes_ar?: string;
+}
+
+export interface ReturnToTenantRequest {
+  notes?: string;
+  notes_ar?: string;
+}
+

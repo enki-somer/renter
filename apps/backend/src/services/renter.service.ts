@@ -1,6 +1,7 @@
 import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
 import { WhatsAppService } from './whatsapp.service';
+import { InsuranceService } from './insurance.service';
 import { emitSocketEvent } from '../utils/socket';
 import {
   Renter,
@@ -390,6 +391,16 @@ export class RenterService {
       // Don't fail the lease creation if socket emission fails
     }
 
+    // Sync insurance record (non-blocking)
+    try {
+      if (newLease.insurance_amount && parseFloat(newLease.insurance_amount.toString()) > 0) {
+        await InsuranceService.syncInsuranceFromLease(newLease.id);
+      }
+    } catch (error) {
+      console.error('Error syncing insurance from lease:', error);
+      // Don't fail the lease creation if insurance sync fails
+    }
+
     return newLease;
   }
 
@@ -543,6 +554,16 @@ export class RenterService {
       } catch (error) {
         console.error('Error regenerating contract data:', error);
         // Don't fail the lease update if contract generation fails
+      }
+
+      // Sync insurance record (non-blocking)
+      try {
+        if (updatedLease.insurance_amount && parseFloat(updatedLease.insurance_amount.toString()) > 0) {
+          await InsuranceService.syncInsuranceFromLease(updatedLease.id);
+        }
+      } catch (error) {
+        console.error('Error syncing insurance from lease update:', error);
+        // Don't fail the lease update if insurance sync fails
       }
     }
 

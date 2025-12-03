@@ -123,6 +123,23 @@ export class OwnerController {
     } catch (error: any) {
       console.error('Error creating owner:', error);
 
+      // Check for duplicate key constraint violation (PostgreSQL error code 23505)
+      const isDuplicateKey = error.code === '23505' || 
+                             error.message?.includes('duplicate key') ||
+                             error.message?.includes('unique constraint') ||
+                             error.message?.includes('users_email_or_phone_key');
+
+      if (isDuplicateKey) {
+        const response: ApiResponse = {
+          success: false,
+          error: error.message,
+          message: 'Username or email already exists',
+          message_ar: 'اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل. يرجى اختيار اسم آخر.',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
@@ -169,7 +186,25 @@ export class OwnerController {
     } catch (error: any) {
       console.error('Error updating owner:', error);
 
-      const statusCode = error.message.includes('not found') ? 404 : 500;
+      // Check for duplicate key constraint violation (PostgreSQL error code 23505)
+      const isDuplicateKey = error.code === '23505' || 
+                             error.message?.includes('duplicate key') ||
+                             error.message?.includes('unique constraint') ||
+                             error.message?.includes('users_email_or_phone_key');
+
+      if (isDuplicateKey) {
+        const response: ApiResponse = {
+          success: false,
+          error: error.message,
+          message: 'Username or email already exists',
+          message_ar: 'اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل. يرجى اختيار اسم آخر.',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      // Check for not found errors
+      const statusCode = error.message?.includes('not found') || error.message?.includes('NotFound') ? 404 : 500;
       const response: ApiResponse = {
         success: false,
         error: error.message,
@@ -352,11 +387,34 @@ export class OwnerController {
       console.error('Error updating owner building area:', error);
 
       const statusCode = error.message.includes('not found') || error.message.includes('exceeds') ? 400 : 500;
+      
+      // Parse error message and translate to Arabic
+      let messageAr = 'فشل في تحديث مساحة المالك في المبنى';
+      
+      if (error.message.includes('exceeds') || error.message.includes('exceed')) {
+        // Extract numbers from error message: "Total allocated area (X m²) exceeds building total area (Y m²). Remaining available area: Z m²"
+        const matches = error.message.match(/(\d+\.?\d*)/g);
+        if (matches && matches.length >= 3) {
+          const newTotal = parseFloat(matches[0]);
+          const buildingTotal = parseFloat(matches[1]);
+          const remaining = parseFloat(matches[2]);
+          messageAr = `لا يمكن زيادة المساحة. المساحة المطلوبة (${newTotal.toFixed(2)} م²) تتجاوز المساحة الإجمالية للمبنى (${buildingTotal.toFixed(2)} م²). المساحة المتاحة المتبقية: ${remaining.toFixed(2)} م² فقط.`;
+        } else if (matches && matches.length >= 2) {
+          const newTotal = parseFloat(matches[0]);
+          const buildingTotal = parseFloat(matches[1]);
+          messageAr = `لا يمكن زيادة المساحة. المساحة المطلوبة (${newTotal.toFixed(2)} م²) تتجاوز المساحة الإجمالية للمبنى (${buildingTotal.toFixed(2)} م²). لا توجد مساحة متاحة.`;
+        } else {
+          messageAr = 'لا يمكن زيادة المساحة. لا توجد مساحة متاحة في المبنى. جميع المساحة مخصصة للملاك الآخرين.';
+        }
+      } else if (error.message.includes('not found')) {
+        messageAr = 'المالك أو المبنى غير موجود';
+      }
+      
       const response: ApiResponse = {
         success: false,
         error: error.message,
         message: 'Failed to update owner building area',
-        message_ar: 'فشل في تحديث مساحة المالك في المبنى',
+        message_ar: messageAr,
         timestamp: new Date().toISOString(),
       };
 

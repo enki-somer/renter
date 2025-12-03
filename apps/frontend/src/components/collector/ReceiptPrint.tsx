@@ -121,16 +121,21 @@ export default function ReceiptPrint({
     return months[month - 1] || '';
   };
 
+  // Check if this is an insurance payment
+  const isInsurancePayment = receipt.receipt_data?.payment_type === 'insurance';
+  
   const rentAmount = unit.lease?.rent_amount || 0;
   const remainingBalance = calculateRemainingBalance(unit, amount);
-  const isPartialPayment = amount < rentAmount;
+  const isPartialPayment = !isInsurancePayment && amount < rentAmount;
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
       <Card className="w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
         {/* Print Header - Hidden in print */}
         <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
-          <h2 className="text-lg md:text-xl font-semibold">إيصال التحصيل</h2>
+          <h2 className="text-lg md:text-xl font-semibold">
+            {isInsurancePayment ? 'إيصال استلام تأمين' : 'إيصال التحصيل'}
+          </h2>
           <div className="flex gap-2">
             <Button
               onClick={() => window.print()}
@@ -155,8 +160,12 @@ export default function ReceiptPrint({
         <CardContent className="p-4 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header - Compact for thermal */}
           <div className="text-center mb-4 border-b-2 border-black pb-3 receipt-header">
-            <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">إيصال استلام</h1>
-            <p className="text-xs md:text-sm text-black mb-2">Receipt</p>
+            <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">
+              {isInsurancePayment ? 'إيصال استلام تأمين' : 'إيصال استلام'}
+            </h1>
+            <p className="text-xs md:text-sm text-black mb-2">
+              {isInsurancePayment ? 'Insurance Receipt' : 'Receipt'}
+            </p>
             <div className="text-xs md:text-sm text-black space-y-1">
               <p>رقم الإيصال: {receipt.receipt_number}</p>
               <p>التاريخ: {formatDate(receipt.issued_date)}</p>
@@ -209,10 +218,13 @@ export default function ReceiptPrint({
           {/* Payment Details - Compact */}
           <div className="mb-4 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
-              <p className="text-xs font-bold text-black">تفاصيل الدفع</p>
+              <p className="text-xs font-bold text-black">
+                {isInsurancePayment ? 'تفاصيل دفع التأمين' : 'تفاصيل الدفع'}
+              </p>
             </div>
             <div className="text-xs text-black space-y-2">
-              {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+              {/* Period information - only show for rent payments */}
+              {!isInsurancePayment && receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                 <div className="flex justify-between">
                   <span className="font-bold">الفترة:</span>
                   <span className="font-medium">
@@ -220,21 +232,35 @@ export default function ReceiptPrint({
                   </span>
                 </div>
               )}
-              {unit.lease && (
+              {/* Rent amount - only show for rent payments */}
+              {!isInsurancePayment && unit.lease && (
                 <div className="flex justify-between">
                   <span>مبلغ الإيجار:</span>
                   <span className="font-medium">{formatCurrency(rentAmount)} د.ع</span>
                 </div>
               )}
+              {/* Insurance amount - only show for insurance payments */}
+              {isInsurancePayment && (
+                <div className="flex justify-between">
+                  <span className="font-bold">مبلغ التأمين:</span>
+                  <span className="font-medium">{formatCurrency(amount)} د.ع</span>
+                </div>
+              )}
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
-                  <span className="font-bold">المبلغ المحصل:</span>
+                  <span className="font-bold">
+                    {isInsurancePayment ? 'المبلغ المحصل (تأمين):' : 'المبلغ المحصل:'}
+                  </span>
                   <span className="text-base font-bold text-black">{formatCurrency(amount)} د.ع</span>
                 </div>
                 <div className="text-xs text-black mt-1">
-                  <span className="font-medium">فقط {numberToArabicWords(Math.floor(amount))} دينار عراقي لا غير</span>
+                  <span className="font-medium">
+                    فقط {numberToArabicWords(Math.floor(amount))} دينار عراقي لا غير
+                    {isInsurancePayment && ' (تأمين)'}
+                  </span>
                 </div>
               </div>
+              {/* Remaining balance - only show for partial rent payments */}
               {isPartialPayment && (
                 <div className="flex justify-between text-red-600">
                   <span>المبلغ المتبقي:</span>

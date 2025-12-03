@@ -72,6 +72,14 @@ const navigationItems: NavigationItem[] = [
     gradient: 'from-emerald-500 to-teal-500'
   },
   {
+    name: 'التأمينات',
+    name_en: 'Insurances',
+    href: '/insurances',
+    icon: Building2,
+    description: 'إدارة تأمينات الوحدات',
+    gradient: 'from-indigo-500 to-blue-500'
+  },
+  {
     name: 'التقارير',
     name_en: 'Analytics',
     href: '/reports',

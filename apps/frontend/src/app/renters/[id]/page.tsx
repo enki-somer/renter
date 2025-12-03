@@ -3,13 +3,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, User, Phone, Mail, MapPin, Calendar, Hash, FileText, Edit, Home, Building, DollarSign, TrendingUp, Clock, CheckCircle, XCircle, AlertCircle, CreditCard } from 'lucide-react';
+import { ArrowLeft, User, Phone, Mail, MapPin, Calendar, Hash, FileText, Edit, Home, Building, DollarSign, Clock, XCircle, AlertCircle, CreditCard } from 'lucide-react';
 import { renterApi, leaseApi, paymentApi } from '../../../lib/api';
 import { PaymentReceipt } from '../../../types';
 import ReceiptPrint from '../../../components/collector/ReceiptPrint';
 import { Renter, Lease, Payment } from '../../../types';
 import { Button } from '../../../components/ui/button';
-import { Card } from '../../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import AdminLayout from '../../../components/layout/AdminLayout';
 import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
@@ -97,17 +96,17 @@ export default function RenterDetailPage() {
     return (
       <AdminLayout>
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-          <Card className="p-8 text-center">
-            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <XCircle className="w-8 h-8 text-red-600" />
+          <div className="bg-white border border-gray-300 p-8 text-center max-w-md w-full">
+            <div className="w-12 h-12 border border-red-300 bg-red-50 flex items-center justify-center mx-auto mb-4">
+              <XCircle className="w-6 h-6 text-red-600" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">خطأ في تحميل البيانات</h3>
-            <p className="text-gray-600 mb-6">لم يتم العثور على المستأجر أو حدث خطأ في التحميل</p>
-            <Button onClick={() => router.push('/renters')} variant="outline">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">خطأ في تحميل البيانات</h3>
+            <p className="text-sm text-gray-600 mb-6">لم يتم العثور على المستأجر أو حدث خطأ في التحميل</p>
+            <Button onClick={() => router.push('/renters')} variant="outline" size="sm" className="border-gray-300 text-gray-700 hover:bg-gray-50">
               <ArrowLeft className="w-4 h-4 ml-2" />
               العودة إلى قائمة المستأجرين
             </Button>
-          </Card>
+          </div>
         </div>
       </AdminLayout>
     );
@@ -126,42 +125,43 @@ export default function RenterDetailPage() {
 
   return (
     <AdminLayout>
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+      <div className="min-h-screen bg-gray-50">
         {/* Header */}
-        <div className="bg-gradient-to-r from-gray-800 to-gray-900 shadow-2xl border-b-4 border-primary">
-          <div className="max-w-full mx-auto px-6 py-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
+        <div className="bg-white border-b border-gray-300">
+          <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Header Content */}
+            <div className="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
                 <Button
+                  onClick={() => router.push('/renters')}
                   variant="outline"
                   size="sm"
-                  onClick={() => router.push('/renters')}
-                  className="mr-4 border-white text-white hover:bg-white hover:text-gray-900"
+                  className="border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm hover:shadow-md"
                 >
                   <ArrowLeft className="w-4 h-4 ml-2" />
                   العودة
                 </Button>
-                <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center ml-4 shadow-lg">
+                <div className="w-12 h-12 border border-gray-300 bg-gray-50 flex items-center justify-center">
                   {renter.profile_picture ? (
                     <img
                       src={renter.profile_picture}
                       alt={renter.name}
-                      className="w-full h-full rounded-xl object-cover"
+                      className="w-full h-full object-cover"
                     />
                   ) : (
-                    <User className="w-8 h-8 text-white" />
+                    <User className="w-6 h-6 text-gray-700" />
                   )}
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-white">{renter.name}</h1>
-                  <p className="text-gray-300 mt-1 text-lg">تفاصيل المستأجر</p>
+                  <h1 className="text-2xl font-semibold text-gray-900">{renter.name || 'بدون اسم'}</h1>
                 </div>
               </div>
-              <div className="flex gap-3">
+              <div className="flex gap-2">
                 <Button
                   onClick={() => setEditingRenter(renter)}
                   variant="outline"
-                  className="border-white text-white hover:bg-white hover:text-gray-900"
+                  size="sm"
+                  className="border-blue-600 text-blue-600 hover:bg-blue-600/10"
                 >
                   <Edit className="w-4 h-4 ml-2" />
                   تعديل البيانات
@@ -171,80 +171,67 @@ export default function RenterDetailPage() {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto p-6 space-y-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* Personal Information */}
-          <Card className="bg-white shadow-xl border-2 border-gray-200">
+          <div className="bg-white border border-gray-300">
+            <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
+              <h2 className="text-lg font-semibold text-gray-900">المعلومات الشخصية</h2>
+            </div>
             <div className="p-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                <User className="w-6 h-6 ml-3 text-primary" />
-                المعلومات الشخصية
-              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex items-start">
-                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center ml-3">
-                    <User className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">الاسم الكامل</p>
-                    <p className="text-lg font-bold text-gray-900">{renter.name}</p>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">الاسم الكامل</label>
+                  <div className="flex items-center gap-2 pt-1">
+                    <User className="w-4 h-4 text-gray-400" />
+                    <p className="text-base text-gray-900 font-medium">{renter.name || 'غير محدد'}</p>
                   </div>
                 </div>
 
                 {renter.phone && (
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center ml-3">
-                      <Phone className="w-5 h-5 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">الهاتف</p>
-                      <p className="text-lg font-bold text-gray-900" dir="ltr">{renter.phone}</p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">الهاتف</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Phone className="w-4 h-4 text-gray-400" />
+                      <p className="text-base text-gray-900 font-medium" dir="ltr">{renter.phone}</p>
                     </div>
                   </div>
                 )}
 
                 {renter.email && (
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center ml-3">
-                      <Mail className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">البريد الإلكتروني</p>
-                      <p className="text-lg font-bold text-gray-900" dir="ltr">{renter.email}</p>
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">البريد الإلكتروني</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Mail className="w-4 h-4 text-gray-400" />
+                      <p className="text-base text-gray-900 font-medium break-all" dir="ltr">{renter.email}</p>
                     </div>
                   </div>
                 )}
 
                 {renter.national_id && (
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center ml-3">
-                      <Hash className="w-5 h-5 text-orange-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">رقم الهوية الوطنية</p>
-                      <p className="text-lg font-bold text-gray-900">{renter.national_id}</p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">رقم الهوية الوطنية</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Hash className="w-4 h-4 text-gray-400" />
+                      <p className="text-base text-gray-900 font-medium">{renter.national_id}</p>
                     </div>
                   </div>
                 )}
 
                 {(renter.address || renter.address_ar) && (
-                  <div className="flex items-start md:col-span-2">
-                    <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center ml-3">
-                      <MapPin className="w-5 h-5 text-red-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm text-gray-600 mb-1">العنوان</p>
-                      <p className="text-lg font-bold text-gray-900">{renter.address_ar || renter.address}</p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">العنوان</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <MapPin className="w-4 h-4 text-gray-400" />
+                      <p className="text-base text-gray-900 font-medium">{renter.address_ar || renter.address}</p>
                     </div>
                   </div>
                 )}
 
-                <div className="flex items-start">
-                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center ml-3">
-                    <Calendar className="w-5 h-5 text-gray-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">تاريخ التسجيل</p>
-                    <p className="text-lg font-bold text-gray-900">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">تاريخ التسجيل</label>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Calendar className="w-4 h-4 text-gray-400" />
+                    <p className="text-base text-gray-900 font-medium">
                       {new Date(renter.created_at).toLocaleDateString('en-GB', {
                         year: 'numeric',
                         month: 'long',
@@ -255,16 +242,16 @@ export default function RenterDetailPage() {
                 </div>
 
                 {renter.emergency_contact_name && (
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center ml-3">
-                      <Phone className="w-5 h-5 text-yellow-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">جهة الاتصال للطوارئ</p>
-                      <p className="text-lg font-bold text-gray-900">{renter.emergency_contact_name}</p>
-                      {renter.emergency_contact_phone && (
-                        <p className="text-sm text-gray-600" dir="ltr">{renter.emergency_contact_phone}</p>
-                      )}
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">جهة الاتصال للطوارئ</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Phone className="w-4 h-4 text-gray-400" />
+                      <div>
+                        <p className="text-base text-gray-900 font-medium">{renter.emergency_contact_name}</p>
+                        {renter.emergency_contact_phone && (
+                          <p className="text-sm text-gray-600" dir="ltr">{renter.emergency_contact_phone}</p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -272,75 +259,88 @@ export default function RenterDetailPage() {
 
               {(renter.notes || renter.notes_ar) && (
                 <div className="mt-6 pt-6 border-t border-gray-200">
-                  <p className="text-sm text-gray-600 mb-2">ملاحظات</p>
-                  <p className="text-gray-900">{renter.notes_ar || renter.notes}</p>
+                  <label className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2 block">ملاحظات</label>
+                  <p className="text-sm text-gray-900">{renter.notes_ar || renter.notes}</p>
                 </div>
               )}
             </div>
-          </Card>
+          </div>
 
           {/* Current Lease Information */}
           {activeLeaseWithUnit && (
-            <Card className="bg-white shadow-xl border-2 border-gray-200">
+            <div className="bg-white border border-gray-300">
+              <div className="px-6 py-4 border-b border-gray-300 bg-gray-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <h2 className="text-lg font-semibold text-gray-900">معلومات العقد الحالي</h2>
+                {isAdmin && (
+                  <Button
+                    onClick={() => setShowCollectionModal(true)}
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    <DollarSign className="w-4 h-4 ml-2" />
+                    تحصيل إيجار
+                  </Button>
+                )}
+              </div>
               <div className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-                    <Home className="w-6 h-6 ml-3 text-primary" />
-                    معلومات العقد الحالي
-                  </h2>
-                  {isAdmin && (
-                    <Button
-                      onClick={() => setShowCollectionModal(true)}
-                      className="bg-primary hover:bg-primary/90 text-white"
-                    >
-                      <DollarSign className="w-4 h-4 ml-2" />
-                      تحصيل إيجار
-                    </Button>
-                  )}
-                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border-2 border-blue-300">
-                    <p className="text-sm text-gray-700 mb-1">مبلغ الإيجار</p>
-                    <p className="text-2xl font-bold text-blue-800">
-                      {activeLeaseWithUnit.payment_type === 'promotional' && activeLeaseWithUnit.promotional_rent_amount
-                        ? `${formatNumber(activeLeaseWithUnit.promotional_rent_amount)} دينار`
-                        : `${formatNumber(activeLeaseWithUnit.regular_rent_amount ?? activeLeaseWithUnit.rent_amount)} دينار`}
-                    </p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">مبلغ الإيجار</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <DollarSign className="w-4 h-4 text-blue-600" />
+                      <p className="text-lg text-gray-900 font-semibold">
+                        {activeLeaseWithUnit.payment_type === 'promotional' && activeLeaseWithUnit.promotional_rent_amount
+                          ? `${formatNumber(activeLeaseWithUnit.promotional_rent_amount)} دينار`
+                          : `${formatNumber(activeLeaseWithUnit.regular_rent_amount ?? activeLeaseWithUnit.rent_amount)} دينار`}
+                      </p>
+                    </div>
                     {activeLeaseWithUnit.payment_type === 'promotional' && (
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-gray-500 mt-1">
                         بعد {activeLeaseWithUnit.promotional_period_months} شهر: {formatNumber(activeLeaseWithUnit.regular_rent_amount)} دينار
                       </p>
                     )}
                   </div>
 
-                  <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border-2 border-green-300">
-                    <p className="text-sm text-gray-700 mb-1">الوحدة المؤجرة</p>
-                    <p className="text-lg font-bold text-green-800">
-                      {activeLeaseWithUnit.unit_number || 'غير محدد'}
-                    </p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      {activeLeaseWithUnit.unit_type_ar || ''}
-                    </p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">الوحدة المؤجرة</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Home className="w-4 h-4 text-blue-600" />
+                      <div>
+                        <p className="text-base text-gray-900 font-medium">
+                          {activeLeaseWithUnit.unit_number || 'غير محدد'}
+                        </p>
+                        {activeLeaseWithUnit.unit_type_ar && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            {activeLeaseWithUnit.unit_type_ar}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border-2 border-purple-300">
-                    <p className="text-sm text-gray-700 mb-1">حالة العقد</p>
-                    <p className="text-lg font-bold text-purple-800">{activeLeaseWithUnit.status_ar}</p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      تاريخ البدء: {new Date(activeLeaseWithUnit.lease_start_date).toLocaleDateString('en-GB')}
-                    </p>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">حالة العقد</label>
+                    <div className="flex items-center gap-2 pt-1">
+                      <FileText className="w-4 h-4 text-gray-400" />
+                      <div>
+                        <p className="text-base text-gray-900 font-medium">{activeLeaseWithUnit.status_ar}</p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          تاريخ البدء: {new Date(activeLeaseWithUnit.lease_start_date).toLocaleDateString('en-GB')}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
                 {/* Insurance Payment Status */}
                 {hasUnpaidInsurance && (
-                  <div className="mt-6 p-4 bg-orange-50 border-2 border-orange-300 rounded-lg">
+                  <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
-                        <AlertCircle className="w-5 h-5 text-orange-600 ml-2" />
+                        <AlertCircle className="w-5 h-5 text-blue-600 ml-2" />
                         <div>
-                          <p className="text-sm font-semibold text-orange-900">تأمين غير مدفوع</p>
-                          <p className="text-xs text-orange-700 mt-1">
+                          <p className="text-sm font-semibold text-blue-900">تأمين غير مدفوع</p>
+                          <p className="text-xs text-blue-700 mt-1">
                             المبلغ المطلوب: {formatNumber(activeLeaseWithUnit?.insurance_amount)} دينار
                           </p>
                         </div>
@@ -353,7 +353,8 @@ export default function RenterDetailPage() {
                             // Set flag to indicate this is insurance collection
                             (window as any).__isInsuranceCollection = true;
                           }}
-                          className="bg-orange-600 hover:bg-orange-700 text-white"
+                          size="sm"
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
                         >
                           <DollarSign className="w-4 h-4 ml-2" />
                           تحصيل التأمين
@@ -363,63 +364,58 @@ export default function RenterDetailPage() {
                   </div>
                 )}
               </div>
-            </Card>
+            </div>
           )}
 
           {/* Payment History */}
-          <Card className="bg-white shadow-xl border-2 border-gray-200">
+          <div className="bg-white border border-gray-300">
+            <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
+              <h2 className="text-lg font-semibold text-gray-900">تاريخ المدفوعات</h2>
+            </div>
             <div className="p-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                <CreditCard className="w-6 h-6 ml-3 text-primary" />
-                تاريخ المدفوعات
-              </h2>
               
               {paymentsLoading ? (
-                <div className="text-center py-12">
-                  <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Clock className="w-12 h-12 text-gray-400 animate-spin" />
-                  </div>
-                  <p className="text-gray-600">جاري تحميل تاريخ المدفوعات...</p>
+                <div className="p-12 text-center border-t border-gray-200">
+                  <Clock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <h3 className="text-base font-medium text-gray-700 mb-1">جاري تحميل تاريخ المدفوعات...</h3>
                 </div>
               ) : payments.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <CreditCard className="w-12 h-12 text-gray-400" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-800 mb-2">لا توجد مدفوعات</h3>
-                  <p className="text-gray-600">لم يتم تسجيل أي مدفوعات لهذا المستأجر</p>
+                <div className="p-12 text-center border-t border-gray-200">
+                  <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <h3 className="text-base font-medium text-gray-700 mb-1">لا توجد مدفوعات</h3>
+                  <p className="text-sm text-gray-500 mb-4">لم يتم تسجيل أي مدفوعات لهذا المستأجر</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-gray-200">
+                <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/50 border-b-2">
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">التاريخ</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">المبلغ</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">المبلغ المدفوع</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">النوع</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الطريقة</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الحالة</TableHead>
+                      <TableRow className="bg-gray-50 border-b border-gray-300">
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">التاريخ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المبلغ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المبلغ المدفوع</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">النوع</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الطريقة</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الحالة</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {payments.map((payment, index) => (
                         <TableRow 
                           key={payment.id}
-                          className="hover:bg-muted/50 border-b"
+                          className="border-b border-gray-200 hover:bg-gray-50 transition-colors"
                         >
-                          <TableCell className="text-center px-4 py-4 border-r font-medium">
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
                             {payment.advance_payment_id || payment.is_advance_payment ? (
-                              <div className="flex flex-col items-center">
-                                <span className="text-sm font-semibold text-gray-700">
+                              <div>
+                                <span className="text-sm text-gray-900 font-medium">
                                   {formatPeriodDate(payment.period_start)}
                                 </span>
                                 {payment.is_advance_payment && payment.advance_period_months ? (
-                                  <span className="text-xs text-blue-600 mt-1 font-medium">
+                                  <span className="text-xs text-blue-600 mt-1 block">
                                     (دفعة مقدمة لـ {payment.advance_period_months} أشهر)
                                   </span>
                                 ) : (
-                                  <span className="text-xs text-gray-500 mt-1">
+                                  <span className="text-xs text-gray-500 mt-1 block">
                                     (مدفوع مسبقاً)
                                   </span>
                                 )}
@@ -434,37 +430,37 @@ export default function RenterDetailPage() {
                                 : 'غير محدد'
                             )}
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className="font-bold text-gray-900 text-lg">
-                              {formatNumber(payment.amount)} دينار
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-700 text-sm font-medium">
+                              {formatNumber(payment.amount)} <span className="text-gray-500">دينار</span>
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className={`font-semibold ${
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className={`text-sm font-medium ${
                               parseFloat(payment.paid_amount.toString()) >= parseFloat(payment.amount.toString())
                                 ? 'text-green-600' 
                                 : 'text-blue-600'
                             }`}>
-                              {formatNumber(payment.paid_amount)} دينار
+                              {formatNumber(payment.paid_amount)} <span className="text-gray-500">دينار</span>
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-md text-sm font-medium">
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-sm text-gray-700">
                               {payment.payment_type_ar || payment.payment_type || 'إيجار'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-md text-sm font-medium">
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-sm text-gray-700">
                               {payment.payment_method_ar || payment.payment_method || 'غير محدد'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center ${
-                              payment.status === 'paid' ? 'bg-green-100 text-green-800' :
-                              payment.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                              payment.status === 'partial' ? 'bg-blue-100 text-blue-800' :
-                              payment.status === 'overdue' ? 'bg-red-100 text-red-800' :
-                              'bg-gray-100 text-gray-800'
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className={`text-xs font-medium ${
+                              payment.status === 'paid' ? 'text-green-600' :
+                              payment.status === 'pending' ? 'text-yellow-600' :
+                              payment.status === 'partial' ? 'text-blue-600' :
+                              payment.status === 'overdue' ? 'text-red-600' :
+                              'text-gray-600'
                             }`}>
                               {payment.status_ar || payment.status}
                             </span>
@@ -476,76 +472,84 @@ export default function RenterDetailPage() {
                 </div>
               )}
             </div>
-          </Card>
+          </div>
 
           {/* Receipt History */}
-          <Card className="bg-white shadow-xl border-2 border-gray-200">
-            <div className="p-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                <CreditCard className="w-6 h-6 ml-3 text-primary" />
+          <div className="bg-white border border-gray-300">
+            <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
+              <h2 className="text-lg font-semibold text-gray-900">
                 سجل الإيصالات ({receipts.length})
               </h2>
+            </div>
+            <div className="p-6">
               {receiptsLoading ? (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">جاري تحميل الإيصالات...</p>
+                <div className="p-12 text-center border-t border-gray-200">
+                  <Clock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <h3 className="text-base font-medium text-gray-700 mb-1">جاري تحميل الإيصالات...</h3>
                 </div>
               ) : receipts.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">لا توجد إيصالات مسجلة</p>
+                <div className="p-12 text-center border-t border-gray-200">
+                  <CreditCard className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <h3 className="text-base font-medium text-gray-700 mb-1">لا توجد إيصالات مسجلة</h3>
+                  <p className="text-sm text-gray-500">لم يتم تسجيل أي إيصالات لهذا المستأجر</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-gray-200">
+                <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/50 border-b-2">
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">رقم الإيصال</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">التاريخ</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">المبلغ</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">المحصل</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الإجراءات</TableHead>
+                      <TableRow className="bg-gray-50 border-b border-gray-300">
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">رقم الإيصال</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">التاريخ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المبلغ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المحصل</TableHead>
+                        <TableHead className="text-center font-semibold text-gray-700 h-11 px-4 text-xs uppercase">الإجراءات</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {receipts.map((receipt) => (
                         <TableRow 
                           key={receipt.id}
-                          className="hover:bg-muted/50 border-b"
+                          className="border-b border-gray-200 hover:bg-gray-50 transition-colors"
                         >
-                          <TableCell className="text-center px-4 py-4 border-r font-medium">
-                            {receipt.receipt_number || 'غير محدد'}
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-900 font-medium">{receipt.receipt_number || 'غير محدد'}</span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r font-medium">
-                            {receipt.issued_date 
-                              ? new Date(receipt.issued_date).toLocaleDateString('en-GB', {
-                                  year: 'numeric',
-                                  month: 'short',
-                                  day: 'numeric'
-                                })
-                              : 'غير محدد'}
-                          </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className="font-bold text-gray-900 text-lg">
-                              {formatNumber(receipt.amount)} دينار
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-700 text-sm">
+                              {receipt.issued_date 
+                                ? new Date(receipt.issued_date).toLocaleDateString('en-GB', {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })
+                                : 'غير محدد'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-md text-sm font-medium">
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-700 text-sm font-medium">
+                              {formatNumber(receipt.amount)} <span className="text-gray-500">دينار</span>
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-sm text-gray-700">
                               {receipt.collector_name_ar || receipt.collector_name || 'غير محدد'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedReceipt(receipt);
-                                setViewingReceipt(true);
-                              }}
-                              className="border-primary text-primary hover:bg-primary hover:text-white"
-                            >
-                              <FileText className="w-4 h-4 ml-1" />
-                              عرض / طباعة
-                            </Button>
+                          <TableCell className="px-4 py-3">
+                            <div className="flex gap-1 justify-center">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedReceipt(receipt);
+                                  setViewingReceipt(true);
+                                }}
+                                className="h-7 px-2 text-xs border-blue-600 text-blue-600 hover:bg-blue-600/10"
+                              >
+                                <FileText className="w-3 h-3 ml-1" />
+                                عرض / طباعة
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -554,104 +558,98 @@ export default function RenterDetailPage() {
                 </div>
               )}
             </div>
-          </Card>
+          </div>
 
           {/* Leases History */}
           {leases.length > 0 && (
-            <Card className="bg-white shadow-xl border-2 border-gray-200">
-              <div className="p-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-                  <FileText className="w-6 h-6 ml-3 text-primary" />
+            <div className="bg-white border border-gray-300">
+              <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
+                <h2 className="text-lg font-semibold text-gray-900">
                   تاريخ العقود ({leases.length})
                 </h2>
-                <div className="overflow-x-auto rounded-lg border border-gray-200">
+              </div>
+              <div className="p-6">
+                <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/50 border-b-2">
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الوحدة</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">المبنى</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">مبلغ الإيجار</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">تاريخ البدء</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">تاريخ الانتهاء</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الحالة</TableHead>
-                        <TableHead className="text-center font-bold text-gray-900 h-12 px-4 border-r">الإجراءات</TableHead>
+                      <TableRow className="bg-gray-50 border-b border-gray-300">
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الوحدة</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المبنى</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">مبلغ الإيجار</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">تاريخ البدء</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">تاريخ الانتهاء</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الحالة</TableHead>
+                        <TableHead className="text-center font-semibold text-gray-700 h-11 px-4 text-xs uppercase">الإجراءات</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {leasesWithUnit.map((lease) => (
                         <TableRow 
                           key={lease.id}
-                          className="hover:bg-muted/50 border-b"
+                          className="border-b border-gray-200 hover:bg-gray-50 transition-colors"
                         >
-                          <TableCell className="text-center px-4 py-4 border-r font-semibold text-gray-900">
-                            <div className="flex items-center justify-center">
-                              <Home className="w-4 h-4 text-blue-600 ml-2" />
-                              <span>{lease.unit_number || 'غير محدد'}</span>
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <div className="flex items-center gap-2">
+                              <Home className="w-4 h-4 text-blue-600" />
+                              <span className="font-medium text-gray-900">{lease.unit_number || 'غير محدد'}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <div className="flex items-center justify-center">
-                              <Building className="w-4 h-4 text-green-600 ml-2" />
-                              <span className="font-medium">{lease.building_name_ar || 'غير محدد'}</span>
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <div className="flex items-center gap-2">
+                              <Building className="w-4 h-4 text-blue-600" />
+                              <span className="text-gray-700">{lease.building_name_ar || 'غير محدد'}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <div className="flex items-center justify-center">
-                              <DollarSign className="w-4 h-4 text-green-600 ml-1" />
-                              <span className="font-bold text-lg text-gray-900">
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <div>
+                              <span className="text-blue-600 text-sm font-semibold">
                                 {lease.payment_type === 'promotional' && lease.promotional_rent_amount
                                   ? `${formatNumber(lease.promotional_rent_amount)} دينار`
                                   : `${formatNumber(lease.regular_rent_amount ?? lease.rent_amount)} دينار`}
                               </span>
-                            </div>
-                            {lease.payment_type === 'promotional' && (
-                              <p className="text-xs text-purple-600 mt-1 font-medium">
-                                ترويجي: {lease.promotional_period_months} شهر
-                              </p>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <div className="flex items-center justify-center">
-                              <Calendar className="w-4 h-4 text-yellow-600 ml-2" />
-                              <span className="font-medium">
-                                {new Date(lease.lease_start_date).toLocaleDateString('en-GB', {
-                                  year: 'numeric',
-                                  month: 'short',
-                                  day: 'numeric'
-                                })}
-                              </span>
+                              {lease.payment_type === 'promotional' && (
+                                <p className="text-xs text-gray-500 mt-1">
+                                  ترويجي: {lease.promotional_period_months} شهر
+                                </p>
+                              )}
                             </div>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <div className="flex items-center justify-center">
-                              <Calendar className="w-4 h-4 text-red-600 ml-2" />
-                              <span className="font-medium">
-                                {lease.lease_end_date
-                                  ? new Date(lease.lease_end_date).toLocaleDateString('en-GB', {
-                                      year: 'numeric',
-                                      month: 'short',
-                                      day: 'numeric'
-                                    })
-                                  : 'غير محدد'}
-                              </span>
-                            </div>
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-700 text-sm">
+                              {new Date(lease.lease_start_date).toLocaleDateString('en-GB', {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric'
+                              })}
+                            </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <span className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center ${
-                              lease.status === 'active' ? 'bg-green-100 text-green-800' :
-                              lease.status === 'expired' ? 'bg-gray-100 text-gray-800' :
-                              'bg-red-100 text-red-800'
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className="text-gray-700 text-sm">
+                              {lease.lease_end_date
+                                ? new Date(lease.lease_end_date).toLocaleDateString('en-GB', {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })
+                                : 'غير محدد'}
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-4 py-3 border-l border-gray-200">
+                            <span className={`text-xs font-medium ${
+                              lease.status === 'active' ? 'text-green-600' :
+                              lease.status === 'expired' ? 'text-gray-600' :
+                              'text-red-600'
                             }`}>
                               {lease.status_ar}
                             </span>
                           </TableCell>
-                          <TableCell className="text-center px-4 py-4 border-r">
-                            <div className="flex gap-2 justify-center">
+                          <TableCell className="px-4 py-3">
+                            <div className="flex gap-1 justify-center">
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setViewingContract(lease.id)}
-                                className="hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
+                                className="h-7 px-2 text-xs border-blue-600 text-blue-600 hover:bg-blue-600/10"
                               >
                                 <FileText className="w-3 h-3 ml-1" />
                                 عرض العقد
@@ -661,7 +659,7 @@ export default function RenterDetailPage() {
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setEditingLease(lease)}
-                                  className="hover:bg-green-50 hover:border-green-300 hover:text-green-700 transition-colors"
+                                  className="h-7 px-2 text-xs border-blue-600 text-blue-600 hover:bg-blue-600/10"
                                 >
                                   <Edit className="w-3 h-3 ml-1" />
                                   تعديل
@@ -675,7 +673,7 @@ export default function RenterDetailPage() {
                   </Table>
                 </div>
               </div>
-            </Card>
+            </div>
           )}
         </div>
 

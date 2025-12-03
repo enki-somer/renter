@@ -148,7 +148,7 @@ export default function UnitConfigurationStep({
                   
                   <div>
                     <h4 className="font-bold text-gray-900">
-                      {floor.name_ar || `الطابق ${floor.floor_number}`}
+                      {floor.name_ar || `${floor.floor_number}`}
                     </h4>
                     <p className="text-sm text-gray-500">
                       {floor.units.length} وحدة من أصل {floor.total_units} متوقعة

@@ -11,7 +11,7 @@ import {
   AlertCircle,
   Eye,
   Edit,
-  MoreHorizontal
+  Trash2
 } from 'lucide-react';
 import { Unit, Renter, Lease } from '../../types';
 import { renterApi } from '../../lib/api';
@@ -27,6 +27,7 @@ interface InteractiveUnitCardProps {
   onManageLease?: (unit: Unit, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: Unit) => void;
+  onDeleteUnit?: (unit: Unit) => void;
 }
 
 export default function InteractiveUnitCard({ 
@@ -37,7 +38,8 @@ export default function InteractiveUnitCard({
   onMoreActions,
   onManageLease,
   onRenterDetails,
-  onAddRenter
+  onAddRenter,
+  onDeleteUnit
 }: InteractiveUnitCardProps) {
   // Find active lease for this unit
   // Handle multiple possible field names for unit identification
@@ -205,19 +207,21 @@ export default function InteractiveUnitCard({
             تعديل
           </Button>
           
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              console.log('More unit actions clicked:', unit);
-              onMoreActions?.(unit);
-            }}
-            className="p-1"
-          >
-            <MoreHorizontal className="w-4 h-4" />
-          </Button>
+          {onDeleteUnit && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDeleteUnit(unit);
+              }}
+              className="p-1 text-red-600 hover:text-red-700 hover:bg-red-50"
+              title="حذف الوحدة"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          )}
         </div>
       </Card>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, Save, Building2, Square, Percent, AlertTriangle, Search, Link2 } from 'lucide-react';
 import { ownerApi, buildingApi } from '../../lib/api';
@@ -31,6 +31,13 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
     queryFn: buildingApi.getAll,
   });
 
+  // Fetch all owners to calculate real allocated area
+  const { data: allOwners = [], isLoading: isLoadingOwners, error: ownersError } = useQuery({
+    queryKey: ['owners'],
+    queryFn: ownerApi.getAll,
+    enabled: !!selectedBuildingId, // Only fetch when a building is selected
+  });
+
   // Filter buildings that are not already linked to this owner
   const availableBuildings = useMemo(() => {
     const linkedBuildingIds = new Set(ownerBuildings.map(ob => ob.building.id));
@@ -50,18 +57,31 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
   // Get selected building details
   const selectedBuilding = allBuildings.find(b => b.id === selectedBuildingId);
 
-  // Calculate allocated area for selected building
+  // Calculate allocated area for selected building from ALL owners
   const allocatedArea = useMemo(() => {
-    if (!selectedBuildingId) return 0;
-    return ownerBuildings
-      .filter(ob => ob.building.id === selectedBuildingId)
-      .reduce((sum, ob) => sum + ob.owner_area_sqm, 0);
-  }, [selectedBuildingId, ownerBuildings]);
+    if (!selectedBuildingId || !allOwners.length) return 0;
+    
+    try {
+      return allOwners
+        .flatMap(owner => owner.owner_buildings || [])
+        .filter(ob => ob.building?.id === selectedBuildingId)
+        .reduce((sum, ob) => {
+          const area = Number(ob.owner_area_sqm) || 0;
+          return sum + area;
+        }, 0);
+    } catch (error) {
+      console.error('Error calculating allocated area:', error);
+      return 0;
+    }
+  }, [selectedBuildingId, allOwners]);
 
   // Calculate remaining area
-  const remainingArea = selectedBuilding?.total_area_sqm 
-    ? Number(selectedBuilding.total_area_sqm) - allocatedArea 
-    : 0;
+  const remainingArea = useMemo(() => {
+    if (!selectedBuilding?.total_area_sqm) return 0;
+    const total = Number(selectedBuilding.total_area_sqm) || 0;
+    const allocated = Number(allocatedArea) || 0;
+    return Math.max(0, total - allocated);
+  }, [selectedBuilding?.total_area_sqm, allocatedArea]);
 
   // Calculate share percentage preview
   const sharePercentage = useMemo(() => {
@@ -83,7 +103,13 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
     },
     onError: (error: any) => {
       console.error('Error linking building:', error);
-      toast.error(error.response?.data?.message_ar || 'فشل في ربط المبنى');
+      const errorMessage = error.response?.data?.message_ar || error.response?.data?.error || 'فشل في ربط المبنى';
+      
+      // Display error in form
+      setErrors({ area: errorMessage });
+      
+      // Show toast
+      toast.error(errorMessage);
     },
   });
 
@@ -102,7 +128,12 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
       const buildingTotalArea = selectedBuilding?.total_area_sqm ? Number(selectedBuilding.total_area_sqm) : 0;
 
       if (buildingTotalArea > 0 && newTotal > buildingTotalArea) {
-        newErrors.area = `المساحة الإجمالية (${newTotal.toFixed(2)} م²) تتجاوز المساحة الإجمالية للمبنى (${buildingTotalArea.toFixed(2)} م²). المساحة المتبقية: ${remainingArea.toFixed(2)} م²`;
+        const remaining = Number(remainingArea) || 0;
+        if (remaining <= 0) {
+          newErrors.area = 'لا توجد مساحة متاحة في المبنى. جميع المساحة مخصصة للملاك الآخرين.';
+        } else {
+          newErrors.area = `لا يمكن زيادة المساحة. المساحة المطلوبة (${newTotal.toFixed(2)} م²) تتجاوز المساحة الإجمالية للمبنى (${buildingTotalArea.toFixed(2)} م²). المساحة المتاحة المتبقية: ${remaining.toFixed(2)} م² فقط.`;
+        }
       }
     }
 
@@ -237,15 +268,21 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
                       type="number"
                       step="0.01"
                       min="0.01"
-                      max={remainingArea}
                       value={areaSqm}
                       onChange={(e) => {
                         setAreaSqm(e.target.value);
-                        setErrors({});
+                        if (errors.area) {
+                          setErrors({});
+                        }
                       }}
-                      className={`pr-10 ${errors.area ? 'border-red-500' : ''}`}
-                      placeholder={`أدخل المساحة (الحد الأقصى: ${remainingArea.toFixed(2)} م²)`}
+                      onBlur={() => {
+                        // Validate on blur
+                        validateForm();
+                      }}
+                      className={`pr-10 ${errors.area ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
+                      placeholder={isLoadingOwners ? 'جاري التحميل...' : remainingArea > 0 ? `أدخل المساحة (المساحة المتاحة: ${remainingArea.toFixed(2)} م²)` : 'أدخل المساحة (لا توجد مساحة متاحة)'}
                       dir="ltr"
+                      disabled={isLoadingOwners}
                     />
                   </div>
                   {errors.area && (
@@ -263,9 +300,15 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
                       <Square className="w-4 h-4 text-blue-600" />
                       <p className="text-sm text-gray-700">المساحة المتبقية</p>
                     </div>
-                    <p className="text-xl font-bold text-blue-800">
-                      {remainingArea.toFixed(2)} م²
-                    </p>
+                    {isLoadingOwners ? (
+                      <p className="text-sm text-gray-500">جاري التحميل...</p>
+                    ) : ownersError ? (
+                      <p className="text-sm text-red-500">خطأ في تحميل البيانات</p>
+                    ) : (
+                      <p className="text-xl font-bold text-blue-800">
+                        {remainingArea.toFixed(2)} م²
+                      </p>
+                    )}
                   </div>
 
                   <div className="bg-green-50 border border-green-200 rounded-lg p-4">

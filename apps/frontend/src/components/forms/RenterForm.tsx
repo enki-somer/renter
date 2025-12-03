@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Save, User, Phone, Mail, MapPin, FileText, AlertTriangle } from 'lucide-react';
 import { renterApi } from '../../lib/api';
@@ -34,6 +34,26 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     profile_picture: renter?.profile_picture || '',
     profile_picture_mime_type: renter?.profile_picture_mime_type || '',
   });
+
+  // Update form data when renter prop changes
+  useEffect(() => {
+    if (renter) {
+      setFormData({
+        name: renter.name || '',
+        phone: renter.phone || '',
+        email: renter.email || '',
+        national_id: renter.national_id || '',
+        address: renter.address || '',
+        address_ar: renter.address_ar || '',
+        emergency_contact_name: renter.emergency_contact_name || '',
+        emergency_contact_phone: renter.emergency_contact_phone || '',
+        notes: renter.notes || '',
+        notes_ar: renter.notes_ar || '',
+        profile_picture: renter.profile_picture || '',
+        profile_picture_mime_type: renter.profile_picture_mime_type || '',
+      });
+    }
+  }, [renter]);
 
   const [errors, setErrors] = useState<Partial<RenterFormData>>({});
 

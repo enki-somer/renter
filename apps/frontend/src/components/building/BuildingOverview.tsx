@@ -195,11 +195,8 @@ export default function BuildingOverview({ building, floors, units, onRefresh }:
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900">
-                      الطابق {floor.floor_number}
+                      {floor.name_ar || floor.name || `${floor.floor_number}`}
                     </h3>
-                    {floor.name && (
-                      <p className="text-sm text-gray-600">{floor.name_ar || floor.name}</p>
-                    )}
                   </div>
                 </div>
                 <div className="mr-auto text-sm text-gray-500">

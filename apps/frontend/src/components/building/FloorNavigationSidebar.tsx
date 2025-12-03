@@ -119,11 +119,8 @@ export default function FloorNavigationSidebar({
                   </div>
                   <div>
                     <h3 className="font-medium text-gray-900">
-                      الطابق {floor.floor_number}
+                      {floor.name_ar || `${floor.floor_number}`}
                     </h3>
-                    {floor.name_ar && (
-                      <p className="text-xs text-gray-600">{floor.name_ar}</p>
-                    )}
                   </div>
                 </div>
                 

@@ -21,3 +21,6 @@ COMMENT ON COLUMN fcm_tokens.user_id IS 'Reference to users table (supports admi
 COMMENT ON COLUMN fcm_tokens.token IS 'Unique FCM token from Firebase';
 COMMENT ON COLUMN fcm_tokens.device_info IS 'Optional device metadata (browser, OS, etc.)';
 
+
+
+

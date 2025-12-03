@@ -31,9 +31,103 @@ export default function OwnerFormModal({ owner, onClose, onSuccess }: OwnerFormM
 
   const [errors, setErrors] = useState<Partial<Record<keyof typeof formData, string>>>({});
 
+  // Helper function to parse and translate backend errors
+  const parseBackendError = (error: any): { field?: keyof typeof formData; message: string } => {
+    const errorData = error.response?.data;
+    const errorMessage = errorData?.message_ar || errorData?.message || error.message || '';
+    const errorText = errorMessage.toLowerCase();
+    const errorField = errorData?.error || '';
+
+    // Handle express-validator errors (array of validation errors)
+    if (errorData?.data && Array.isArray(errorData.data)) {
+      const validationErrors = errorData.data;
+      for (const validationError of validationErrors) {
+        const field = validationError.param;
+        const msg = validationError.msg || '';
+        
+        if (field === 'name') {
+          return { field: 'name', message: 'الاسم مطلوب' };
+        }
+        if (field === 'username') {
+          if (msg.includes('already') || msg.includes('exists') || msg.includes('duplicate')) {
+            return { field: 'username', message: 'اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل. يرجى اختيار اسم آخر.' };
+          }
+          return { field: 'username', message: 'اسم المستخدم مطلوب' };
+        }
+        if (field === 'password') {
+          return { field: 'password', message: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' };
+        }
+      }
+      // If we have validation errors but couldn't map them, use generic message
+      return { message: 'بيانات الإدخال غير صحيحة. يرجى التحقق من جميع الحقول والمحاولة مرة أخرى.' };
+    }
+
+    // Check for duplicate username/email (database unique constraint)
+    if (errorText.includes('duplicate') || errorText.includes('unique') || errorText.includes('already exists') || 
+        errorField.includes('email_or_phone') || errorField.includes('username') ||
+        errorText.includes('violates unique constraint') || errorText.includes('unique constraint')) {
+      return {
+        field: 'username',
+        message: 'اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل. يرجى اختيار اسم آخر.'
+      };
+    }
+
+    // Check for validation errors from controller
+    if (error.response?.status === 400) {
+      if (errorText.includes('name') || errorText.includes('الاسم')) {
+        return { field: 'name', message: errorData?.message_ar || 'الاسم مطلوب' };
+      }
+      if (errorText.includes('username') || errorText.includes('اسم المستخدم')) {
+        return { field: 'username', message: errorData?.message_ar || 'اسم المستخدم مطلوب' };
+      }
+      if (errorText.includes('password') || errorText.includes('كلمة المرور')) {
+        return { field: 'password', message: errorData?.message_ar || 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' };
+      }
+      // Generic 400 error
+      return { message: errorData?.message_ar || 'بيانات الإدخال غير صحيحة. يرجى التحقق من جميع الحقول.' };
+    }
+
+    // Network errors
+    if (!error.response) {
+      return { message: 'فشل الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.' };
+    }
+
+    // Server errors (500)
+    if (error.response?.status >= 500) {
+      return { message: 'حدث خطأ في الخادم. يرجى المحاولة مرة أخرى لاحقاً.' };
+    }
+
+    // Generic error with Arabic message if available
+    return { message: errorData?.message_ar || 'حدث خطأ أثناء العملية. يرجى المحاولة مرة أخرى.' };
+  };
+
   // Create owner mutation
   const createMutation = useMutation({
-    mutationFn: ownerApi.create,
+    mutationFn: async (data: Parameters<typeof ownerApi.create>[0]) => {
+      // Temporarily override console.error to suppress React Query error logging
+      const originalError = console.error;
+      const errorOverride = (...args: any[]) => {
+        // Check if this is a React Query/Axios error for 400 status
+        const firstArg = args[0];
+        if (firstArg?.response?.status >= 400 && firstArg?.response?.status < 500) {
+          return; // Suppress 400 errors
+        }
+        // For other errors, use original console.error
+        originalError(...args);
+      };
+      console.error = errorOverride;
+      
+      try {
+        const result = await ownerApi.create(data);
+        console.error = originalError; // Restore
+        return result;
+      } catch (error: any) {
+        console.error = originalError; // Restore
+        throw error;
+      }
+    },
+    throwOnError: false,
+    retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owners'] });
       toast.success('تم إنشاء المالك بنجاح');
@@ -41,15 +135,45 @@ export default function OwnerFormModal({ owner, onClose, onSuccess }: OwnerFormM
       onClose();
     },
     onError: (error: any) => {
-      console.error('Error creating owner:', error);
-      toast.error(error.response?.data?.message_ar || 'فشل في إنشاء المالك');
+      const parsedError = parseBackendError(error);
+      
+      // Set field-specific error if available
+      if (parsedError.field) {
+        setErrors({ [parsedError.field]: parsedError.message });
+      }
+      
+      // Show toast with user-friendly message
+      toast.error(parsedError.message);
     },
   });
 
   // Update owner mutation
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) =>
-      ownerApi.update(id, data),
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      // Temporarily override console.error to suppress React Query error logging
+      const originalError = console.error;
+      const errorOverride = (...args: any[]) => {
+        // Check if this is a React Query/Axios error for 400 status
+        const firstArg = args[0];
+        if (firstArg?.response?.status >= 400 && firstArg?.response?.status < 500) {
+          return; // Suppress 400 errors
+        }
+        // For other errors, use original console.error
+        originalError(...args);
+      };
+      console.error = errorOverride;
+      
+      try {
+        const result = await ownerApi.update(id, data);
+        console.error = originalError; // Restore
+        return result;
+      } catch (error: any) {
+        console.error = originalError; // Restore
+        throw error;
+      }
+    },
+    throwOnError: false,
+    retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owners'] });
       if (owner) {
@@ -60,8 +184,15 @@ export default function OwnerFormModal({ owner, onClose, onSuccess }: OwnerFormM
       onClose();
     },
     onError: (error: any) => {
-      console.error('Error updating owner:', error);
-      toast.error(error.response?.data?.message_ar || 'فشل في تحديث المالك');
+      const parsedError = parseBackendError(error);
+      
+      // Set field-specific error if available
+      if (parsedError.field) {
+        setErrors({ [parsedError.field]: parsedError.message });
+      }
+      
+      // Show toast with user-friendly message
+      toast.error(parsedError.message);
     },
   });
 
@@ -107,6 +238,9 @@ export default function OwnerFormModal({ owner, onClose, onSuccess }: OwnerFormM
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Clear previous errors
+    setErrors({});
+
     if (!validateForm()) {
       return;
     }
@@ -131,7 +265,8 @@ export default function OwnerFormModal({ owner, onClose, onSuccess }: OwnerFormM
         await createMutation.mutateAsync(createData);
       }
     } catch (error) {
-      console.error('Form submission error:', error);
+      // Error handling is done in onError callbacks
+      // This catch is just to prevent unhandled promise rejection
     }
   };
 

@@ -1,26 +1,32 @@
 'use client';
 
-import { DollarSign, Building2, Clock, Receipt, TrendingDown, Users } from 'lucide-react';
+import { DollarSign, Building2, Clock, Receipt, TrendingDown, Users, Shield } from 'lucide-react';
 
-type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants';
+type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
 
 interface OwnerBottomNavProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
+  showInsuranceTab?: boolean;
 }
 
 export default function OwnerBottomNav({
   activeTab,
   onTabChange,
+  showInsuranceTab = false,
 }: OwnerBottomNavProps) {
-  const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'نظرة عامة', icon: <DollarSign className="w-5 h-5" /> },
     { id: 'buildings', label: 'المباني', icon: <Building2 className="w-5 h-5" /> },
     { id: 'receipts', label: 'الإيصالات', icon: <Receipt className="w-5 h-5" /> },
     { id: 'expenses', label: 'المصروفات', icon: <TrendingDown className="w-5 h-5" /> },
+    { id: 'insurances', label: 'التأمينات', icon: <Shield className="w-5 h-5" /> },
     { id: 'tenants', label: 'المستأجرين', icon: <Users className="w-5 h-5" /> },
     { id: 'activity', label: 'الأنشطة', icon: <Clock className="w-5 h-5" /> },
   ];
+
+  // Filter out insurance tab if owner has no deposits
+  const tabs = allTabs.filter(tab => tab.id !== 'insurances' || showInsuranceTab);
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 ios-bottom-nav">

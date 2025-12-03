@@ -1,14 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { 
   ChevronDown, 
   ChevronUp, 
   Home, 
   Users, 
   DollarSign,
-  Grid3X3,
-  Map,
   Plus,
   Settings
 } from 'lucide-react';
@@ -39,6 +37,7 @@ interface FloorAccordionProps {
   onManageLease?: (unit: any, lease: any) => void;
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: any) => void;
+  onDeleteUnit?: (unit: any) => void;
 }
 
 export default function FloorAccordion({ 
@@ -53,10 +52,9 @@ export default function FloorAccordion({
   onMoreUnitActions,
   onManageLease,
   onRenterDetails,
-  onAddRenter
+  onAddRenter,
+  onDeleteUnit
 }: FloorAccordionProps) {
-  const [viewMode, setViewMode] = useState<'grid' | 'floorplan'>('grid');
-
   const occupancyPercentage = floor.units.length > 0 
     ? (floor.occupiedUnits.length / floor.units.length) * 100 
     : 0;
@@ -102,11 +100,8 @@ export default function FloorAccordion({
             
             <div>
               <h3 className="text-xl font-semibold text-gray-900">
-                الطابق {floor.floor_number}
+                {floor.name_ar || `${floor.floor_number}`}
               </h3>
-              {floor.name_ar && (
-                <p className="text-gray-600">{floor.name_ar}</p>
-              )}
             </div>
           </div>
 
@@ -175,40 +170,9 @@ export default function FloorAccordion({
       {/* Floor Content */}
       {isExpanded && (
         <div className="border-t border-gray-200">
-          {/* View Mode Toggle */}
+          {/* Actions Bar */}
           <div className="p-4 bg-gray-50 border-b border-gray-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant={viewMode === 'grid' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    console.log('Grid view mode clicked');
-                    setViewMode('grid');
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Grid3X3 className="w-4 h-4" />
-                  عرض الشبكة
-                </Button>
-                <Button
-                  variant={viewMode === 'floorplan' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    console.log('Floor plan view mode clicked');
-                    setViewMode('floorplan');
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Map className="w-4 h-4" />
-                  المخطط المرئي
-                </Button>
-              </div>
-              
+            <div className="flex items-center justify-end">
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -257,6 +221,7 @@ export default function FloorAccordion({
                     onManageLease={onManageLease}
                     onRenterDetails={onRenterDetails}
                     onAddRenter={onAddRenter}
+                    onDeleteUnit={onDeleteUnit}
                   />
                 ))}
               </div>
