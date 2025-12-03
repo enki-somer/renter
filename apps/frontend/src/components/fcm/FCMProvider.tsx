@@ -13,31 +13,53 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
 
   // Initialize FCM for all authenticated users (admin, collector, owner)
   useEffect(() => {
-    if (!user || !isAuthenticated || !isSupported) {
-      console.log('[FCM Provider] Skipping initialization:', {
+    if (!user || !isAuthenticated) {
+      console.log('[FCM Provider] Skipping initialization - no user or not authenticated:', {
         hasUser: !!user,
         isAuthenticated,
-        isSupported,
       });
       return;
     }
 
-    console.log('[FCM Provider] Initializing FCM for user:', user.id);
+    if (!isSupported) {
+      console.warn('[FCM Provider] FCM not supported in this browser');
+      return;
+    }
+
+    console.log('[FCM Provider] Initializing FCM for user:', user.id, 'Permission:', permission, 'isSupported:', isSupported);
 
     // Check if permission was previously denied
     const storedPermissionDenied = localStorage.getItem('fcm_permission_denied');
+    const hasShownModalStored = localStorage.getItem('fcm_modal_shown');
+    
+    // If permission is default and we haven't shown modal, show it
+    // Clear stored denial if permission is back to default (user might have reset browser settings)
+    if (permission === 'default' && storedPermissionDenied) {
+      console.log('[FCM Provider] Permission reset to default, clearing stored denial');
+      localStorage.removeItem('fcm_permission_denied');
+    }
     
     // Show modal if permission is not granted and we haven't shown it yet
     // In production, browsers require user interaction, so we show modal instead of auto-requesting
-    if (permission !== 'granted' && !hasShownModal && !storedPermissionDenied) {
-      console.log('[FCM Provider] Showing permission modal');
+    if (permission !== 'granted' && !hasShownModal && !hasShownModalStored && !storedPermissionDenied) {
+      console.log('[FCM Provider] Will show permission modal in 3 seconds');
       // Delay showing modal slightly to avoid showing immediately on page load
       const timer = setTimeout(() => {
+        console.log('[FCM Provider] Showing permission modal now');
         setShowPermissionModal(true);
         setHasShownModal(true);
-      }, 2000); // Show after 2 seconds
+        localStorage.setItem('fcm_modal_shown', 'true');
+      }, 3000); // Show after 3 seconds
 
       return () => clearTimeout(timer);
+    } else if (permission !== 'granted' && (storedPermissionDenied || hasShownModalStored)) {
+      console.log('[FCM Provider] Permission not granted, modal was shown before:', {
+        storedPermissionDenied: !!storedPermissionDenied,
+        hasShownModalStored: !!hasShownModalStored,
+        permission
+      });
+    } else if (permission === 'granted') {
+      console.log('[FCM Provider] Permission already granted');
     }
 
     // Request permission and register token
@@ -83,13 +105,13 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
       }
     };
 
-    // Only auto-initialize if permission is granted
+    // Initialize FCM if permission is granted
     // For default/denied, we rely on the modal
     if (permission === 'granted') {
       // Delay initialization slightly to ensure page is fully loaded
       const initTimer = setTimeout(() => {
         initializeFCM();
-      }, 1000);
+      }, 1500);
       
       return () => clearTimeout(initTimer);
     }
@@ -102,6 +124,26 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
       }
     };
   }, [user, isAuthenticated, isSupported, permission, requestPermission, registerToken, unregisterToken, hasShownModal]);
+
+  // Watch for permission changes (e.g., when user grants via modal)
+  useEffect(() => {
+    if (!user || !isAuthenticated || !isSupported) return;
+
+    if (permission === 'granted' && showPermissionModal === false) {
+      console.log('[FCM Provider] Permission changed to granted, initializing FCM...');
+      // Small delay to ensure everything is ready
+      const timer = setTimeout(async () => {
+        try {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          await registerToken();
+          console.log('[FCM Provider] ✅ FCM initialized after permission grant');
+        } catch (error) {
+          console.error('[FCM Provider] ❌ Error initializing FCM after permission grant:', error);
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [permission, user, isAuthenticated, isSupported, registerToken, showPermissionModal]);
 
   const handleRequestPermission = async () => {
     console.log('[FCM Provider] User clicked request permission button');
@@ -128,11 +170,28 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (typeof window !== 'undefined') {
       (window as any).showNotificationPermissionModal = () => {
+        console.log('[FCM Provider] Manual trigger to show notification modal');
         setShowPermissionModal(true);
+        setHasShownModal(true);
         localStorage.removeItem('fcm_permission_denied');
+        localStorage.removeItem('fcm_modal_shown');
       };
     }
   }, []);
+
+  // Debug: Log permission state changes
+  useEffect(() => {
+    if (typeof window !== 'undefined' && isAuthenticated) {
+      const currentPermission = Notification.permission;
+      console.log('[FCM Provider] Permission state:', {
+        currentPermission,
+        permission,
+        isSupported,
+        hasUser: !!user,
+        isAuthenticated
+      });
+    }
+  }, [permission, isSupported, user, isAuthenticated]);
 
   return (
     <>
@@ -140,8 +199,12 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
       <NotificationPermissionModal
         isOpen={showPermissionModal}
         onClose={() => {
+          console.log('[FCM Provider] Permission modal closed');
           setShowPermissionModal(false);
-          localStorage.setItem('fcm_permission_denied', 'true');
+          // Only store denial if permission was actually denied
+          if (Notification.permission === 'denied') {
+            localStorage.setItem('fcm_permission_denied', 'true');
+          }
         }}
         onRequestPermission={handleRequestPermission}
         permission={permission}
