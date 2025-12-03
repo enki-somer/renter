@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useFCM } from '../../hooks/useFCM';
 import { useAuth } from '../../hooks/useAuth';
 import NotificationPermissionModal from './NotificationPermissionModal';
+import { toast } from 'sonner';
 
 export default function FCMProvider({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated } = useAuth();
@@ -39,25 +40,36 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
       localStorage.removeItem('fcm_permission_denied');
     }
     
-    // Show modal if permission is not granted and we haven't shown it yet
-    // In production, browsers require user interaction, so we show modal instead of auto-requesting
-    if (permission !== 'granted' && !hasShownModal && !hasShownModalStored && !storedPermissionDenied) {
-      console.log('[FCM Provider] Will show permission modal in 3 seconds');
-      // Delay showing modal slightly to avoid showing immediately on page load
-      const timer = setTimeout(() => {
-        console.log('[FCM Provider] Showing permission modal now');
-        setShowPermissionModal(true);
-        setHasShownModal(true);
-        localStorage.setItem('fcm_modal_shown', 'true');
-      }, 3000); // Show after 3 seconds
-
-      return () => clearTimeout(timer);
-    } else if (permission !== 'granted' && (storedPermissionDenied || hasShownModalStored)) {
-      console.log('[FCM Provider] Permission not granted, modal was shown before:', {
-        storedPermissionDenied: !!storedPermissionDenied,
-        hasShownModalStored: !!hasShownModalStored,
-        permission
-      });
+    // Show modal if permission is not granted
+    // Show more aggressively - even if shown before, if permission is default (not denied)
+    if (permission !== 'granted') {
+      if (permission === 'default' && !storedPermissionDenied) {
+        // Permission is default (not asked yet) - show modal
+        console.log('[FCM Provider] Will show permission modal in 3 seconds (permission is default)');
+        const timer = setTimeout(() => {
+          console.log('[FCM Provider] Showing permission modal now');
+          setShowPermissionModal(true);
+          setHasShownModal(true);
+          localStorage.setItem('fcm_modal_shown', 'true');
+        }, 3000);
+        return () => clearTimeout(timer);
+      } else if (permission === 'denied' || storedPermissionDenied) {
+        console.log('[FCM Provider] Permission denied, modal will not auto-show:', {
+          permission,
+          storedPermissionDenied: !!storedPermissionDenied
+        });
+        // Show a toast reminder if permission was denied
+        if (permission === 'denied' && !hasShownModal) {
+          setTimeout(() => {
+            toast.warning('الإشعارات معطلة', {
+              description: 'للاستفادة من الإشعارات الفورية، يرجى تفعيلها من إعدادات المتصفح أو النقر على أيقونة الجرس',
+              duration: 5000,
+            });
+            setHasShownModal(true);
+          }, 5000);
+        }
+        // Don't auto-show if denied, but user can still click bell button
+      }
     } else if (permission === 'granted') {
       console.log('[FCM Provider] Permission already granted');
     }
