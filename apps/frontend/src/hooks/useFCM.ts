@@ -115,52 +115,83 @@ export function useFCM(): UseFCMReturn {
 
       console.log('[FCM] Starting token retrieval...');
 
-      // Explicitly register Firebase messaging service worker if not already registered
-      let firebaseSWRegistration: ServiceWorkerRegistration | null = null;
+      // Get active service worker registration (could be sw.js from next-pwa or firebase-messaging-sw.js)
+      let serviceWorkerRegistration: ServiceWorkerRegistration | null = null;
       
       if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
         try {
-          // Check if Firebase messaging service worker is already registered
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          firebaseSWRegistration = registrations.find(
-            reg => reg.scope === window.location.origin + '/' && 
-            reg.active?.scriptURL?.includes('firebase-messaging-sw.js')
-          ) || null;
-
-          // If not found, try to register it explicitly
-          if (!firebaseSWRegistration) {
-            console.log('[FCM] Registering Firebase messaging service worker...');
-            try {
-              firebaseSWRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-                scope: '/',
-              });
-              console.log('[FCM] Firebase messaging service worker registered:', firebaseSWRegistration.scope);
-              
-              // Wait for service worker to be ready
-              await firebaseSWRegistration.update();
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            } catch (swError) {
-              console.warn('[FCM] Failed to register Firebase service worker:', swError);
-              // Try to use existing service worker registration
-              firebaseSWRegistration = await navigator.serviceWorker.ready;
-            }
-          } else {
-            console.log('[FCM] Firebase messaging service worker already registered');
-          }
-
-          // Ensure service worker is ready - wait for navigator.serviceWorker.ready
-          if (firebaseSWRegistration) {
-            await navigator.serviceWorker.ready;
-            console.log('[FCM] Service worker is ready');
+          // First, try to get any existing ready service worker
+          // This could be sw.js from next-pwa or firebase-messaging-sw.js
+          const readyRegistration = await navigator.serviceWorker.ready;
+          if (readyRegistration) {
+            serviceWorkerRegistration = readyRegistration;
+            console.log('[FCM] Using existing service worker:', {
+              scope: serviceWorkerRegistration.scope,
+              scriptURL: serviceWorkerRegistration.active?.scriptURL || 'N/A',
+              origin: window.location.origin
+            });
           }
         } catch (swError) {
-          console.warn('[FCM] Service worker registration error:', swError);
-          // Fallback: try to get any ready service worker
+          console.warn('[FCM] No ready service worker found, checking registrations...', swError);
+        }
+
+        // If no service worker is ready, check existing registrations
+        if (!serviceWorkerRegistration) {
           try {
-            firebaseSWRegistration = await navigator.serviceWorker.ready;
-          } catch (e) {
-            console.warn('[FCM] Could not get service worker registration:', e);
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            // Find any registration that matches our origin
+            const origin = window.location.origin;
+            serviceWorkerRegistration = registrations.find(
+              reg => reg.scope.startsWith(origin + '/')
+            ) || null;
+
+            if (serviceWorkerRegistration) {
+              console.log('[FCM] Found existing service worker registration:', {
+                scope: serviceWorkerRegistration.scope,
+                scriptURL: serviceWorkerRegistration.active?.scriptURL || 'N/A'
+              });
+              // Wait for it to be ready
+              await serviceWorkerRegistration.update();
+              await new Promise(resolve => setTimeout(resolve, 500));
+            }
+          } catch (regError) {
+            console.warn('[FCM] Error checking registrations:', regError);
           }
+        }
+
+        // If still no service worker, register firebase-messaging-sw.js
+        if (!serviceWorkerRegistration) {
+          try {
+            console.log('[FCM] No service worker found, registering firebase-messaging-sw.js...');
+            serviceWorkerRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+              scope: '/',
+            });
+            console.log('[FCM] Firebase messaging service worker registered:', {
+              scope: serviceWorkerRegistration.scope,
+              origin: window.location.origin
+            });
+            
+            // Wait for service worker to be ready
+            await serviceWorkerRegistration.update();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          } catch (swError) {
+            console.warn('[FCM] Failed to register Firebase service worker:', swError);
+            // Last resort: try to get ready service worker
+            try {
+              serviceWorkerRegistration = await navigator.serviceWorker.ready;
+            } catch (e) {
+              console.warn('[FCM] Could not get service worker registration:', e);
+            }
+          }
+        }
+
+        // Ensure service worker is ready
+        if (serviceWorkerRegistration) {
+          await navigator.serviceWorker.ready;
+          console.log('[FCM] Service worker is ready:', {
+            scope: serviceWorkerRegistration.scope,
+            origin: window.location.origin
+          });
         }
       }
 
@@ -168,9 +199,12 @@ export function useFCM(): UseFCMReturn {
         vapidKey,
       };
       
-      if (firebaseSWRegistration) {
-        tokenOptions.serviceWorkerRegistration = firebaseSWRegistration;
-        console.log('[FCM] Using service worker registration:', firebaseSWRegistration.scope);
+      if (serviceWorkerRegistration) {
+        tokenOptions.serviceWorkerRegistration = serviceWorkerRegistration;
+        console.log('[FCM] Using service worker registration:', {
+          scope: serviceWorkerRegistration.scope,
+          origin: window.location.origin
+        });
       }
 
       console.log('[FCM] Requesting FCM token...');

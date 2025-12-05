@@ -18,6 +18,8 @@ import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import NotificationPermissionButton from '../fcm/NotificationPermissionButton';
+import NotificationPanel from '../fcm/NotificationPanel';
 
 interface NavigationItem {
   name: string;
@@ -192,18 +194,8 @@ export default function AdminNavigation() {
 
           {/* Bottom Actions */}
           <div className="border-t border-white/5 p-4 space-y-2">
-            <button
-              onClick={() => {
-                if (typeof window !== 'undefined' && (window as any).showNotificationPermissionModal) {
-                  (window as any).showNotificationPermissionModal();
-                }
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all duration-200"
-              title="الإشعارات"
-            >
-              <Bell className="h-5 w-5" />
-              <span className="text-base font-medium">الإشعارات</span>
-            </button>
+            <NotificationPanel />
+            <NotificationPermissionButton />
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
@@ -240,17 +232,10 @@ export default function AdminNavigation() {
             
             {/* Right: Actions */}
             <div className="flex items-center gap-1 flex-shrink-0">
-              <button
-                onClick={() => {
-                  if (typeof window !== 'undefined' && (window as any).showNotificationPermissionModal) {
-                    (window as any).showNotificationPermissionModal();
-                  }
-                }}
-                className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/5 transition-all"
-                title="الإشعارات"
-              >
-                <Bell className="h-4 w-4" />
-              </button>
+              <NotificationPanel />
+              <div className="hidden sm:block">
+                <NotificationPermissionButton />
+              </div>
               <button
                 onClick={handleLogout}
                 className="p-1.5 rounded-md text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all"

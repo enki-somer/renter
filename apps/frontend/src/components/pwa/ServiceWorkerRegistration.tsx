@@ -15,38 +15,74 @@ export default function ServiceWorkerRegistration() {
     }
 
     // Register service worker
-    window.addEventListener('load', () => {
-        navigator.serviceWorker
-          .register('/sw.js')
-          .then((registration) => {
-            console.log('Service Worker registered successfully:', registration.scope);
-            
-            // Check for updates
-            registration.addEventListener('updatefound', () => {
-              const newWorker = registration.installing;
-              if (newWorker) {
-                newWorker.addEventListener('statechange', () => {
-                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    console.log('New service worker available. Refresh to update.');
-                  }
-                });
+    const registerServiceWorker = async () => {
+      try {
+        // Check if sw.js exists before trying to register
+        const response = await fetch('/sw.js', { method: 'HEAD' });
+        if (!response.ok) {
+          console.warn('[ServiceWorker] sw.js not found (404), skipping registration. FCM will use firebase-messaging-sw.js instead.');
+          return;
+        }
+
+        // Check if there's already a service worker registered
+        const existingRegistrations = await navigator.serviceWorker.getRegistrations();
+        const hasSwJs = existingRegistrations.some(
+          reg => reg.active?.scriptURL?.includes('/sw.js')
+        );
+
+        if (hasSwJs) {
+          console.log('[ServiceWorker] sw.js already registered');
+          return;
+        }
+
+        // Register sw.js from next-pwa
+        const registration = await navigator.serviceWorker.register('/sw.js');
+        console.log('[ServiceWorker] Registered successfully:', {
+          scope: registration.scope,
+          origin: window.location.origin
+        });
+        
+        // Check for updates
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          if (newWorker) {
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                console.log('[ServiceWorker] New service worker available. Refresh to update.');
               }
             });
-          })
-          .catch((error) => {
-            console.error('Service Worker registration failed:', error);
-          });
-
-      // Check if service worker is already controlling the page
-      if (navigator.serviceWorker.controller) {
-        console.log('Service Worker is controlling the page');
+          }
+        });
+      } catch (error) {
+        // Handle 404 gracefully - sw.js might not be generated in some builds
+        if (error instanceof Error && (error.message.includes('404') || error.message.includes('Failed to fetch'))) {
+          console.warn('[ServiceWorker] sw.js not available, FCM will use firebase-messaging-sw.js instead:', error.message);
+        } else {
+          console.error('[ServiceWorker] Registration failed:', error);
+        }
       }
-    });
+    };
+
+    // Wait for page load before registering
+    if (document.readyState === 'complete') {
+      registerServiceWorker();
+    } else {
+      window.addEventListener('load', registerServiceWorker);
+    }
+
+    // Check if service worker is already controlling the page
+    if (navigator.serviceWorker.controller) {
+      console.log('[ServiceWorker] Service worker is controlling the page');
+    }
 
     // Listen for service worker controller changes
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      console.log('Service Worker controller changed');
+      console.log('[ServiceWorker] Service worker controller changed');
     });
+
+    return () => {
+      window.removeEventListener('load', registerServiceWorker);
+    };
   }, []);
 
   return null;

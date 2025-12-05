@@ -24,3 +24,5 @@ COMMENT ON COLUMN fcm_tokens.device_info IS 'Optional device metadata (browser, 
 
 
 
+
+

@@ -16,6 +16,8 @@ import MobileOwnerInsuranceDepositsTab from './MobileOwnerInsuranceDepositsTab';
 import MobileOwnerUnitDetails from './MobileOwnerUnitDetails';
 import OwnerBottomNav from './OwnerBottomNav';
 import OwnerBuildingSelector from './OwnerBuildingSelector';
+import NotificationPermissionButton from '@/components/fcm/NotificationPermissionButton';
+import NotificationPanel from '@/components/fcm/NotificationPanel';
 import { Unit } from '@/types';
 
 type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
@@ -108,14 +110,18 @@ export default function MobileOwnerDashboard({
               <h1 className="text-lg font-bold text-white">مرحباً {greeting}</h1>
               <p className="text-xs text-gray-400 mt-0.5">عرض شامل لمباني وممتلكاتك</p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => logout()}
-              className="h-10 w-10 p-0 text-gray-400 hover:text-red-400 hover:bg-red-500/10 touch-target"
-            >
-              <LogOut className="h-5 w-5" />
-            </Button>
+            <div className="flex items-center gap-2">
+              <NotificationPanel />
+              <NotificationPermissionButton />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => logout()}
+                className="h-10 w-10 p-0 text-gray-400 hover:text-red-400 hover:bg-red-500/10 touch-target"
+              >
+                <LogOut className="h-5 w-5" />
+              </Button>
+            </div>
           </div>
 
           {/* Building Selector */}

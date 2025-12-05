@@ -7,6 +7,8 @@ import CollectorCollectionsTab from './CollectorCollectionsTab';
 import CollectorExpensesTab from './CollectorExpensesTab';
 import CollectorBuildingsTab from './CollectorBuildingsTab';
 import CollectorActivityLog from './CollectorActivityLog';
+import NotificationPermissionButton from '../fcm/NotificationPermissionButton';
+import NotificationPanel from '../fcm/NotificationPanel';
 import { formatNumber } from '../../utils/formatters';
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
@@ -68,6 +70,10 @@ export default function MobileCollectorDetail({
               <p className="text-xs text-gray-400 mt-1 font-medium">
                 {formatNumber(collector.buildings?.length || 0)} مبنى • {formatNumber(collector.total_collections_count || 0)} تحصيل
               </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <NotificationPanel />
+              <NotificationPermissionButton />
             </div>
           </div>
 

@@ -1,16 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useFCM } from '../../hooks/useFCM';
 import { useAuth } from '../../hooks/useAuth';
-import NotificationPermissionModal from './NotificationPermissionModal';
-import { toast } from 'sonner';
 
 export default function FCMProvider({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated } = useAuth();
   const { isSupported, permission, requestPermission, registerToken, unregisterToken } = useFCM();
-  const [showPermissionModal, setShowPermissionModal] = useState(false);
-  const [hasShownModal, setHasShownModal] = useState(false);
 
   // Initialize FCM for all authenticated users (admin, collector, owner)
   useEffect(() => {
@@ -29,48 +25,16 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
 
     console.log('[FCM Provider] Initializing FCM for user:', user.id, 'Permission:', permission, 'isSupported:', isSupported);
 
-    // Check if permission was previously denied
-    const storedPermissionDenied = localStorage.getItem('fcm_permission_denied');
-    const hasShownModalStored = localStorage.getItem('fcm_modal_shown');
-    
-    // If permission is default and we haven't shown modal, show it
     // Clear stored denial if permission is back to default (user might have reset browser settings)
-    if (permission === 'default' && storedPermissionDenied) {
-      console.log('[FCM Provider] Permission reset to default, clearing stored denial');
-      localStorage.removeItem('fcm_permission_denied');
+    if (permission === 'default') {
+      const storedPermissionDenied = localStorage.getItem('fcm_permission_denied');
+      if (storedPermissionDenied) {
+        console.log('[FCM Provider] Permission reset to default, clearing stored denial');
+        localStorage.removeItem('fcm_permission_denied');
+      }
     }
     
-    // Show modal if permission is not granted
-    // Show more aggressively - even if shown before, if permission is default (not denied)
-    if (permission !== 'granted') {
-      if (permission === 'default' && !storedPermissionDenied) {
-        // Permission is default (not asked yet) - show modal
-        console.log('[FCM Provider] Will show permission modal in 3 seconds (permission is default)');
-        const timer = setTimeout(() => {
-          console.log('[FCM Provider] Showing permission modal now');
-          setShowPermissionModal(true);
-          setHasShownModal(true);
-          localStorage.setItem('fcm_modal_shown', 'true');
-        }, 3000);
-        return () => clearTimeout(timer);
-      } else if (permission === 'denied' || storedPermissionDenied) {
-        console.log('[FCM Provider] Permission denied, modal will not auto-show:', {
-          permission,
-          storedPermissionDenied: !!storedPermissionDenied
-        });
-        // Show a toast reminder if permission was denied
-        if (permission === 'denied' && !hasShownModal) {
-          setTimeout(() => {
-            toast.warning('الإشعارات معطلة', {
-              description: 'للاستفادة من الإشعارات الفورية، يرجى تفعيلها من إعدادات المتصفح أو النقر على أيقونة الجرس',
-              duration: 5000,
-            });
-            setHasShownModal(true);
-          }, 5000);
-        }
-        // Don't auto-show if denied, but user can still click bell button
-      }
-    } else if (permission === 'granted') {
+    if (permission === 'granted') {
       console.log('[FCM Provider] Permission already granted');
     }
 
@@ -82,26 +46,46 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
         // Ensure service worker is ready before initializing FCM
         if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
           try {
-            // Wait for service worker to be ready (with timeout)
-            await Promise.race([
-              navigator.serviceWorker.ready,
-              new Promise((_, reject) => 
-                setTimeout(() => reject(new Error('Service worker timeout')), 5000)
-              )
-            ]);
-            console.log('[FCM Provider] Service worker is ready');
+            // Check if any service worker is registered
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            const hasServiceWorker = registrations.length > 0;
+
+            if (hasServiceWorker) {
+              // Wait for service worker to be ready (with timeout)
+              await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise((_, reject) => 
+                  setTimeout(() => reject(new Error('Service worker timeout')), 10000)
+                )
+              ]);
+              console.log('[FCM Provider] Service worker is ready:', {
+                registrations: registrations.length,
+                origin: window.location.origin
+              });
+            } else {
+              console.log('[FCM Provider] No service worker registered yet, FCM will register firebase-messaging-sw.js');
+              // Give a moment for ServiceWorkerRegistration component to potentially register sw.js
+              await new Promise(resolve => setTimeout(resolve, 2000));
+              
+              // Check again after delay
+              const delayedRegistrations = await navigator.serviceWorker.getRegistrations();
+              if (delayedRegistrations.length > 0) {
+                await navigator.serviceWorker.ready;
+                console.log('[FCM Provider] Service worker became ready after delay');
+              } else {
+                console.log('[FCM Provider] No service worker found, FCM will register its own');
+              }
+            }
           } catch (swError) {
-            console.warn('[FCM Provider] Service worker not ready, but proceeding:', swError);
-            // Continue anyway - Firebase will handle registration
+            console.warn('[FCM Provider] Service worker check failed, but proceeding:', swError);
+            // Continue anyway - useFCM hook will handle service worker registration
           }
         }
 
-        // Only auto-request if permission is default (not denied)
-        // In production, we rely on the modal for user interaction
+        // Only auto-request if permission is granted
+        // For default/denied, user must click the button
         if (permission === 'default') {
-          // Don't auto-request in production - wait for user to click modal button
-          // This ensures we have user interaction which is required by browsers
-          console.log('[FCM Provider] Permission is default - waiting for user interaction via modal');
+          console.log('[FCM Provider] Permission is default - waiting for user to click button');
           return;
         } else if (permission === 'granted') {
           // Permission already granted, just register token
@@ -118,7 +102,7 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
     };
 
     // Initialize FCM if permission is granted
-    // For default/denied, we rely on the modal
+    // For default/denied, user must click the button
     if (permission === 'granted') {
       // Delay initialization slightly to ensure page is fully loaded
       const initTimer = setTimeout(() => {
@@ -135,17 +119,32 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
         unregisterToken();
       }
     };
-  }, [user, isAuthenticated, isSupported, permission, requestPermission, registerToken, unregisterToken, hasShownModal]);
+  }, [user, isAuthenticated, isSupported, permission, requestPermission, registerToken, unregisterToken]);
 
-  // Watch for permission changes (e.g., when user grants via modal)
+  // Watch for permission changes (e.g., when user grants via button)
   useEffect(() => {
     if (!user || !isAuthenticated || !isSupported) return;
 
-    if (permission === 'granted' && showPermissionModal === false) {
+    if (permission === 'granted') {
       console.log('[FCM Provider] Permission changed to granted, initializing FCM...');
       // Small delay to ensure everything is ready
       const timer = setTimeout(async () => {
         try {
+          // Ensure service worker is ready
+          if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+            try {
+              await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise((_, reject) => 
+                  setTimeout(() => reject(new Error('Service worker timeout')), 8000)
+                )
+              ]);
+              console.log('[FCM Provider] Service worker ready for token registration');
+            } catch (swError) {
+              console.warn('[FCM Provider] Service worker check failed, but proceeding:', swError);
+            }
+          }
+          
           await new Promise(resolve => setTimeout(resolve, 1000));
           await registerToken();
           console.log('[FCM Provider] ✅ FCM initialized after permission grant');
@@ -155,41 +154,50 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [permission, user, isAuthenticated, isSupported, registerToken, showPermissionModal]);
+  }, [permission, user, isAuthenticated, isSupported, registerToken]);
 
-  const handleRequestPermission = async () => {
-    console.log('[FCM Provider] User clicked request permission button');
-    try {
-      const granted = await requestPermission();
-      if (granted) {
-        console.log('[FCM Provider] Permission granted, registering token...');
-        // Add delay to ensure service worker is ready
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        await registerToken();
-        setShowPermissionModal(false);
-        localStorage.removeItem('fcm_permission_denied');
-        console.log('[FCM Provider] ✅ FCM initialized successfully');
-      } else {
-        console.log('[FCM Provider] Permission denied by user');
-        localStorage.setItem('fcm_permission_denied', 'true');
-      }
-    } catch (error) {
-      console.error('[FCM Provider] ❌ Error in handleRequestPermission:', error);
-    }
-  };
-
-  // Expose function to show modal manually (for settings button)
+  // Expose function to request permission (for button component)
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      (window as any).showNotificationPermissionModal = () => {
-        console.log('[FCM Provider] Manual trigger to show notification modal');
-        setShowPermissionModal(true);
-        setHasShownModal(true);
-        localStorage.removeItem('fcm_permission_denied');
-        localStorage.removeItem('fcm_modal_shown');
+      (window as any).requestNotificationPermission = async () => {
+        console.log('[FCM Provider] Requesting notification permission via button');
+        try {
+          const granted = await requestPermission();
+          if (granted) {
+            console.log('[FCM Provider] Permission granted, ensuring service worker is ready...');
+            
+            // Ensure service worker is ready before registering token
+            if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+              try {
+                // Wait for service worker with longer timeout since user just granted permission
+                await Promise.race([
+                  navigator.serviceWorker.ready,
+                  new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Service worker timeout')), 10000)
+                  )
+                ]);
+                console.log('[FCM Provider] Service worker ready after permission grant');
+              } catch (swError) {
+                console.warn('[FCM Provider] Service worker not ready, but proceeding:', swError);
+                // Continue anyway - useFCM hook will handle registration
+              }
+            }
+            
+            // Add delay to ensure service worker is ready
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            await registerToken();
+            localStorage.removeItem('fcm_permission_denied');
+            console.log('[FCM Provider] ✅ FCM initialized successfully');
+          } else {
+            console.log('[FCM Provider] Permission denied by user');
+            localStorage.setItem('fcm_permission_denied', 'true');
+          }
+        } catch (error) {
+          console.error('[FCM Provider] ❌ Error requesting permission:', error);
+        }
       };
     }
-  }, []);
+  }, [requestPermission, registerToken]);
 
   // Debug: Log permission state changes
   useEffect(() => {
@@ -205,23 +213,6 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
     }
   }, [permission, isSupported, user, isAuthenticated]);
 
-  return (
-    <>
-      {children}
-      <NotificationPermissionModal
-        isOpen={showPermissionModal}
-        onClose={() => {
-          console.log('[FCM Provider] Permission modal closed');
-          setShowPermissionModal(false);
-          // Only store denial if permission was actually denied
-          if (Notification.permission === 'denied') {
-            localStorage.setItem('fcm_permission_denied', 'true');
-          }
-        }}
-        onRequestPermission={handleRequestPermission}
-        permission={permission}
-      />
-    </>
-  );
+  return <>{children}</>;
 }
 

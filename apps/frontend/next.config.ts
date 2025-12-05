@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
 
 const pwaConfig = withPWA({
   dest: 'public',
-  register: true,
+  register: false, // We manually register in ServiceWorkerRegistration component
   skipWaiting: true,
   disable: process.env.NODE_ENV === 'development', // Disable PWA in development
   buildExcludes: [/middleware-manifest\.json$/],
