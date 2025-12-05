@@ -1,5 +1,8 @@
 // Firebase Cloud Messaging Service Worker
 // This file must be in the public directory to be accessible
+// NOTE: Service workers cannot access environment variables, so Firebase config is hardcoded here.
+// This config must match the Firebase project credentials used in apps/frontend/src/lib/firebase.ts
+// Update this config if Firebase project credentials change.
 
 console.log('[firebase-messaging-sw.js] Service worker script loaded');
 
@@ -7,6 +10,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
 // Initialize Firebase in service worker
+// Config matches: projectId=almalakya, matches frontend firebase.ts config
 const firebaseConfig = {
   apiKey: 'AIzaSyDpLTOnpiDYWAVHSV6C1aUWmuEdoSi11v8',
   authDomain: 'almalakya.firebaseapp.com',

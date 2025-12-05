@@ -103,15 +103,25 @@ export class FCMService {
   /**
    * Get FCM tokens for users by role
    */
-  static async getTokensByRole(role: 'admin' | 'collector' | 'owner'): Promise<string[]> {
-    const query = `
+  static async getTokensByRole(
+    role: 'admin' | 'collector' | 'owner',
+    excludeUserIds?: string[]
+  ): Promise<string[]> {
+    let query = `
       SELECT DISTINCT ft.token
       FROM fcm_tokens ft
       INNER JOIN users u ON u.id = ft.user_id
       WHERE u.role = $1 AND u.status = 'active'
     `;
+    
+    const params: any[] = [role];
+    
+    if (excludeUserIds && excludeUserIds.length > 0) {
+      query += ` AND u.id != ALL($2::uuid[])`;
+      params.push(excludeUserIds);
+    }
 
-    const result = await DatabaseService.query<{ token: string }>(query, [role]);
+    const result = await DatabaseService.query<{ token: string }>(query, params);
     return result.rows.map(row => row.token);
   }
 
@@ -154,7 +164,8 @@ export class FCMService {
     role: 'admin' | 'collector' | 'owner',
     title: string,
     body: string,
-    data?: Record<string, string>
+    data?: Record<string, string>,
+    excludeUserIds?: string[]
   ): Promise<void> {
     if (!this.isInitialized()) {
       console.warn('⚠️ Firebase Admin SDK not initialized, skipping notification');
@@ -162,7 +173,7 @@ export class FCMService {
     }
 
     try {
-      const tokens = await this.getTokensByRole(role);
+      const tokens = await this.getTokensByRole(role, excludeUserIds);
 
       if (tokens.length === 0) {
         console.log(`ℹ️ No FCM tokens found for role ${role}, skipping notification`);
@@ -223,9 +234,10 @@ export class FCMService {
   static async sendNotificationToAdmins(
     title: string,
     body: string,
-    data?: Record<string, string>
+    data?: Record<string, string>,
+    excludeUserIds?: string[]
   ): Promise<void> {
-    await this.sendNotificationToRole('admin', title, body, data);
+    await this.sendNotificationToRole('admin', title, body, data, excludeUserIds);
   }
 
   /**

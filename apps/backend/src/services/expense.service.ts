@@ -125,7 +125,16 @@ export class ExpenseService {
         url: '/collectors',
       };
 
-      await FCMService.sendNotificationToAdmins(title, body, data);
+      // Exclude the collector from receiving notification if they are also an admin
+      // Check if collector has admin role
+      const collectorRoleQuery = `SELECT role FROM users WHERE id = $1`;
+      const collectorRoleResult = await DatabaseService.query<{ role: string }>(collectorRoleQuery, [collectorId]);
+      const collectorRole = collectorRoleResult.rows[0]?.role;
+      
+      // If collector is an admin, exclude them from the notification
+      const excludeUserIds = collectorRole === 'admin' ? [collectorId] : undefined;
+      
+      await FCMService.sendNotificationToAdmins(title, body, data, excludeUserIds);
     } catch (error) {
       // Don't fail expense creation if notification fails
       console.error('Error sending FCM notification:', error);

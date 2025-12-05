@@ -8,58 +8,56 @@ export default function ServiceWorkerRegistration() {
       return;
     }
 
-    // Only register service worker in production
-    // In development, next-pwa is disabled and sw.js doesn't exist
-    if (process.env.NODE_ENV === 'development') {
-      return;
-    }
-
     // Register service worker
     const registerServiceWorker = async () => {
       try {
-        // Check if sw.js exists before trying to register
-        const response = await fetch('/sw.js', { method: 'HEAD' });
-        if (!response.ok) {
-          console.warn('[ServiceWorker] sw.js not found (404), skipping registration. FCM will use firebase-messaging-sw.js instead.');
-          return;
-        }
-
-        // Check if there's already a service worker registered
+        // Check existing registrations first
         const existingRegistrations = await navigator.serviceWorker.getRegistrations();
-        const hasSwJs = existingRegistrations.some(
-          reg => reg.active?.scriptURL?.includes('/sw.js')
+        
+        // Check if firebase-messaging-sw.js is already registered
+        const hasFirebaseSw = existingRegistrations.some(
+          reg => reg.active?.scriptURL?.includes('firebase-messaging-sw.js')
         );
 
-        if (hasSwJs) {
-          console.log('[ServiceWorker] sw.js already registered');
+        if (hasFirebaseSw) {
+          console.log('[ServiceWorker] firebase-messaging-sw.js already registered');
           return;
         }
 
-        // Register sw.js from next-pwa
-        const registration = await navigator.serviceWorker.register('/sw.js');
-        console.log('[ServiceWorker] Registered successfully:', {
-          scope: registration.scope,
-          origin: window.location.origin
-        });
-        
-        // Check for updates
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration.installing;
-          if (newWorker) {
-            newWorker.addEventListener('statechange', () => {
-              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                console.log('[ServiceWorker] New service worker available. Refresh to update.');
+        // In production, try to register sw.js from next-pwa first (if it exists)
+        // But don't fail if it doesn't exist - firebase-messaging-sw.js will be registered by useFCM
+        if (process.env.NODE_ENV === 'production') {
+          try {
+            // Use try-catch instead of HEAD request to avoid 404 errors in console
+            const registration = await navigator.serviceWorker.register('/sw.js');
+            console.log('[ServiceWorker] Registered sw.js successfully:', {
+              scope: registration.scope,
+              origin: window.location.origin
+            });
+            
+            // Check for updates
+            registration.addEventListener('updatefound', () => {
+              const newWorker = registration.installing;
+              if (newWorker) {
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    console.log('[ServiceWorker] New service worker available. Refresh to update.');
+                  }
+                });
               }
             });
+            return; // Successfully registered sw.js, exit
+          } catch (error) {
+            // sw.js doesn't exist or failed to register - this is OK
+            // firebase-messaging-sw.js will be registered by useFCM hook
+            console.log('[ServiceWorker] sw.js not available, FCM will register firebase-messaging-sw.js');
           }
-        });
-      } catch (error) {
-        // Handle 404 gracefully - sw.js might not be generated in some builds
-        if (error instanceof Error && (error.message.includes('404') || error.message.includes('Failed to fetch'))) {
-          console.warn('[ServiceWorker] sw.js not available, FCM will use firebase-messaging-sw.js instead:', error.message);
-        } else {
-          console.error('[ServiceWorker] Registration failed:', error);
         }
+        // In development, don't register sw.js (next-pwa is disabled)
+        // firebase-messaging-sw.js will be registered by useFCM hook
+      } catch (error) {
+        // Handle errors gracefully
+        console.warn('[ServiceWorker] Registration check completed, FCM will handle service worker registration:', error);
       }
     };
 

@@ -266,19 +266,22 @@ export class ExpenseController {
           collector: expenseWithCollector?.collector,
         });
 
-        // Send FCM push notification to collector
+        // Send FCM push notification to collector (exclude admin if they are the collector)
         try {
-          await FCMService.sendNotificationToUser(
-            expense.collector_id,
-            'تم الموافقة على مصروفك',
-            `المبلغ: ${formattedAmount} د.ع`,
-            {
-              type: 'expense_approved',
-              expenseId: expense.id,
-              amount: expense.amount.toString(),
-              url: '/collector?tab=expenses',
-            }
-          );
+          // Only send notification if the admin approving is not the same as the collector
+          if (expense.collector_id !== req.user.id) {
+            await FCMService.sendNotificationToUser(
+              expense.collector_id,
+              'تم الموافقة على مصروفك',
+              `المبلغ: ${formattedAmount} د.ع`,
+              {
+                type: 'expense_approved',
+                expenseId: expense.id,
+                amount: expense.amount.toString(),
+                url: '/collector?tab=expenses',
+              }
+            );
+          }
         } catch (fcmError) {
           console.error('Error sending FCM notification for expense approval:', fcmError);
           // Don't fail the request if FCM fails
@@ -298,24 +301,27 @@ export class ExpenseController {
           collector: expenseWithCollector?.collector,
         });
 
-        // Send FCM push notification to collector
+        // Send FCM push notification to collector (exclude admin if they are the collector)
         try {
-          const notificationBody = expense.review_notes
-            ? `المبلغ: ${formattedAmount} د.ع\nملاحظات: ${expense.review_notes}`
-            : `المبلغ: ${formattedAmount} د.ع`;
-          
-          await FCMService.sendNotificationToUser(
-            expense.collector_id,
-            'تم رفض مصروفك',
-            notificationBody,
-            {
-              type: 'expense_rejected',
-              expenseId: expense.id,
-              amount: expense.amount.toString(),
-              reviewNotes: expense.review_notes || '',
-              url: '/collector?tab=expenses',
-            }
-          );
+          // Only send notification if the admin rejecting is not the same as the collector
+          if (expense.collector_id !== req.user.id) {
+            const notificationBody = expense.review_notes
+              ? `المبلغ: ${formattedAmount} د.ع\nملاحظات: ${expense.review_notes}`
+              : `المبلغ: ${formattedAmount} د.ع`;
+            
+            await FCMService.sendNotificationToUser(
+              expense.collector_id,
+              'تم رفض مصروفك',
+              notificationBody,
+              {
+                type: 'expense_rejected',
+                expenseId: expense.id,
+                amount: expense.amount.toString(),
+                reviewNotes: expense.review_notes || '',
+                url: '/collector?tab=expenses',
+              }
+            );
+          }
         } catch (fcmError) {
           console.error('Error sending FCM notification for expense rejection:', fcmError);
           // Don't fail the request if FCM fails

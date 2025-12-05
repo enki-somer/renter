@@ -115,83 +115,65 @@ export function useFCM(): UseFCMReturn {
 
       console.log('[FCM] Starting token retrieval...');
 
-      // Get active service worker registration (could be sw.js from next-pwa or firebase-messaging-sw.js)
+      // Get or register service worker for FCM
       let serviceWorkerRegistration: ServiceWorkerRegistration | null = null;
       
       if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
         try {
-          // First, try to get any existing ready service worker
-          // This could be sw.js from next-pwa or firebase-messaging-sw.js
-          const readyRegistration = await navigator.serviceWorker.ready;
-          if (readyRegistration) {
-            serviceWorkerRegistration = readyRegistration;
-            console.log('[FCM] Using existing service worker:', {
+          // Check for existing firebase-messaging-sw.js registration first
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          const firebaseSw = registrations.find(
+            reg => reg.active?.scriptURL?.includes('firebase-messaging-sw.js')
+          );
+
+          if (firebaseSw) {
+            serviceWorkerRegistration = firebaseSw;
+            console.log('[FCM] Using existing firebase-messaging-sw.js:', {
+              scope: firebaseSw.scope,
+              origin: window.location.origin
+            });
+          } else {
+            // Check if any service worker is ready (could be sw.js from next-pwa)
+            try {
+              const readyRegistration = await navigator.serviceWorker.ready;
+              if (readyRegistration && readyRegistration.active) {
+                // Use existing service worker if it's already controlling the page
+                serviceWorkerRegistration = readyRegistration;
+                console.log('[FCM] Using existing service worker:', {
+                  scope: readyRegistration.scope,
+                  scriptURL: readyRegistration.active.scriptURL,
+                  origin: window.location.origin
+                });
+              }
+            } catch (readyError) {
+              // No ready service worker, will register firebase-messaging-sw.js
+            }
+
+            // If no suitable service worker found, register firebase-messaging-sw.js
+            if (!serviceWorkerRegistration) {
+              console.log('[FCM] Registering firebase-messaging-sw.js...');
+              serviceWorkerRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+                scope: '/',
+              });
+              console.log('[FCM] ✅ Firebase messaging service worker registered:', {
+                scope: serviceWorkerRegistration.scope,
+                origin: window.location.origin
+              });
+            }
+          }
+
+          // Ensure service worker is ready
+          if (serviceWorkerRegistration) {
+            await serviceWorkerRegistration.update();
+            await navigator.serviceWorker.ready;
+            console.log('[FCM] Service worker is ready:', {
               scope: serviceWorkerRegistration.scope,
-              scriptURL: serviceWorkerRegistration.active?.scriptURL || 'N/A',
               origin: window.location.origin
             });
           }
         } catch (swError) {
-          console.warn('[FCM] No ready service worker found, checking registrations...', swError);
-        }
-
-        // If no service worker is ready, check existing registrations
-        if (!serviceWorkerRegistration) {
-          try {
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            // Find any registration that matches our origin
-            const origin = window.location.origin;
-            serviceWorkerRegistration = registrations.find(
-              reg => reg.scope.startsWith(origin + '/')
-            ) || null;
-
-            if (serviceWorkerRegistration) {
-              console.log('[FCM] Found existing service worker registration:', {
-                scope: serviceWorkerRegistration.scope,
-                scriptURL: serviceWorkerRegistration.active?.scriptURL || 'N/A'
-              });
-              // Wait for it to be ready
-              await serviceWorkerRegistration.update();
-              await new Promise(resolve => setTimeout(resolve, 500));
-            }
-          } catch (regError) {
-            console.warn('[FCM] Error checking registrations:', regError);
-          }
-        }
-
-        // If still no service worker, register firebase-messaging-sw.js
-        if (!serviceWorkerRegistration) {
-          try {
-            console.log('[FCM] No service worker found, registering firebase-messaging-sw.js...');
-            serviceWorkerRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-              scope: '/',
-            });
-            console.log('[FCM] Firebase messaging service worker registered:', {
-              scope: serviceWorkerRegistration.scope,
-              origin: window.location.origin
-            });
-            
-            // Wait for service worker to be ready
-            await serviceWorkerRegistration.update();
-            await new Promise(resolve => setTimeout(resolve, 1000));
-          } catch (swError) {
-            console.warn('[FCM] Failed to register Firebase service worker:', swError);
-            // Last resort: try to get ready service worker
-            try {
-              serviceWorkerRegistration = await navigator.serviceWorker.ready;
-            } catch (e) {
-              console.warn('[FCM] Could not get service worker registration:', e);
-            }
-          }
-        }
-
-        // Ensure service worker is ready
-        if (serviceWorkerRegistration) {
-          await navigator.serviceWorker.ready;
-          console.log('[FCM] Service worker is ready:', {
-            scope: serviceWorkerRegistration.scope,
-            origin: window.location.origin
-          });
+          console.error('[FCM] ❌ Error with service worker:', swError);
+          // Continue without service worker registration - getToken might still work
         }
       }
 

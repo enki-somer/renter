@@ -21,6 +21,7 @@ import ExpenseList from '@/components/collector/ExpenseList';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
 import { useSocket } from '@/hooks/useSocket';
 import NotificationPanel from '@/components/fcm/NotificationPanel';
+import NotificationPermissionButton from '@/components/fcm/NotificationPermissionButton';
 
 const formatCurrency = (amount: number | undefined): string => {
   if (amount === undefined || amount === null) return '0';
@@ -502,6 +503,7 @@ export default function CollectorCollectionPage() {
                   </select>
                 </div>
                 <NotificationPanel />
+                <NotificationPermissionButton />
                 <Button
                   onClick={handleLogout}
                   variant="ghost"

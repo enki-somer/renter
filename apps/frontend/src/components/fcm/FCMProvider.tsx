@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -8,8 +9,18 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
   const { user, isAuthenticated } = useAuth();
   const { isSupported, permission, requestPermission, registerToken, unregisterToken } = useFCM();
 
+  // Handle logout cleanup - separate effect to ensure it always runs when user logs out
+  useEffect(() => {
+    // If user logs out, unregister token
+    if (!user || !isAuthenticated) {
+      console.log('[FCM Provider] User logged out, unregistering FCM token...');
+      unregisterToken();
+    }
+  }, [user, isAuthenticated, unregisterToken]);
+
   // Initialize FCM for all authenticated users (admin, collector, owner)
   useEffect(() => {
+    // Early return for unauthenticated users
     if (!user || !isAuthenticated) {
       console.log('[FCM Provider] Skipping initialization - no user or not authenticated:', {
         hasUser: !!user,
@@ -109,17 +120,11 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
         initializeFCM();
       }, 1500);
       
-      return () => clearTimeout(initTimer);
+      return () => {
+        clearTimeout(initTimer);
+      };
     }
-
-    // Cleanup: unregister token on unmount or logout
-    return () => {
-      // Only unregister if user is logging out
-      if (!user || !isAuthenticated) {
-        unregisterToken();
-      }
-    };
-  }, [user, isAuthenticated, isSupported, permission, requestPermission, registerToken, unregisterToken]);
+  }, [user, isAuthenticated, isSupported, permission, requestPermission, registerToken]);
 
   // Watch for permission changes (e.g., when user grants via button)
   useEffect(() => {
@@ -215,4 +220,3 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
 
   return <>{children}</>;
 }
-
