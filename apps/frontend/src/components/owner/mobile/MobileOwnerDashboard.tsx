@@ -16,9 +16,8 @@ import MobileOwnerInsuranceDepositsTab from './MobileOwnerInsuranceDepositsTab';
 import MobileOwnerUnitDetails from './MobileOwnerUnitDetails';
 import OwnerBottomNav from './OwnerBottomNav';
 import OwnerBuildingSelector from './OwnerBuildingSelector';
-import NotificationPermissionButton from '@/components/fcm/NotificationPermissionButton';
-import NotificationPanel from '@/components/fcm/NotificationPanel';
 import { Unit } from '@/types';
+import NotificationPanel from '@/components/fcm/NotificationPanel';
 
 type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
 
@@ -111,8 +110,7 @@ export default function MobileOwnerDashboard({
               <p className="text-xs text-gray-400 mt-0.5">عرض شامل لمباني وممتلكاتك</p>
             </div>
             <div className="flex items-center gap-2">
-              <NotificationPanel />
-              <NotificationPermissionButton />
+              <NotificationPanel user={user} />
               <Button
                 variant="ghost"
                 size="sm"

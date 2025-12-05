@@ -1,355 +1,366 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Bell, X, CheckCircle, AlertCircle, Clock, XCircle } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { useFCM } from '../../hooks/useFCM';
+import { Bell, Check, CheckCheck, X } from 'lucide-react';
+import axios from 'axios';
+import { formatDistanceToNow } from 'date-fns';
+import { ar } from 'date-fns/locale';
+import NotificationBadge from './NotificationBadge';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 interface Notification {
   id: string;
+  type: string;
   title: string;
+  title_ar: string;
   body: string;
-  type: 'expense_pending' | 'expense_approved' | 'expense_rejected' | 'other';
-  data?: Record<string, string>;
-  timestamp: Date;
-  read: boolean;
+  body_ar: string;
+  data: any;
+  read_at: string | null;
+  created_at: string;
 }
 
-export default function NotificationPanel() {
-  const router = useRouter();
+interface NotificationPanelProps {
+  user: { id: string; role: string } | null;
+}
+
+export default function NotificationPanel({ user }: NotificationPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const { permission } = useFCM();
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [loading, setLoading] = useState(false);
+  const [platform, setPlatform] = useState<'ios' | 'android' | 'web'>('web');
 
-  // Load notifications from localStorage
+  // Detect platform
   useEffect(() => {
-    const stored = localStorage.getItem('fcm_notifications');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored).map((n: any) => ({
-          ...n,
-          timestamp: new Date(n.timestamp),
-        }));
-        setNotifications(parsed);
-      } catch (error) {
-        console.error('Error loading notifications:', error);
-      }
+    const userAgent = navigator.userAgent.toLowerCase();
+    if (/iphone|ipad|ipod/.test(userAgent)) {
+      setPlatform('ios');
+    } else if (/android/.test(userAgent)) {
+      setPlatform('android');
     }
   }, []);
 
-  // Listen for new notifications
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const handleNotification = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'FCM_MESSAGE') {
-        const payload = event.data.payload;
-        const notification: Notification = {
-          id: `notif-${Date.now()}-${Math.random()}`,
-          title: payload.notification?.title || 'إشعار جديد',
-          body: payload.notification?.body || '',
-          type: (payload.data?.type as any) || 'other',
-          data: payload.data,
-          timestamp: new Date(),
-          read: false,
-        };
-
-        setNotifications((prev) => {
-          const updated = [notification, ...prev].slice(0, 50); // Keep last 50
-          localStorage.setItem('fcm_notifications', JSON.stringify(updated));
-          return updated;
-        });
-      }
-    };
-
-    // Listen for service worker messages
-    navigator.serviceWorker?.addEventListener('message', handleNotification);
-
-    return () => {
-      navigator.serviceWorker?.removeEventListener('message', handleNotification);
-    };
-  }, []);
-
-  // Also listen for foreground messages from Firebase
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const handleForegroundMessage = (event: CustomEvent) => {
-      const payload = event.detail;
-      const notification: Notification = {
-        id: `notif-${Date.now()}-${Math.random()}`,
-        title: payload.notification?.title || 'إشعار جديد',
-        body: payload.notification?.body || '',
-        type: (payload.data?.type as any) || 'other',
-        data: payload.data,
-        timestamp: new Date(),
-        read: false,
-      };
-
-      setNotifications((prev) => {
-        const updated = [notification, ...prev].slice(0, 50);
-        localStorage.setItem('fcm_notifications', JSON.stringify(updated));
-        return updated;
-      });
-    };
-
-    window.addEventListener('fcm-message' as any, handleForegroundMessage);
-
-    return () => {
-      window.removeEventListener('fcm-message' as any, handleForegroundMessage);
-    };
-  }, []);
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const markAsRead = (id: string) => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) =>
-        n.id === id ? { ...n, read: true } : n
-      );
-      localStorage.setItem('fcm_notifications', JSON.stringify(updated));
-      return updated;
-    });
-  };
-
-  const markAllAsRead = () => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) => ({ ...n, read: true }));
-      localStorage.setItem('fcm_notifications', JSON.stringify(updated));
-      return updated;
-    });
-  };
-
-  const clearAll = () => {
-    setNotifications([]);
-    localStorage.removeItem('fcm_notifications');
-  };
-
-  const handleNotificationClick = (notification: Notification) => {
-    markAsRead(notification.id);
-    
-    // Handle expense notifications - navigate to collector expenses tab
-    if (notification.data?.type === 'expense_approved' || notification.data?.type === 'expense_rejected') {
-      // Navigate to collector page expenses tab
-      router.push('/collector?tab=expenses');
-      setIsOpen(false);
+  // Fetch notifications
+  const fetchNotifications = async () => {
+    if (!user) {
+      console.log('[NotificationPanel] No user, skipping fetch');
       return;
     }
-    
-    if (notification.data?.url) {
-      router.push(notification.data.url);
-      
-      // Dispatch custom event to navigate to expenses tab (for admin collectors page)
-      if (notification.data?.type === 'expense_pending') {
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('navigate-to-expenses', {
-            detail: {
-              collectorId: notification.data?.collectorId,
-            }
-          }));
-        }, 100); // Small delay to ensure page is loaded
+
+    try {
+      console.log('[NotificationPanel] Fetching notifications...', { filter });
+      setLoading(true);
+      const response = await axios.get(`${API_URL}/notifications`, {
+        params: {
+          unread_only: filter === 'unread',
+        },
+        withCredentials: true,
+      });
+
+      console.log('[NotificationPanel] Fetch response:', response.data);
+
+      if (response.data.success) {
+        setNotifications(response.data.data.notifications);
+        setUnreadCount(response.data.data.unread_count);
+        console.log('[NotificationPanel] Notifications updated:', {
+          count: response.data.data.notifications.length,
+          unread: response.data.data.unread_count
+        });
       }
+    } catch (error) {
+      console.error('[NotificationPanel] Error fetching notifications:', error);
+    } finally {
+      setLoading(false);
     }
-    setIsOpen(false);
   };
 
-  const formatTime = (date: Date) => {
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
+  // Fetch on mount and when filter changes
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications();
+    }
+  }, [isOpen, filter, user]);
 
-    if (minutes < 1) return 'الآن';
-    if (minutes < 60) return `منذ ${minutes} دقيقة`;
-    if (hours < 24) return `منذ ${hours} ساعة`;
-    if (days < 7) return `منذ ${days} يوم`;
-    return date.toLocaleDateString('ar-EG');
+  // Poll for new notifications every 30 seconds
+  useEffect(() => {
+    if (!user) {
+      console.log('[NotificationPanel] No user for polling');
+      return;
+    }
+
+    const fetchUnreadCount = async () => {
+      try {
+        console.log('[NotificationPanel] Polling unread count...');
+        const response = await axios.get(`${API_URL}/notifications/unread-count`, {
+          withCredentials: true,
+        });
+
+        console.log('[NotificationPanel] Unread count response:', response.data);
+
+        if (response.data.success) {
+          setUnreadCount(response.data.data.count);
+        }
+      } catch (error) {
+        console.error('[NotificationPanel] Error fetching unread count:', error);
+      }
+    };
+
+    console.log('[NotificationPanel] Starting polling for user:', user.id);
+    fetchUnreadCount();
+    const interval = setInterval(fetchUnreadCount, 30000);
+
+    return () => {
+      console.log('[NotificationPanel] Stopping polling');
+      clearInterval(interval);
+    };
+  }, [user]);
+
+  // Mark notification as read
+  const markAsRead = async (notificationId: string) => {
+    try {
+      await axios.put(
+        `${API_URL}/notifications/${notificationId}/read`,
+        {},
+        { withCredentials: true }
+      );
+
+      // Update local state
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n
+        )
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  };
+
+  // Mark all as read
+  const markAllAsRead = async () => {
+    try {
+      await axios.put(`${API_URL}/notifications/read-all`, {}, { withCredentials: true });
+
+      // Update local state
+      setNotifications((prev) =>
+        prev.map((n) => ({ ...n, read_at: new Date().toISOString() }))
+      );
+      setUnreadCount(0);
+    } catch (error) {
+      console.error('Error marking all as read:', error);
+    }
+  };
+
+  // Handle notification click
+  const handleNotificationClick = (notification: Notification) => {
+    // Mark as read
+    if (!notification.read_at) {
+      markAsRead(notification.id);
+    }
+
+    // Navigation disabled as per user request
+    // Just mark as read for now
   };
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
-      case 'expense_pending':
-        return AlertCircle;
+      case 'expense_created':
       case 'expense_approved':
-        return CheckCircle;
       case 'expense_rejected':
-        return XCircle;
+        return '💰';
+      case 'payment_collected':
+        return '💵';
+      case 'insurance_deposited':
+        return '🔒';
+      case 'lease_created':
+        return '📄';
       default:
-        return Bell;
+        return '🔔';
     }
   };
 
-  const getNotificationColor = (type: string) => {
-    switch (type) {
-      case 'expense_pending':
-        return 'text-amber-600 bg-amber-50';
-      case 'expense_approved':
-        return 'text-green-600 bg-green-50';
-      case 'expense_rejected':
-        return 'text-red-600 bg-red-50';
-      default:
-        return 'text-blue-600 bg-blue-50';
-    }
-  };
+  if (!user) return null;
 
   return (
-    <div className="relative" dir="rtl">
+    <div className="relative">
+      {/* Bell Icon with Badge */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-200 hover:text-blue-100 transition-all duration-200 hover:scale-105 active:scale-95 h-11 w-11 flex items-center justify-center touch-target"
-        title="الإشعارات"
+        className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        aria-label="الإشعارات"
       >
-        <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center border-2 border-gray-900 animate-pulse">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
+        <Bell className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+        <NotificationBadge count={unreadCount} platform={platform} />
       </button>
 
+      {/* Dropdown Panel */}
       {isOpen && (
         <>
+          {/* Backdrop */}
           <div
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
-          <div className="fixed top-16 right-4 md:right-6 z-50 w-[calc(100vw-2rem)] md:w-[420px] max-h-[calc(100vh-5rem)] animate-in slide-in-from-top-4 fade-in duration-300">
-            <Card className="overflow-hidden shadow-2xl border-0 bg-white rounded-2xl" dir="rtl">
-              {/* Header */}
-              <div className="bg-gradient-to-l from-blue-600 to-blue-500 px-5 py-4 border-b border-blue-400/20">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
-                      <Bell className="h-5 w-5 text-white" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg font-bold text-white">
-                        الإشعارات
-                      </CardTitle>
-                      {unreadCount > 0 && (
-                        <p className="text-xs text-blue-100 mt-0.5">
-                          {unreadCount} إشعار غير مقروء
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {unreadCount > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          markAllAsRead();
-                        }}
-                        className="h-8 px-3 text-xs text-white hover:bg-white/20 border border-white/30"
-                      >
-                        تعليم الكل
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsOpen(false)}
-                      className="h-8 w-8 p-0 text-white hover:bg-white/20"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
+
+          {/* Panel */}
+          <div className="absolute left-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 z-50 animate-in slide-in-from-top-2 duration-200">
+            {/* Header */}
+            <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                  الإشعارات
+                </h3>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              {/* Content */}
-              <div className="overflow-y-auto max-h-[calc(100vh-12rem)] bg-gray-50/50">
-                {notifications.length === 0 ? (
-                  <div className="p-12 text-center">
-                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gray-100 mb-4">
-                      <Bell className="h-10 w-10 text-gray-300" />
-                    </div>
-                    <h3 className="text-base font-semibold text-gray-700 mb-2">
-                      لا توجد إشعارات
-                    </h3>
-                    {permission !== 'granted' ? (
-                      <p className="text-sm text-gray-500 mb-4">
-                        قم بتفعيل الإشعارات لاستلام التحديثات الفورية
-                      </p>
-                    ) : (
-                      <p className="text-sm text-gray-500">
-                        سيتم عرض الإشعارات هنا عند وصولها
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="divide-y divide-gray-100">
-                    {notifications.map((notification, index) => {
-                      const Icon = getNotificationIcon(notification.type);
-                      const colorClass = getNotificationColor(notification.type);
-                      return (
-                        <div
-                          key={notification.id}
-                          onClick={() => handleNotificationClick(notification)}
-                          className={`group relative p-4 hover:bg-white cursor-pointer transition-all duration-200 ${
-                            !notification.read ? 'bg-blue-50/70 border-r-4 border-r-blue-500' : 'bg-white'
-                          }`}
-                          style={{
-                            animationDelay: `${index * 50}ms`,
-                          }}
-                        >
-                          <div className="flex items-start gap-4">
-                            <div
-                              className={`p-2.5 rounded-xl ${colorClass} flex-shrink-0 shadow-sm group-hover:scale-110 transition-transform duration-200`}
-                            >
-                              <Icon className="h-5 w-5" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2 mb-1.5">
-                                <h4
-                                  className={`text-sm font-semibold text-gray-900 leading-snug ${
-                                    !notification.read ? 'font-bold' : ''
-                                  }`}
+              {/* Filters */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setFilter('all')}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    filter === 'all'
+                      ? 'bg-[#6d1625] text-white'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                  }`}
+                >
+                  الكل
+                </button>
+                <button
+                  onClick={() => setFilter('unread')}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    filter === 'unread'
+                      ? 'bg-[#6d1625] text-white'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                  }`}
+                >
+                  غير المقروءة ({unreadCount})
+                </button>
+              </div>
+
+              {/* Mark all as read */}
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllAsRead}
+                  className="mt-2 w-full flex items-center justify-center gap-2 px-3 py-1.5 text-sm text-[#6d1625] hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  <span>تعليم الكل كمقروء</span>
+                </button>
+              )}
+            </div>
+
+            {/* Notifications List */}
+            <div className="max-h-[500px] overflow-y-auto">
+              {loading ? (
+                <div className="p-8 text-center text-gray-500">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#6d1625]"></div>
+                  <p className="mt-2">جاري التحميل...</p>
+                </div>
+              ) : notifications.length === 0 ? (
+                <div className="p-12 text-center">
+                  <div className="text-5xl mb-3">📭</div>
+                  <p className="text-gray-500 dark:text-gray-400 font-medium">
+                    {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات'}
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                  {notifications.map((notification) => {
+                    const data = notification.data || {};
+                    return (
+                      <div
+                        key={notification.id}
+                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
+                          !notification.read_at ? 'bg-blue-50/50 dark:bg-blue-900/10 border-r-4 border-[#6d1625]' : ''
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className="text-3xl flex-shrink-0">{getNotificationIcon(notification.type)}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <h4 className="font-bold text-gray-900 dark:text-white text-base leading-tight">
+                                {notification.title_ar}
+                              </h4>
+                              {!notification.read_at && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    markAsRead(notification.id);
+                                  }}
+                                  className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex-shrink-0"
+                                  aria-label="تعليم كمقروء"
                                 >
-                                  {notification.title}
-                                </h4>
-                                {!notification.read && (
-                                  <div className="w-2.5 h-2.5 rounded-full bg-blue-500 flex-shrink-0 mt-1 animate-pulse" />
+                                  <Check className="w-4 h-4 text-blue-600" />
+                                </button>
+                              )}
+                            </div>
+                            
+                            <p className="text-sm text-gray-700 dark:text-gray-300 mb-2 leading-relaxed">
+                              {notification.body_ar}
+                            </p>
+
+                            {/* Additional Details */}
+                            {(data.building_name || data.collector_name || data.amount || data.unit_number) && (
+                              <div className="mb-2 p-2.5 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 rounded-lg text-xs space-y-1.5 border border-gray-200 dark:border-gray-600">
+                                {data.collector_name && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-base">👤</span>
+                                    <span className="text-gray-700 dark:text-gray-300 font-medium">{data.collector_name}</span>
+                                  </div>
+                                )}
+                                {data.building_name && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-base">🏢</span>
+                                    <span className="text-gray-700 dark:text-gray-300 font-medium">{data.building_name}</span>
+                                  </div>
+                                )}
+                                {data.unit_number && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-base">🚪</span>
+                                    <span className="text-gray-700 dark:text-gray-300 font-medium">شقة {data.unit_number}</span>
+                                  </div>
+                                )}
+                                {data.amount && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-base">💰</span>
+                                    <span className="text-[#6d1625] dark:text-yellow-400 font-bold text-sm">
+                                      {new Intl.NumberFormat('ar-IQ').format(parseFloat(data.amount))} دينار
+                                    </span>
+                                  </div>
                                 )}
                               </div>
-                              <p className="text-xs text-gray-600 mb-2.5 line-clamp-2 leading-relaxed">
-                                {notification.body}
-                              </p>
-                              <div className="flex items-center gap-1.5 text-xs text-gray-400">
-                                <Clock className="h-3.5 w-3.5" />
-                                <span>{formatTime(notification.timestamp)}</span>
-                              </div>
+                            )}
+                            
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="text-gray-500">
+                                {formatDistanceToNow(new Date(notification.created_at), {
+                                  addSuffix: true,
+                                  locale: ar,
+                                })}
+                              </span>
+                              {notification.read_at && (
+                                <span className="text-green-600 dark:text-green-400 flex items-center gap-1">
+                                  <Check className="w-3 h-3" />
+                                  مقروء
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              {notifications.length > 0 && (
-                <div className="px-4 py-3 bg-white border-t border-gray-100">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearAll();
-                    }}
-                    className="w-full text-xs text-gray-500 hover:text-red-600 hover:bg-red-50"
-                  >
-                    حذف جميع الإشعارات
-                  </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
-            </Card>
+            </div>
           </div>
         </>
       )}

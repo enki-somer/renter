@@ -1,5 +1,6 @@
 import { DatabaseService } from './database.service';
 import { PaymentService } from './payment.service';
+import { FCMService } from './fcm.service';
 import {
   UnitInsurance,
   UnitInsuranceWithDetails,
@@ -463,6 +464,31 @@ export class InsuranceService {
       }
 
       await client.query('COMMIT');
+
+      // Send FCM notification to owner for bulk deposit
+      const formattedTotal = new Intl.NumberFormat('ar-IQ', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(totalAmount);
+
+      // Get building name
+      const buildingQuery = `SELECT name_ar FROM buildings WHERE id = $1`;
+      const buildingResult = await DatabaseService.query(buildingQuery, [buildingId]);
+      const buildingName = buildingResult.rows[0]?.name_ar || 'مبنى';
+
+      await FCMService.sendNotificationToUser(request.owner_id, {
+        type: 'insurance_deposited',
+        title: 'Insurance Deposit',
+        title_ar: 'إيداع تأمينات',
+        body: `${buildingName}: ${insurancesResult.rows.length} تأمين - ${formattedTotal} دينار`,
+        body_ar: `${buildingName}: ${insurancesResult.rows.length} تأمين - ${formattedTotal} دينار`,
+        data: {
+          building_id: buildingId,
+          building_name: buildingName,
+          count: insurancesResult.rows.length.toString(),
+          amount: totalAmount.toString(),
+        },
+      });
 
       return {
         count: insurancesResult.rows.length,

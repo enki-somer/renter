@@ -1,224 +1,161 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Bell, X, CheckCircle, Chrome, Globe, Monitor } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Bell, X } from 'lucide-react';
 
 interface NotificationPermissionModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onRequestPermission: () => Promise<void>;
-  permission: NotificationPermission | null;
+  onRequestPermission: () => Promise<boolean>;
+  onDismiss: () => void;
 }
 
 export default function NotificationPermissionModal({
-  isOpen,
-  onClose,
   onRequestPermission,
-  permission,
+  onDismiss,
 }: NotificationPermissionModalProps) {
-  const [isRequesting, setIsRequesting] = useState(false);
-  const [browser, setBrowser] = useState<'chrome' | 'firefox' | 'safari' | 'edge' | 'other'>('other');
+  const [isVisible, setIsVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    // Show modal after a short delay for better UX
+    const timer = setTimeout(() => {
+      setIsVisible(true);
+    }, 500);
 
-    const userAgent = navigator.userAgent.toLowerCase();
-    if (userAgent.includes('chrome') && !userAgent.includes('edg')) {
-      setBrowser('chrome');
-    } else if (userAgent.includes('firefox')) {
-      setBrowser('firefox');
-    } else if (userAgent.includes('safari') && !userAgent.includes('chrome')) {
-      setBrowser('safari');
-    } else if (userAgent.includes('edg')) {
-      setBrowser('edge');
-    }
+    return () => clearTimeout(timer);
   }, []);
 
-  const [showSuccess, setShowSuccess] = useState(false);
-
-  const handleRequestPermission = async () => {
-    setIsRequesting(true);
+  const handleEnable = async () => {
+    setIsLoading(true);
     try {
-      await onRequestPermission();
-      // Check if permission was granted
-      setTimeout(() => {
-        if (Notification.permission === 'granted') {
-          setShowSuccess(true);
-          // Auto-close after 2 seconds
-          setTimeout(() => {
-            onClose();
-            setShowSuccess(false);
-          }, 2000);
-        }
-        setIsRequesting(false);
-      }, 500);
-    } catch (error) {
-      setIsRequesting(false);
+      const granted = await onRequestPermission();
+      if (granted) {
+        // Close modal on success
+        setIsVisible(false);
+        setTimeout(onDismiss, 300);
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const getBrowserInstructions = () => {
-    switch (browser) {
-      case 'chrome':
-      case 'edge':
-        return {
-          icon: Chrome,
-          steps: [
-            '1. انقر على أيقونة القفل 🔒 أو المعلومات (i) في شريط العنوان',
-            '2. ابحث عن "الإشعارات" (Notifications)',
-            '3. اختر "السماح" (Allow)',
-            '4. أعد تحميل الصفحة',
-          ],
-        };
-      case 'firefox':
-        return {
-          icon: Globe,
-          steps: [
-            '1. انقر على أيقونة القفل 🔒 في شريط العنوان',
-            '2. ابحث عن "الإشعارات" (Notifications)',
-            '3. اختر "السماح" (Allow)',
-            '4. أعد تحميل الصفحة',
-          ],
-        };
-      case 'safari':
-        return {
-          icon: Monitor,
-          steps: [
-            '1. افتح قائمة Safari',
-            '2. اختر "الإعدادات" (Preferences)',
-            '3. انتقل إلى "المواقع" (Websites)',
-            '4. اختر "الإشعارات" (Notifications)',
-            '5. ابحث عن موقعنا واختر "السماح" (Allow)',
-          ],
-        };
-      default:
-        return {
-          icon: Globe,
-          steps: [
-            '1. ابحث عن أيقونة القفل 🔒 أو المعلومات في شريط العنوان',
-            '2. ابحث عن "الإشعارات" (Notifications)',
-            '3. اختر "السماح" (Allow)',
-            '4. أعد تحميل الصفحة',
-          ],
-        };
-    }
+  const handleDismiss = () => {
+    setIsVisible(false);
+    setTimeout(onDismiss, 300);
   };
 
-  if (!isOpen) return null;
-
-  const instructions = getBrowserInstructions();
-  const BrowserIcon = instructions.icon;
-  const isGranted = permission === 'granted';
+  if (!isVisible) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-      style={{
-        background: 'rgba(0, 0, 0, 0.6)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
+        isVisible ? 'opacity-100' : 'opacity-0'
+      }`}
+      onClick={handleDismiss}
     >
-      <Card className="w-full max-w-2xl mx-4 shadow-2xl border-0 overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 bg-white max-h-[90vh] overflow-y-auto">
-        <CardHeader className="pb-4 pt-6 px-6 border-b">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="p-3 rounded-2xl bg-blue-100 shadow-lg">
-                <Bell className="h-6 w-6 text-blue-600" />
+      <div
+        className={`relative w-full max-w-md mx-4 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl transform transition-all duration-300 ${
+          isVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Close button */}
+        <button
+          onClick={handleDismiss}
+          className="absolute top-4 left-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+          aria-label="إغلاق"
+        >
+          <X className="w-5 h-5 text-gray-500" />
+        </button>
+
+        <div className="p-8 text-center">
+          {/* Icon */}
+          <div className="mb-6 flex justify-center">
+            <div className="relative">
+              <div className="absolute inset-0 bg-[#6d1625]/20 rounded-full blur-xl animate-pulse"></div>
+              <div className="relative bg-gradient-to-br from-[#6d1625] to-[#8b1e31] rounded-full p-4 shadow-lg">
+                <Bell className="w-12 h-12 text-white" />
               </div>
-              <CardTitle className="text-xl font-bold text-gray-900">
-                تفعيل الإشعارات
-              </CardTitle>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              className="h-9 w-9 p-0 hover:bg-gray-100 rounded-lg"
-            >
-              <X className="h-5 w-5 text-gray-500" />
-            </Button>
           </div>
-        </CardHeader>
 
-        <CardContent className="px-6 pb-6 pt-6 space-y-6">
-          {isGranted || showSuccess ? (
-            <div className="text-center py-8">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 mb-4 animate-in zoom-in duration-300">
-                <CheckCircle className="h-8 w-8 text-green-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                تم تفعيل الإشعارات بنجاح! ✅
-              </h3>
-              <p className="text-gray-600">
-                ستصلك إشعارات فورية عند وجود مصروفات جديدة تحتاج للموافقة
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
-                <p className="text-sm text-gray-700 leading-relaxed">
-                  لاستلام الإشعارات الفورية عند وجود مصروفات جديدة، يرجى السماح بالإشعارات من المتصفح.
-                </p>
-              </div>
+          {/* Title */}
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+            فعّل الإشعارات
+          </h2>
 
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <BrowserIcon className="h-5 w-5 text-gray-600" />
-                  <h3 className="font-semibold text-gray-900">
-                    خطوات التفعيل في {browser === 'chrome' ? 'Chrome' : browser === 'firefox' ? 'Firefox' : browser === 'safari' ? 'Safari' : browser === 'edge' ? 'Edge' : 'المتصفح'}
-                  </h3>
-                </div>
+          {/* Description */}
+          <p className="text-gray-600 dark:text-gray-300 mb-6 leading-relaxed">
+            احصل على إشعارات فورية عن:
+          </p>
 
-                <div className="bg-gray-50 rounded-lg p-4 space-y-2 border border-gray-200">
-                  {instructions.steps.map((step, index) => (
-                    <div key={index} className="flex items-start gap-3">
-                      <span className="text-blue-600 font-semibold min-w-[24px]">
-                        {step.split('.')[0]}.
-                      </span>
-                      <span className="text-sm text-gray-700 flex-1">
-                        {step.split('.').slice(1).join('.').trim()}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+          {/* Benefits list */}
+          <ul className="text-right space-y-3 mb-8 text-gray-700 dark:text-gray-300">
+            <li className="flex items-start">
+              <span className="inline-block w-2 h-2 bg-[#6d1625] rounded-full mt-2 ml-3"></span>
+              <span>تحديثات المصروفات والموافقات</span>
+            </li>
+            <li className="flex items-start">
+              <span className="inline-block w-2 h-2 bg-[#6d1625] rounded-full mt-2 ml-3"></span>
+              <span>إشعارات الدفعات والتحصيلات</span>
+            </li>
+            <li className="flex items-start">
+              <span className="inline-block w-2 h-2 bg-[#6d1625] rounded-full mt-2 ml-3"></span>
+              <span>التأمينات والعقود الجديدة</span>
+            </li>
+          </ul>
 
-              <div className="flex gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={onClose}
-                  className="flex-1 h-11 font-semibold border-2 hover:bg-gray-50"
-                  disabled={isRequesting}
-                >
-                  لاحقاً
-                </Button>
-                <Button
-                  onClick={handleRequestPermission}
-                  className="flex-1 h-11 font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl"
-                  loading={isRequesting}
-                  disabled={isRequesting}
-                >
-                  {isRequesting ? 'جاري الطلب...' : 'تفعيل الإشعارات الآن'}
-                </Button>
-              </div>
+          {/* Platform-specific hint */}
+          <div className="mb-6 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+            <p className="text-sm text-blue-800 dark:text-blue-200">
+              💡 ستظهر نافذة متصفحك لطلب الإذن
+            </p>
+          </div>
 
-              <div className="text-xs text-gray-500 text-center pt-2 border-t">
-                <p>
-                  💡 نصيحة: إذا لم تظهر نافذة طلب الإذن، اتبع الخطوات أعلاه لتفعيل الإشعارات يدوياً من إعدادات المتصفح
-                </p>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+          {/* Actions */}
+          <div className="flex gap-3">
+            <button
+              onClick={handleDismiss}
+              className="flex-1 px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg font-medium hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+              disabled={isLoading}
+            >
+              لاحقاً
+            </button>
+            <button
+              onClick={handleEnable}
+              disabled={isLoading}
+              className="flex-1 px-6 py-3 bg-gradient-to-r from-[#6d1625] to-[#8b1e31] text-white rounded-lg font-medium hover:from-[#8b1e31] hover:to-[#6d1625] transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading ? (
+                <span className="flex items-center justify-center">
+                  <svg
+                    className="animate-spin h-5 w-5 ml-2"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  جاري التفعيل...
+                </span>
+              ) : (
+                'تفعيل الإشعارات'
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

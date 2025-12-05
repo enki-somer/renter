@@ -21,7 +21,6 @@ import ExpenseList from '@/components/collector/ExpenseList';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
 import { useSocket } from '@/hooks/useSocket';
 import NotificationPanel from '@/components/fcm/NotificationPanel';
-import NotificationPermissionButton from '@/components/fcm/NotificationPermissionButton';
 
 const formatCurrency = (amount: number | undefined): string => {
   if (amount === undefined || amount === null) return '0';
@@ -175,7 +174,7 @@ export default function CollectorCollectionPage() {
       queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
     });
 
-    // Expense approved event - Push notifications are sent via FCM from backend
+    // Expense approved event
     const unsubscribeExpenseApproved = on('expense_approved', (data: any) => {
       console.log('Expense approved:', data);
       // Invalidate expense-related queries
@@ -184,7 +183,7 @@ export default function CollectorCollectionPage() {
       queryClient.invalidateQueries({ queryKey: ['collector-activities'] });
     });
 
-    // Expense rejected event - Push notifications are sent via FCM from backend
+    // Expense rejected event
     const unsubscribeExpenseRejected = on('expense_rejected', (data: any) => {
       console.log('Expense rejected:', data);
       // Invalidate expense-related queries
@@ -502,8 +501,7 @@ export default function CollectorCollectionPage() {
                     ))}
                   </select>
                 </div>
-                <NotificationPanel />
-                <NotificationPermissionButton />
+                <NotificationPanel user={user} />
                 <Button
                   onClick={handleLogout}
                   variant="ghost"

@@ -1,5 +1,5 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getMessaging, Messaging } from 'firebase/messaging';
+import { getMessaging, Messaging, isSupported } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -14,25 +14,48 @@ let app: FirebaseApp | undefined;
 let messaging: Messaging | undefined;
 
 // Initialize Firebase
-if (typeof window !== 'undefined' && !getApps().length) {
-  if (firebaseConfig.apiKey && firebaseConfig.projectId) {
-    app = initializeApp(firebaseConfig);
-    console.log('✅ Firebase initialized');
-  } else {
-    console.warn('⚠️ Firebase config missing, skipping initialization');
+export const getFirebaseApp = (): FirebaseApp | null => {
+  if (typeof window === 'undefined') {
+    return null;
   }
-} else if (typeof window !== 'undefined') {
-  app = getApps()[0];
-}
 
-// Initialize Firebase Cloud Messaging
-if (typeof window !== 'undefined' && app && 'serviceWorker' in navigator) {
-  try {
-    messaging = getMessaging(app);
-    console.log('✅ Firebase Messaging initialized');
-  } catch (error) {
-    console.error('❌ Error initializing Firebase Messaging:', error);
+  if (!app) {
+    // Check if app already exists
+    const existingApps = getApps();
+    if (existingApps.length > 0) {
+      app = existingApps[0];
+    } else {
+      app = initializeApp(firebaseConfig);
+    }
   }
-}
 
-export { app, messaging };
+  return app;
+};
+
+// Initialize Firebase Messaging
+export const getFirebaseMessaging = async (): Promise<Messaging | null> => {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  // Check if messaging is supported
+  const messagingSupported = await isSupported();
+  if (!messagingSupported) {
+    console.warn('Firebase Messaging is not supported in this browser');
+    return null;
+  }
+
+  if (!messaging) {
+    const app = getFirebaseApp();
+    if (app) {
+      messaging = getMessaging(app);
+    }
+  }
+
+  return messaging || null;
+};
+
+export const getVapidKey = (): string | undefined => {
+  return process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+};
+

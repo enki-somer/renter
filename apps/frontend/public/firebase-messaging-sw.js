@@ -1,132 +1,142 @@
-// Firebase Cloud Messaging Service Worker
-// This file must be in the public directory to be accessible
-// NOTE: Service workers cannot access environment variables, so Firebase config is hardcoded here.
-// This config must match the Firebase project credentials used in apps/frontend/src/lib/firebase.ts
-// Update this config if Firebase project credentials change.
+// Firebase Messaging Service Worker
 
-console.log('[firebase-messaging-sw.js] Service worker script loaded');
+// Import Firebase scripts
+importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js');
 
-importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
+// Skip waiting to activate immediately
+self.addEventListener('install', (event) => {
+  console.log('[firebase-messaging-sw.js] Service worker installing...');
+  self.skipWaiting();
+});
 
-// Initialize Firebase in service worker
-// Config matches: projectId=almalakya, matches frontend firebase.ts config
-const firebaseConfig = {
-  apiKey: 'AIzaSyDpLTOnpiDYWAVHSV6C1aUWmuEdoSi11v8',
-  authDomain: 'almalakya.firebaseapp.com',
-  projectId: 'almalakya',
-  storageBucket: 'almalakya.firebasestorage.app',
-  messagingSenderId: '476325051698',
-  appId: '1:476325051698:web:982b4a14c66dab43492b2b',
-};
+// Claim clients immediately
+self.addEventListener('activate', (event) => {
+  console.log('[firebase-messaging-sw.js] Service worker activating...');
+  event.waitUntil(self.clients.claim());
+});
 
-let messaging;
+// Handle skip waiting message
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
-try {
-  // Initialize Firebase
-  firebase.initializeApp(firebaseConfig);
-  console.log('[firebase-messaging-sw.js] ✅ Firebase initialized');
+// Initialize Firebase in the service worker
+firebase.initializeApp({
+  apiKey: "AIzaSyDpLTOnpiDYWAVHSV6C1aUWmuEdoSi11v8",
+  authDomain: "almalakya.firebaseapp.com",
+  projectId: "almalakya",
+  storageBucket: "almalakya.firebasestorage.app",
+  messagingSenderId: "476325051698",
+  appId: "1:476325051698:web:982b4a14c66dab43492b2b"
+});
 
-  // Retrieve an instance of Firebase Messaging
-  messaging = firebase.messaging();
-  console.log('[firebase-messaging-sw.js] ✅ Firebase Messaging initialized');
-} catch (error) {
-  console.error('[firebase-messaging-sw.js] ❌ Error initializing Firebase:', error);
-}
+// Retrieve an instance of Firebase Messaging
+const messaging = firebase.messaging();
 
 // Handle background messages
-if (messaging) {
-  messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] 📨 Received background message:', payload);
+messaging.onBackgroundMessage((payload) => {
+  console.log('[firebase-messaging-sw.js] Received background message', payload);
 
-  const notificationTitle = payload.notification?.title || 'إشعار جديد';
-  const notificationBody = payload.notification?.body || '';
-  
+  const notificationTitle = payload.notification?.title_ar || payload.notification?.title || 'New Notification';
   const notificationOptions = {
-    body: notificationBody,
-    icon: payload.notification?.icon || '/icon-192x192.png',
+    body: payload.notification?.body_ar || payload.notification?.body || '',
+    icon: '/icon-192x192.png',
     badge: '/icon-192x192.png',
-    data: payload.data || {},
-    tag: payload.data?.expenseId || `fcm-${Date.now()}`,
-    requireInteraction: false, // Changed to false so notifications don't require user interaction
-    silent: false,
+    tag: payload.data?.type || 'notification',
+    data: payload.data,
+    requireInteraction: true,
     vibrate: [200, 100, 200],
-    timestamp: Date.now(),
+    actions: [
+      {
+        action: 'open',
+        title: 'فتح'
+      },
+      {
+        action: 'close',
+        title: 'إغلاق'
+      }
+    ]
   };
 
-  console.log('[firebase-messaging-sw.js] Showing notification:', notificationTitle);
-
-  // Show notification
-  self.registration.showNotification(notificationTitle, notificationOptions)
-    .then(() => {
-      console.log('[firebase-messaging-sw.js] ✅ Notification displayed successfully');
-    })
-    .catch((error) => {
-      console.error('[firebase-messaging-sw.js] ❌ Error showing notification:', error);
-    });
-
-  // Send message to all clients for NotificationPanel
-  self.clients.matchAll({ includeUncontrolled: true, type: 'window' })
-    .then((clients) => {
-      console.log('[firebase-messaging-sw.js] Sending message to', clients.length, 'clients');
-      clients.forEach((client) => {
-        client.postMessage({
-          type: 'FCM_MESSAGE',
-          payload: payload,
-        });
-      });
-    })
-    .catch((error) => {
-      console.error('[firebase-messaging-sw.js] Error sending message to clients:', error);
-    });
-  });
-} else {
-  console.error('[firebase-messaging-sw.js] ❌ Messaging not initialized, cannot handle background messages');
-}
+  return self.registration.showNotification(notificationTitle, notificationOptions);
+});
 
 // Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
-  console.log('[firebase-messaging-sw.js] 🔔 Notification click received:', event.notification.data);
+  console.log('[firebase-messaging-sw.js] Notification clicked', event);
 
   event.notification.close();
 
-  // Get URL from notification data or use default
-  const urlToOpen = event.notification.data?.url || '/collectors?tab=expenses';
-  console.log('[firebase-messaging-sw.js] Opening URL:', urlToOpen);
+  if (event.action === 'close') {
+    return;
+  }
 
+  // Handle navigation based on notification type
+  const data = event.notification.data || {};
+  let urlToOpen = '/';
+
+  switch (data.type) {
+    case 'expense_created':
+    case 'expense_approved':
+    case 'expense_rejected':
+      // Navigate to collector expenses page
+      if (data.expense_id) {
+        urlToOpen = '/collector?tab=expenses';
+      }
+      break;
+    
+    case 'payment_collected':
+      // Navigate to owner dashboard or collector dashboard
+      if (data.building_id) {
+        urlToOpen = '/owner';
+      } else {
+        urlToOpen = '/collector';
+      }
+      break;
+    
+    case 'insurance_deposited':
+      // Navigate to owner insurance page
+      if (data.building_id) {
+        urlToOpen = '/owner';
+      }
+      break;
+    
+    case 'lease_created':
+      // Navigate to owner dashboard
+      if (data.building_id) {
+        urlToOpen = '/owner';
+      }
+      break;
+    
+    default:
+      urlToOpen = '/';
+  }
+
+  // Open URL in new window or focus existing window
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        console.log('[firebase-messaging-sw.js] Found', clientList.length, 'open clients');
-        
-        // Check if there's already a window/tab open
-        for (let i = 0; i < clientList.length; i++) {
-          const client = clientList[i];
-          // Check if client URL matches our domain
-          if (client.url && client.url.startsWith(self.location.origin)) {
-            console.log('[firebase-messaging-sw.js] Focusing existing client:', client.url);
-            // Focus and navigate existing client
-            if ('focus' in client) {
-              client.focus();
-              // Send navigation message to client
-              client.postMessage({
-                type: 'NAVIGATE',
-                url: urlToOpen,
-              });
-              return;
-            }
-          }
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Check if there's already a window open
+      for (const client of clientList) {
+        if (client.url.includes(self.registration.scope) && 'focus' in client) {
+          return client.focus().then(() => {
+            client.postMessage({
+              type: 'NOTIFICATION_CLICKED',
+              data: data,
+              url: urlToOpen
+            });
+            return client;
+          });
         }
-        
-        // If no matching client found, open a new window/tab
-        console.log('[firebase-messaging-sw.js] Opening new window:', urlToOpen);
-        if (clients.openWindow) {
-          return clients.openWindow(urlToOpen);
-        }
-      })
-      .catch((error) => {
-        console.error('[firebase-messaging-sw.js] ❌ Error handling notification click:', error);
-      })
+      }
+      
+      // If no window is open, open a new one
+      if (clients.openWindow) {
+        return clients.openWindow(urlToOpen);
+      }
+    })
   );
 });
 

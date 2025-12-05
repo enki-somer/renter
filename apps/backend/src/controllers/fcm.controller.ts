@@ -4,15 +4,12 @@ import { ApiResponse } from '../types';
 
 export class FCMController {
   /**
-   * Register FCM token for authenticated user
+   * Register FCM token
    * POST /api/fcm/register
    */
   static async registerToken(req: Request, res: Response) {
     try {
-      console.log('[FCM Controller] Token registration request received');
-      
       if (!req.user) {
-        console.warn('[FCM Controller] ❌ Not authenticated');
         const response: ApiResponse = {
           success: false,
           message: 'Not authenticated',
@@ -22,16 +19,9 @@ export class FCMController {
         return res.status(401).json(response);
       }
 
-      console.log('[FCM Controller] User authenticated:', {
-        userId: req.user.id,
-        role: req.user.role,
-        email_or_phone: req.user.email_or_phone
-      });
+      const { token, device_type, device_name, platform } = req.body;
 
-      const { token, device_info } = req.body;
-
-      if (!token || typeof token !== 'string') {
-        console.warn('[FCM Controller] ❌ Invalid token:', { token: token ? 'provided but invalid type' : 'missing' });
+      if (!token) {
         const response: ApiResponse = {
           success: false,
           message: 'FCM token is required',
@@ -41,97 +31,83 @@ export class FCMController {
         return res.status(400).json(response);
       }
 
-      console.log('[FCM Controller] Registering token for user:', req.user.id);
-      console.log('[FCM Controller] Token preview:', token.substring(0, 20) + '...');
-      console.log('[FCM Controller] Device info:', device_info);
-
-      // Allow all authenticated users to register tokens (admin, collector, owner)
-      await FCMService.registerToken(req.user.id, token, device_info);
-
-      console.log('[FCM Controller] ✅ Token registered successfully for user:', req.user.id);
+      await FCMService.registerToken(req.user.id, token, {
+        device_type,
+        device_name,
+        platform,
+      });
 
       const response: ApiResponse = {
         success: true,
         message: 'FCM token registered successfully',
-        message_ar: 'تم تسجيل رمز FCM بنجاح',
+        message_ar: 'تم تسجيل رمز الإشعارات بنجاح',
         timestamp: new Date().toISOString(),
       };
 
-      res.status(200).json(response);
+      res.json(response);
     } catch (error: any) {
-      console.error('[FCM Controller] ❌ Error registering FCM token:', error);
-      console.error('[FCM Controller] Error stack:', error.stack);
-      
+      console.error('Error registering FCM token:', error);
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
         message: 'Failed to register FCM token',
-        message_ar: 'فشل في تسجيل رمز FCM',
+        message_ar: 'فشل في تسجيل رمز الإشعارات',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.status(500).json(response);
     }
   }
 
   /**
-   * Remove FCM token
-   * DELETE /api/fcm/token/:token
+   * Unregister FCM token
+   * DELETE /api/fcm/unregister
    */
-  static async removeToken(req: Request, res: Response) {
+  static async unregisterToken(req: Request, res: Response) {
     try {
-      if (!req.user) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'Not authenticated',
-          message_ar: 'غير مصادق عليه',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(401).json(response);
-      }
-
-      const { token } = req.params;
+      const { token } = req.body;
 
       if (!token) {
         const response: ApiResponse = {
           success: false,
-          message: 'Token is required',
-          message_ar: 'الرمز مطلوب',
+          message: 'FCM token is required',
+          message_ar: 'رمز FCM مطلوب',
           timestamp: new Date().toISOString(),
         };
         return res.status(400).json(response);
       }
 
-      await FCMService.removeToken(token);
+      await FCMService.deleteToken(token);
 
       const response: ApiResponse = {
         success: true,
-        message: 'FCM token removed successfully',
-        message_ar: 'تم حذف رمز FCM بنجاح',
+        message: 'FCM token unregistered successfully',
+        message_ar: 'تم إلغاء تسجيل رمز الإشعارات بنجاح',
         timestamp: new Date().toISOString(),
       };
 
-      res.status(200).json(response);
+      res.json(response);
     } catch (error: any) {
-      console.error('Error removing FCM token:', error);
-      
+      console.error('Error unregistering FCM token:', error);
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
-        message: 'Failed to remove FCM token',
-        message_ar: 'فشل في حذف رمز FCM',
+        message: 'Failed to unregister FCM token',
+        message_ar: 'فشل في إلغاء تسجيل رمز الإشعارات',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.status(500).json(response);
     }
   }
 
   /**
-   * Remove all tokens for current user
-   * DELETE /api/fcm/tokens
+   * Get user notifications
+   * GET /api/notifications?limit=50&offset=0&unread_only=false
    */
-  static async removeUserTokens(req: Request, res: Response) {
+  static async getNotifications(req: Request, res: Response) {
     try {
       if (!req.user) {
         const response: ApiResponse = {
@@ -143,27 +119,169 @@ export class FCMController {
         return res.status(401).json(response);
       }
 
-      await FCMService.removeUserTokens(req.user.id);
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const unreadOnly = req.query.unread_only === 'true';
+
+      const notifications = await FCMService.getUserNotifications(
+        req.user.id,
+        limit,
+        offset,
+        unreadOnly
+      );
+
+      const unreadCount = await FCMService.getUnreadCount(req.user.id);
 
       const response: ApiResponse = {
         success: true,
-        message: 'All FCM tokens removed successfully',
-        message_ar: 'تم حذف جميع رموز FCM بنجاح',
+        data: {
+          notifications,
+          unread_count: unreadCount,
+          total: notifications.length,
+        },
+        message: 'Notifications retrieved successfully',
+        message_ar: 'تم استرجاع الإشعارات بنجاح',
         timestamp: new Date().toISOString(),
       };
 
-      res.status(200).json(response);
+      res.json(response);
     } catch (error: any) {
-      console.error('Error removing user FCM tokens:', error);
-      
+      console.error('Error getting notifications:', error);
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
-        message: 'Failed to remove FCM tokens',
-        message_ar: 'فشل في حذف رموز FCM',
+        message: 'Failed to retrieve notifications',
+        message_ar: 'فشل في استرجاع الإشعارات',
         timestamp: new Date().toISOString(),
       };
-      
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get unread notification count
+   * GET /api/notifications/unread-count
+   */
+  static async getUnreadCount(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const count = await FCMService.getUnreadCount(req.user.id);
+
+      const response: ApiResponse = {
+        success: true,
+        data: { count },
+        message: 'Unread count retrieved successfully',
+        message_ar: 'تم استرجاع عدد الإشعارات غير المقروءة بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting unread count:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve unread count',
+        message_ar: 'فشل في استرجاع عدد الإشعارات غير المقروءة',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Mark notification as read
+   * PUT /api/notifications/:id/read
+   */
+  static async markAsRead(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const { id } = req.params;
+
+      await FCMService.markAsRead(id, req.user.id);
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'Notification marked as read',
+        message_ar: 'تم تعليم الإشعار كمقروء',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error marking notification as read:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to mark notification as read',
+        message_ar: 'فشل في تعليم الإشعار كمقروء',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Mark all notifications as read
+   * PUT /api/notifications/read-all
+   */
+  static async markAllAsRead(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      await FCMService.markAllAsRead(req.user.id);
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'All notifications marked as read',
+        message_ar: 'تم تعليم جميع الإشعارات كمقروءة',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error marking all notifications as read:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to mark all notifications as read',
+        message_ar: 'فشل في تعليم جميع الإشعارات كمقروءة',
+        timestamp: new Date().toISOString(),
+      };
+
       res.status(500).json(response);
     }
   }

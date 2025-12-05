@@ -18,7 +18,6 @@ import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import NotificationPermissionButton from '../fcm/NotificationPermissionButton';
 import NotificationPanel from '../fcm/NotificationPanel';
 
 interface NavigationItem {
@@ -194,8 +193,11 @@ export default function AdminNavigation() {
 
           {/* Bottom Actions */}
           <div className="border-t border-white/5 p-4 space-y-2">
-            <NotificationPanel />
-            <NotificationPermissionButton />
+            {/* Notification Bell */}
+            <div className="px-4 py-2">
+              <NotificationPanel user={user} />
+            </div>
+            
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
@@ -232,10 +234,7 @@ export default function AdminNavigation() {
             
             {/* Right: Actions */}
             <div className="flex items-center gap-1 flex-shrink-0">
-              <NotificationPanel />
-              <div className="hidden sm:block">
-                <NotificationPermissionButton />
-              </div>
+              <NotificationPanel user={user} />
               <button
                 onClick={handleLogout}
                 className="p-1.5 rounded-md text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all"

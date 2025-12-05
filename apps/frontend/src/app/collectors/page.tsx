@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Plus, Users, LogOut } from 'lucide-react';
-import NotificationPanel from '../../components/fcm/NotificationPanel';
 import { collectorApi, buildingApi } from '../../lib/api';
 import { Collector, Building } from '../../types';
 import { Button } from '../../components/ui/button';
@@ -20,13 +19,14 @@ import MonthYearSelector from '../../components/ui/MonthYearSelector';
 import { toast } from 'sonner';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useAuth } from '../../hooks/useAuth';
+import NotificationPanel from '../../components/fcm/NotificationPanel';
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
 export default function CollectorsPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingCollector, setEditingCollector] = useState<Collector | null>(null);
   const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
@@ -179,11 +179,11 @@ export default function CollectorsPage() {
                   <h1 className="text-xl font-bold text-white tracking-tight"> ادارة المحصلين</h1>
                 </div>
                 <div className="flex items-center gap-2">
-                  <NotificationPanel />
+                  <NotificationPanel user={user} />
                   <button
                     onClick={handleLogout}
                     className="h-11 w-11 flex items-center justify-center rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-200 hover:text-red-100 transition-all duration-300 hover:scale-110 active:scale-95 touch-target shadow-lg shadow-red-500/10"
-                    title="تسجيل الخروج"
+                    title="تسجيル الخروج"
                   >
                     <LogOut className="h-5 w-5" />
                   </button>
@@ -357,7 +357,7 @@ export default function CollectorsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <NotificationPanel />
+              
                 <Button
                   onClick={() => setShowCreateForm(true)}
                   className="bg-primary hover:bg-primary/90 text-white"

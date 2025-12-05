@@ -1,113 +1,116 @@
-# Database Migration System
+# Database Migrations
 
-## Overview
+This directory contains SQL migration files for the rental management system.
 
-This directory contains incremental database migrations. The migration system tracks which migrations have been executed to prevent duplicate runs and ensure safe, incremental schema updates.
+## Migration Order
 
-## Migration Workflow
+Migrations should be run in numerical order:
 
-### For Schema Changes (Adding Columns, Tables, etc.)
+### Core Migrations
+1. `001-*.sql` - Initial database schema
+2. `002-*.sql` - Additional tables and features
 
-1. **Create a new migration file** in `apps/backend/src/models/migrations/`:
-   ```bash
-   # Format: XXX-description.sql (use sequential numbers)
-   # Example: 001-add-insurance-amount.sql
-   #         002-add-new-feature.sql
-   ```
+### FCM (Firebase Cloud Messaging) Migrations
+3. `003-drop-fcm-tokens-table.sql` - Cleanup old FCM tokens table (deprecated)
+4. `004-create-fcm-notifications-tables.sql` - Initial FCM schema (deprecated)
+5. `005-fix-notifications-table.sql` - Schema fixes (deprecated)
+6. **`006-unified-fcm-notifications-schema.sql` - CURRENT: Complete unified FCM schema**
 
-2. **Write idempotent SQL** (safe to run multiple times):
-   ```sql
-   -- Always use IF NOT EXISTS checks
-   DO $$
-   BEGIN
-       IF NOT EXISTS (
-           SELECT 1 FROM information_schema.columns 
-           WHERE table_name = 'table_name' 
-           AND column_name = 'column_name'
-       ) THEN
-           ALTER TABLE table_name ADD COLUMN column_name TYPE DEFAULT value;
-           RAISE NOTICE 'Column added successfully';
-       END IF;
-   END $$;
-   ```
+## Production Deployment
 
-3. **Test locally first**:
-   ```bash
-   cd apps/backend
-   npm run migrate
-   ```
+For **production environments**, you have two options:
 
-4. **Update main migration.sql** (for fresh installs):
-   - Add the change to `apps/backend/src/models/migration.sql`
-   - This ensures new databases get the latest schema
-
-5. **Deploy to production**:
-   ```bash
-   # In Coolify terminal
-   cd apps/backend
-   npm run migrate
-   ```
-
-## Commands
-
-- `npm run migrate` - Run all pending migrations
-- `npm run migrate:status` - Show migration status (which are executed/pending)
-- `npm run migrate-production` - Run full schema migration (for fresh databases only)
-
-## Migration File Naming
-
-Use sequential numbers with descriptive names:
-- `001-add-insurance-amount.sql`
-- `002-add-user-preferences.sql`
-- `003-update-payment-indexes.sql`
-
-## Best Practices
-
-1. **Always use IF NOT EXISTS** - Makes migrations idempotent
-2. **Test locally first** - Run migrations on local database before production
-3. **One change per migration** - Keep migrations focused and atomic
-4. **Update migration.sql** - Keep the main migration file in sync
-5. **Use transactions** - Wrap risky operations in transactions when possible
-6. **Add comments** - Document what the migration does and why
-
-## Example Migration
-
+### Option 1: Fresh FCM Installation (Recommended)
+If FCM has never been deployed to production, simply run:
 ```sql
--- Migration: Add insurance_amount to leases table
--- Date: 2025-11-08
--- Description: Adds insurance amount field to track insurance costs per lease
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
-        WHERE table_name = 'leases' 
-        AND column_name = 'insurance_amount'
-    ) THEN
-        ALTER TABLE leases ADD COLUMN insurance_amount DECIMAL(10,2) DEFAULT 0;
-        RAISE NOTICE 'Column insurance_amount added to leases table';
-    ELSE
-        RAISE NOTICE 'Column insurance_amount already exists';
-    END IF;
-END $$;
+\i 006-unified-fcm-notifications-schema.sql
 ```
 
-## Migration Tracking
+This will create clean `fcm_tokens` and `notifications` tables with the correct schema.
 
-The system automatically creates a `schema_migrations` table to track executed migrations. This prevents:
-- Running the same migration twice
-- Missing migrations
-- Out-of-order execution
+### Option 2: Upgrading Existing FCM Installation
+If you already ran migrations 003, 004, or 005 in production:
+```sql
+\i 006-unified-fcm-notifications-schema.sql
+```
 
-## Troubleshooting
+⚠️ **Warning**: Migration 006 will **DROP and RECREATE** the `fcm_tokens` and `notifications` tables. This means:
+- All existing FCM tokens will be lost (users will need to re-register)
+- All notification history will be lost
+- This ensures a clean schema without conflicts
 
-**Migration fails:**
-- Check the error message
-- Verify SQL syntax
-- Ensure database connection is correct
-- Check if migration was partially applied
+If you need to preserve data, export it before running migration 006.
 
-**Migration already executed:**
-- Check `schema_migrations` table: `SELECT * FROM schema_migrations;`
-- If needed, manually remove entry: `DELETE FROM schema_migrations WHERE filename = 'xxx.sql';`
+## Development Environment
 
+For development, migration 006 supersedes 003, 004, and 005. You can safely run 006 to reset your local schema.
+
+## Running Migrations
+
+### Using psql:
+```bash
+psql -U your_username -d your_database -f migration_file.sql
+```
+
+### Using the migration script:
+```bash
+npm run migrate
+```
+
+## Migration File Naming Convention
+
+Migrations follow the pattern: `XXX-description.sql` where:
+- `XXX` is a 3-digit number (001, 002, etc.)
+- `description` is a brief kebab-case description
+- Extension is always `.sql`
+
+## Table Schemas
+
+### fcm_tokens
+Stores Firebase Cloud Messaging device tokens for push notifications.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| user_id | UUID | Reference to users table |
+| token | TEXT | FCM device token (unique) |
+| device_type | VARCHAR(50) | Device type (ios, android, web) |
+| device_name | VARCHAR(255) | Human-readable device name |
+| platform | VARCHAR(50) | Platform identifier |
+| is_active | BOOLEAN | Whether token is active |
+| last_used_at | TIMESTAMP | Last time token was used |
+| created_at | TIMESTAMP | Creation timestamp |
+| updated_at | TIMESTAMP | Last update timestamp |
+
+### notifications
+Stores notification history for all users.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| user_id | UUID | Reference to users table |
+| type | VARCHAR(50) | Notification type |
+| title | VARCHAR(255) | Notification title (English) |
+| title_ar | VARCHAR(255) | Notification title (Arabic) |
+| body | TEXT | Notification body (English) |
+| body_ar | TEXT | Notification body (Arabic) |
+| data | JSONB | Additional JSON data |
+| read_at | TIMESTAMP | When marked as read (NULL if unread) |
+| created_at | TIMESTAMP | Creation timestamp |
+
+## Notification Types
+
+- `expense_created` - New expense submitted for approval
+- `expense_approved` - Expense approved by admin
+- `expense_rejected` - Expense rejected by admin
+- `payment_collected` - Payment collected from tenant
+- `insurance_deposited` - Insurance deposit made
+- `lease_created` - New lease agreement created
+
+## Rollback
+
+Migration 006 cannot be easily rolled back as it drops tables. Always backup production data before running.
+
+## Support
+
+For issues or questions about migrations, contact the development team.

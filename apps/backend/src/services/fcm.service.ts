@@ -1,380 +1,434 @@
 import admin from 'firebase-admin';
 import { DatabaseService } from './database.service';
 
+// Initialize Firebase Admin SDK
+let firebaseInitialized = false;
+
+function initializeFirebase() {
+  if (firebaseInitialized) return;
+
+  try {
+    const projectId = process.env.FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+
+    if (!projectId || !clientEmail || !privateKey) {
+      console.warn('⚠️  Firebase credentials not configured. FCM notifications disabled.');
+      return;
+    }
+
+    admin.initializeApp({
+      credential: admin.credential.cert({
+        projectId,
+        clientEmail,
+        privateKey,
+      }),
+    });
+
+    firebaseInitialized = true;
+    console.log('✅ Firebase Admin SDK initialized successfully');
+  } catch (error) {
+    console.error('❌ Failed to initialize Firebase Admin SDK:', error);
+  }
+}
+
+// Initialize on module load
+initializeFirebase();
+
+export interface NotificationPayload {
+  title: string;
+  title_ar: string;
+  body: string;
+  body_ar: string;
+  type: string;
+  data?: Record<string, any>;
+}
+
+export interface DeviceInfo {
+  device_type?: string;
+  device_name?: string;
+  platform?: string;
+}
+
 export class FCMService {
-  private static initialized = false;
-
-  /**
-   * Initialize Firebase Admin SDK
-   */
-  static initialize(): void {
-    if (this.initialized) {
-      return;
-    }
-
-    try {
-      const projectId = process.env.FIREBASE_PROJECT_ID;
-      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-      let privateKey = process.env.FIREBASE_PRIVATE_KEY;
-
-      if (!projectId || !clientEmail || !privateKey) {
-        console.warn('⚠️ Firebase Admin SDK not initialized: Missing environment variables');
-        return;
-      }
-
-      // Strip surrounding quotes (single or double) that might be added by environment variable handling
-      privateKey = privateKey.trim();
-      if ((privateKey.startsWith('"') && privateKey.endsWith('"')) ||
-          (privateKey.startsWith("'") && privateKey.endsWith("'"))) {
-        privateKey = privateKey.slice(1, -1);
-      }
-
-      // Handle private key formatting for different environments
-      // In Docker/Coolify, newlines might be stored as literal \n or \\n
-      // Also handle base64 encoded keys
-      if (privateKey.startsWith('-----BEGIN')) {
-        // Already formatted PEM, normalize newlines
-        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-        // Ensure consistent newline format
-        privateKey = privateKey.replace(/\n{2,}/g, '\n');
-      } else if (privateKey.includes('\\n')) {
-        // Has escaped newlines
-        privateKey = privateKey.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-      } else {
-        // Might be base64 encoded or single line - try to decode
-        try {
-          const decoded = Buffer.from(privateKey, 'base64').toString('utf-8');
-          if (decoded.includes('BEGIN')) {
-            privateKey = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-          }
-        } catch {
-          // Not base64, assume it's already correct format
-        }
-      }
-
-      // Final normalization: ensure proper newlines
-      privateKey = privateKey.trim();
-
-      // Ensure proper PEM format
-      if (!privateKey.includes('BEGIN PRIVATE KEY') && !privateKey.includes('BEGIN RSA PRIVATE KEY')) {
-        console.error('❌ Invalid private key format: Must be PEM formatted');
-        console.error('❌ Private key preview (first 50 chars):', privateKey.substring(0, 50));
-        return;
-      }
-
-      // Validate PEM structure
-      if (!privateKey.includes('END PRIVATE KEY') && !privateKey.includes('END RSA PRIVATE KEY')) {
-        console.error('❌ Invalid private key format: Missing END marker');
-        return;
-      }
-
-      // Check if Firebase app is already initialized
-      if (admin.apps.length === 0) {
-        admin.initializeApp({
-          credential: admin.credential.cert({
-            projectId,
-            clientEmail,
-            privateKey,
-          }),
-        });
-      }
-
-      this.initialized = true;
-      console.log('✅ Firebase Admin SDK initialized successfully');
-    } catch (error: any) {
-      console.error('❌ Error initializing Firebase Admin SDK:', error);
-      if (error.message) {
-        console.error('❌ Error message:', error.message);
-      }
-      if (error.code) {
-        console.error('❌ Error code:', error.code);
-      }
-      this.initialized = false;
-    }
-  }
-
-  /**
-   * Check if FCM is initialized
-   */
-  static isInitialized(): boolean {
-    return this.initialized && admin.apps.length > 0;
-  }
-
-  /**
-   * Get FCM tokens for users by role
-   */
-  static async getTokensByRole(
-    role: 'admin' | 'collector' | 'owner',
-    excludeUserIds?: string[]
-  ): Promise<string[]> {
-    let query = `
-      SELECT DISTINCT ft.token
-      FROM fcm_tokens ft
-      INNER JOIN users u ON u.id = ft.user_id
-      WHERE u.role = $1 AND u.status = 'active'
-    `;
-    
-    const params: any[] = [role];
-    
-    if (excludeUserIds && excludeUserIds.length > 0) {
-      query += ` AND u.id != ALL($2::uuid[])`;
-      params.push(excludeUserIds);
-    }
-
-    const result = await DatabaseService.query<{ token: string }>(query, params);
-    return result.rows.map(row => row.token);
-  }
-
-  /**
-   * Get FCM tokens for specific user IDs
-   */
-  static async getTokensByUserIds(userIds: string[]): Promise<string[]> {
-    if (userIds.length === 0) return [];
-
-    const query = `
-      SELECT DISTINCT ft.token
-      FROM fcm_tokens ft
-      INNER JOIN users u ON u.id = ft.user_id
-      WHERE ft.user_id = ANY($1::uuid[]) AND u.status = 'active'
-    `;
-
-    const result = await DatabaseService.query<{ token: string }>(query, [userIds]);
-    return result.rows.map(row => row.token);
-  }
-
-  /**
-   * Get FCM tokens for a single user
-   */
-  static async getTokensByUserId(userId: string): Promise<string[]> {
-    const query = `
-      SELECT DISTINCT ft.token
-      FROM fcm_tokens ft
-      INNER JOIN users u ON u.id = ft.user_id
-      WHERE ft.user_id = $1 AND u.status = 'active'
-    `;
-
-    const result = await DatabaseService.query<{ token: string }>(query, [userId]);
-    return result.rows.map(row => row.token);
-  }
-
-  /**
-   * Send notification to users by role
-   */
-  static async sendNotificationToRole(
-    role: 'admin' | 'collector' | 'owner',
-    title: string,
-    body: string,
-    data?: Record<string, string>,
-    excludeUserIds?: string[]
-  ): Promise<void> {
-    if (!this.isInitialized()) {
-      console.warn('⚠️ Firebase Admin SDK not initialized, skipping notification');
-      return;
-    }
-
-    try {
-      const tokens = await this.getTokensByRole(role, excludeUserIds);
-
-      if (tokens.length === 0) {
-        console.log(`ℹ️ No FCM tokens found for role ${role}, skipping notification`);
-        return;
-      }
-
-      await this.sendNotificationToTokens(tokens, title, body, data);
-    } catch (error) {
-      console.error(`❌ Error sending FCM notifications to ${role}:`, error);
-      throw error;
-    }
-  }
-
-  /**
-   * Send notification to specific user IDs
-   */
-  static async sendNotificationToUsers(
-    userIds: string[],
-    title: string,
-    body: string,
-    data?: Record<string, string>
-  ): Promise<void> {
-    if (!this.isInitialized()) {
-      console.warn('⚠️ Firebase Admin SDK not initialized, skipping notification');
-      return;
-    }
-
-    try {
-      const tokens = await this.getTokensByUserIds(userIds);
-
-      if (tokens.length === 0) {
-        console.log(`ℹ️ No FCM tokens found for ${userIds.length} user(s), skipping notification`);
-        return;
-      }
-
-      await this.sendNotificationToTokens(tokens, title, body, data);
-    } catch (error) {
-      console.error('❌ Error sending FCM notifications to users:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Send notification to a single user
-   */
-  static async sendNotificationToUser(
-    userId: string,
-    title: string,
-    body: string,
-    data?: Record<string, string>
-  ): Promise<void> {
-    await this.sendNotificationToUsers([userId], title, body, data);
-  }
-
-  /**
-   * Send notification to all admin users (backward compatibility)
-   */
-  static async sendNotificationToAdmins(
-    title: string,
-    body: string,
-    data?: Record<string, string>,
-    excludeUserIds?: string[]
-  ): Promise<void> {
-    await this.sendNotificationToRole('admin', title, body, data, excludeUserIds);
-  }
-
-  /**
-   * Core method to send notifications to a list of tokens
-   */
-  private static async sendNotificationToTokens(
-    tokens: string[],
-    title: string,
-    body: string,
-    data?: Record<string, string>
-  ): Promise<void> {
-    if (tokens.length === 0) {
-      return;
-    }
-
-      const message: admin.messaging.MulticastMessage = {
-        notification: {
-          title,
-          body,
-        },
-        data: data || {},
-        webpush: {
-          notification: {
-            title,
-            body,
-            icon: '/icon-192x192.png',
-            badge: '/icon-192x192.png',
-          },
-          fcmOptions: {
-            link: data?.url || '/collectors?tab=expenses',
-          },
-        },
-        tokens,
-      };
-
-      const response = await admin.messaging().sendEachForMulticast(message);
-
-      console.log(`✅ Successfully sent notifications: ${response.successCount}/${tokens.length}`);
-      
-      if (response.failureCount > 0) {
-        console.warn(`⚠️ Failed to send ${response.failureCount} notifications`);
-        
-        // Remove invalid tokens
-        const invalidTokens: string[] = [];
-        response.responses.forEach((resp, idx) => {
-          if (!resp.success && resp.error) {
-            if (resp.error.code === 'messaging/invalid-registration-token' ||
-                resp.error.code === 'messaging/registration-token-not-registered') {
-              invalidTokens.push(tokens[idx]);
-            }
-          }
-        });
-
-        if (invalidTokens.length > 0) {
-          await this.removeInvalidTokens(invalidTokens);
-        }
-      }
-  }
-
-  /**
-   * Remove invalid FCM tokens from database
-   */
-  private static async removeInvalidTokens(tokens: string[]): Promise<void> {
-    if (tokens.length === 0) return;
-
-    const query = `DELETE FROM fcm_tokens WHERE token = ANY($1::text[])`;
-    await DatabaseService.query(query, [tokens]);
-    console.log(`🗑️ Removed ${tokens.length} invalid FCM tokens`);
-  }
-
   /**
    * Register FCM token for a user
    */
   static async registerToken(
     userId: string,
     token: string,
-    deviceInfo?: Record<string, any>
+    deviceInfo: DeviceInfo = {}
   ): Promise<void> {
-    console.log('[FCM Service] Registering token:', {
-      userId,
-      tokenPreview: token.substring(0, 20) + '...',
-      tokenLength: token.length,
-      hasDeviceInfo: !!deviceInfo
-    });
-
-    const query = `
-      INSERT INTO fcm_tokens (user_id, token, device_info)
-      VALUES ($1, $2, $3)
-      ON CONFLICT (token) 
-      DO UPDATE SET 
-        user_id = EXCLUDED.user_id,
-        device_info = EXCLUDED.device_info,
-        updated_at = CURRENT_TIMESTAMP
-    `;
-
     try {
-      const result = await DatabaseService.query(query, [
-        userId,
-        token,
-        deviceInfo ? JSON.stringify(deviceInfo) : null,
-      ]);
-      console.log('[FCM Service] ✅ Token registered in database successfully');
-      console.log('[FCM Service] Database result:', result.rowCount, 'row(s) affected');
-    } catch (dbError: any) {
-      console.error('[FCM Service] ❌ Database error registering token:', dbError);
-      console.error('[FCM Service] Error details:', {
-        message: dbError.message,
-        code: dbError.code,
-        detail: dbError.detail
-      });
-      throw dbError;
+      // Check if token already exists
+      const checkQuery = `
+        SELECT id FROM fcm_tokens 
+        WHERE token = $1
+      `;
+      const existing = await DatabaseService.query(checkQuery, [token]);
+
+      if (existing.rows.length > 0) {
+        // Update existing token
+        const updateQuery = `
+          UPDATE fcm_tokens 
+          SET user_id = $1,
+              device_type = $2,
+              device_name = $3,
+              platform = $4,
+              is_active = true,
+              last_used_at = CURRENT_TIMESTAMP,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE token = $5
+        `;
+        await DatabaseService.query(updateQuery, [
+          userId,
+          deviceInfo.device_type || null,
+          deviceInfo.device_name || null,
+          deviceInfo.platform || null,
+          token,
+        ]);
+      } else {
+        // Insert new token
+        const insertQuery = `
+          INSERT INTO fcm_tokens (user_id, token, device_type, device_name, platform)
+          VALUES ($1, $2, $3, $4, $5)
+        `;
+        await DatabaseService.query(insertQuery, [
+          userId,
+          token,
+          deviceInfo.device_type || null,
+          deviceInfo.device_name || null,
+          deviceInfo.platform || null,
+        ]);
+      }
+
+      console.log(`✅ FCM token registered for user ${userId}`);
+    } catch (error) {
+      console.error('Error registering FCM token:', error);
+      throw error;
     }
   }
 
   /**
-   * Remove FCM token
+   * Delete FCM token
    */
-  static async removeToken(token: string): Promise<void> {
-    const query = `DELETE FROM fcm_tokens WHERE token = $1`;
-    await DatabaseService.query(query, [token]);
+  static async deleteToken(token: string): Promise<void> {
+    try {
+      const query = `
+        DELETE FROM fcm_tokens 
+        WHERE token = $1
+      `;
+      await DatabaseService.query(query, [token]);
+      console.log(`✅ FCM token deleted`);
+    } catch (error) {
+      console.error('Error deleting FCM token:', error);
+      throw error;
+    }
   }
 
   /**
-   * Remove all tokens for a user
+   * Get all active tokens for a user
    */
-  static async removeUserTokens(userId: string): Promise<void> {
-    const query = `DELETE FROM fcm_tokens WHERE user_id = $1`;
-    await DatabaseService.query(query, [userId]);
+  static async getUserTokens(userId: string): Promise<string[]> {
+    try {
+      const query = `
+        SELECT token FROM fcm_tokens 
+        WHERE user_id = $1 AND is_active = true
+      `;
+      const result = await DatabaseService.query(query, [userId]);
+      return result.rows.map((row: any) => row.token);
+    } catch (error) {
+      console.error('Error getting user tokens:', error);
+      return [];
+    }
   }
-}
 
-// Initialize on module load (non-blocking)
-// Wrap in try-catch to prevent initialization errors from breaking the server
-try {
-  FCMService.initialize();
-} catch (error) {
-  console.error('Failed to initialize FCM service on module load:', error);
-  // Don't throw - allow server to start even if FCM is not configured
+  /**
+   * Store notification in database
+   */
+  static async storeNotification(
+    userId: string,
+    notification: NotificationPayload
+  ): Promise<string> {
+    try {
+      const query = `
+        INSERT INTO notifications (user_id, type, title, title_ar, body, body_ar, data)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id
+      `;
+      const result = await DatabaseService.query(query, [
+        userId,
+        notification.type,
+        notification.title,
+        notification.title_ar,
+        notification.body,
+        notification.body_ar,
+        JSON.stringify(notification.data || {}),
+      ]);
+      return result.rows[0].id;
+    } catch (error) {
+      console.error('Error storing notification:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send notification to specific user (all devices)
+   */
+  static async sendNotificationToUser(
+    userId: string,
+    notification: NotificationPayload
+  ): Promise<void> {
+    if (!firebaseInitialized) {
+      console.warn('Firebase not initialized. Skipping FCM notification.');
+      // Still store notification in DB
+      await this.storeNotification(userId, notification);
+      return;
+    }
+
+    try {
+      // Store notification in database
+      await this.storeNotification(userId, notification);
+
+      // Get user's active tokens
+      const tokens = await this.getUserTokens(userId);
+
+      if (tokens.length === 0) {
+        console.log(`No active FCM tokens for user ${userId}`);
+        return;
+      }
+
+      // Prepare FCM message
+      const message: admin.messaging.MulticastMessage = {
+        tokens,
+        notification: {
+          title: notification.title_ar, // Default to Arabic
+          body: notification.body_ar,
+        },
+        data: {
+          type: notification.type,
+          title: notification.title,
+          title_ar: notification.title_ar,
+          body: notification.body,
+          body_ar: notification.body_ar,
+          ...notification.data,
+        },
+        webpush: {
+          notification: {
+            icon: '/icon-192x192.png',
+            badge: '/icon-192x192.png',
+            vibrate: [200, 100, 200],
+            requireInteraction: true,
+          },
+        },
+        apns: {
+          payload: {
+            aps: {
+              sound: 'default',
+              badge: 1,
+            },
+          },
+        },
+        android: {
+          notification: {
+            sound: 'default',
+            clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+          },
+        },
+      };
+
+      // Send notification
+      const response = await admin.messaging().sendEachForMulticast(message);
+
+      console.log(`✅ Sent notification to user ${userId}: ${response.successCount}/${tokens.length} devices`);
+
+      // Handle failed tokens
+      if (response.failureCount > 0) {
+        const failedTokens: string[] = [];
+        response.responses.forEach((resp, idx) => {
+          if (!resp.success) {
+            console.error(`Failed to send to token ${idx}:`, resp.error);
+            // Mark token as inactive if it's invalid
+            if (
+              resp.error?.code === 'messaging/invalid-registration-token' ||
+              resp.error?.code === 'messaging/registration-token-not-registered'
+            ) {
+              failedTokens.push(tokens[idx]);
+            }
+          }
+        });
+
+        // Deactivate failed tokens
+        if (failedTokens.length > 0) {
+          await this.deactivateTokens(failedTokens);
+        }
+      }
+    } catch (error) {
+      console.error('Error sending notification to user:', error);
+    }
+  }
+
+  /**
+   * Send notification to all users with a specific role
+   */
+  static async sendNotificationToRole(
+    role: 'admin' | 'collector' | 'owner',
+    notification: NotificationPayload
+  ): Promise<void> {
+    try {
+      // Get all users with specified role
+      const query = `
+        SELECT id FROM users 
+        WHERE role = $1 AND status = 'active'
+      `;
+      const result = await DatabaseService.query(query, [role]);
+
+      // Send to each user
+      const promises = result.rows.map((row: any) =>
+        this.sendNotificationToUser(row.id, notification)
+      );
+
+      await Promise.all(promises);
+      console.log(`✅ Sent notification to all ${role}s (${result.rows.length} users)`);
+    } catch (error) {
+      console.error(`Error sending notification to role ${role}:`, error);
+    }
+  }
+
+  /**
+   * Send notification to building owners
+   */
+  static async sendNotificationToOwners(
+    buildingId: string,
+    notification: NotificationPayload
+  ): Promise<void> {
+    try {
+      // Get all owners of the building
+      const query = `
+        SELECT DISTINCT u.id 
+        FROM users u
+        INNER JOIN building_owners bo ON bo.owner_id = u.id
+        WHERE bo.building_id = $1 AND u.status = 'active'
+      `;
+      const result = await DatabaseService.query(query, [buildingId]);
+
+      if (result.rows.length === 0) {
+        console.log(`No owners found for building ${buildingId}`);
+        return;
+      }
+
+      // Send to each owner
+      const promises = result.rows.map((row: any) =>
+        this.sendNotificationToUser(row.id, notification)
+      );
+
+      await Promise.all(promises);
+      console.log(`✅ Sent notification to building owners (${result.rows.length} users)`);
+    } catch (error) {
+      console.error('Error sending notification to building owners:', error);
+    }
+  }
+
+  /**
+   * Deactivate invalid tokens
+   */
+  static async deactivateTokens(tokens: string[]): Promise<void> {
+    if (tokens.length === 0) return;
+
+    try {
+      const query = `
+        UPDATE fcm_tokens 
+        SET is_active = false, updated_at = CURRENT_TIMESTAMP
+        WHERE token = ANY($1)
+      `;
+      await DatabaseService.query(query, [tokens]);
+      console.log(`✅ Deactivated ${tokens.length} invalid tokens`);
+    } catch (error) {
+      console.error('Error deactivating tokens:', error);
+    }
+  }
+
+  /**
+   * Get user notifications with pagination
+   */
+  static async getUserNotifications(
+    userId: string,
+    limit: number = 50,
+    offset: number = 0,
+    unreadOnly: boolean = false
+  ): Promise<any[]> {
+    try {
+      let query = `
+        SELECT * FROM notifications 
+        WHERE user_id = $1
+      `;
+
+      const params: any[] = [userId];
+
+      if (unreadOnly) {
+        query += ` AND read_at IS NULL`;
+      }
+
+      query += ` ORDER BY created_at DESC LIMIT $2 OFFSET $3`;
+      params.push(limit, offset);
+
+      const result = await DatabaseService.query(query, params);
+      return result.rows;
+    } catch (error) {
+      console.error('Error getting user notifications:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get unread notification count
+   */
+  static async getUnreadCount(userId: string): Promise<number> {
+    try {
+      const query = `
+        SELECT COUNT(*) as count FROM notifications 
+        WHERE user_id = $1 AND read_at IS NULL
+      `;
+      const result = await DatabaseService.query(query, [userId]);
+      return parseInt(result.rows[0].count || '0', 10);
+    } catch (error) {
+      console.error('Error getting unread count:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Mark notification as read
+   */
+  static async markAsRead(notificationId: string, userId: string): Promise<void> {
+    try {
+      const query = `
+        UPDATE notifications 
+        SET read_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND user_id = $2 AND read_at IS NULL
+      `;
+      await DatabaseService.query(query, [notificationId, userId]);
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Mark all notifications as read
+   */
+  static async markAllAsRead(userId: string): Promise<void> {
+    try {
+      const query = `
+        UPDATE notifications 
+        SET read_at = CURRENT_TIMESTAMP
+        WHERE user_id = $1 AND read_at IS NULL
+      `;
+      await DatabaseService.query(query, [userId]);
+    } catch (error) {
+      console.error('Error marking all notifications as read:', error);
+      throw error;
+    }
+  }
 }
 

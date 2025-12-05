@@ -2,6 +2,7 @@ import { DatabaseService } from './database.service';
 import { ContractService } from './contract.service';
 import { WhatsAppService } from './whatsapp.service';
 import { InsuranceService } from './insurance.service';
+import { FCMService } from './fcm.service';
 import { emitSocketEvent } from '../utils/socket';
 import {
   Renter,
@@ -399,6 +400,45 @@ export class RenterService {
     } catch (error) {
       console.error('Error syncing insurance from lease:', error);
       // Don't fail the lease creation if insurance sync fails
+    }
+
+    // Send FCM notification to building owners (non-blocking)
+    try {
+      const unitQuery = `
+        SELECT u.building_id, u.unit_number, b.name_ar as building_name_ar
+        FROM units u
+        JOIN buildings b ON b.id = u.building_id
+        WHERE u.id = $1
+      `;
+      const unitResult = await DatabaseService.query(unitQuery, [data.unit_id]);
+      
+      if (unitResult.rows.length > 0) {
+        const unit = unitResult.rows[0];
+        const formattedRent = new Intl.NumberFormat('ar-IQ', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(parseFloat(newLease.rent_amount.toString()));
+
+        await FCMService.sendNotificationToOwners(unit.building_id, {
+          type: 'lease_created',
+          title: 'New Lease',
+          title_ar: 'عقد إيجار جديد',
+          body: `${unit.building_name_ar} - ${unit.unit_number}: ${formattedRent} دينار/${newLease.rent_type_ar}`,
+          body_ar: `${unit.building_name_ar} - ${unit.unit_number}: ${formattedRent} دينار/${newLease.rent_type_ar}`,
+          data: {
+            lease_id: newLease.id,
+            unit_id: data.unit_id,
+            unit_number: unit.unit_number,
+            building_id: unit.building_id,
+            building_name: unit.building_name_ar,
+            amount: newLease.rent_amount.toString(),
+            rent_type: newLease.rent_type_ar,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('Error sending FCM notification for new lease:', error);
+      // Don't fail the lease creation if FCM fails
     }
 
     return newLease;

@@ -54,22 +54,22 @@ export default function RootLayout({
         <QueryProvider>
           <FCMProvider>
             {children}
+            <Toaster 
+              position="top-center"
+              dir="rtl"
+              theme="system"
+              toastOptions={{
+                style: {
+                  fontFamily: 'var(--font-changa), system-ui, sans-serif',
+                },
+                className: 'rtl:text-right',
+              }}
+              richColors
+              closeButton
+            />
+            <InstallPrompt />
+            <ServiceWorkerRegistration />
           </FCMProvider>
-          <Toaster 
-            position="top-center"
-            dir="rtl"
-            theme="system"
-            toastOptions={{
-              style: {
-                fontFamily: 'var(--font-changa), system-ui, sans-serif',
-              },
-              className: 'rtl:text-right',
-            }}
-            richColors
-            closeButton
-          />
-          <InstallPrompt />
-          <ServiceWorkerRegistration />
         </QueryProvider>
       </body>
     </html>

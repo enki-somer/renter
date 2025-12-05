@@ -89,55 +89,50 @@ export class ExpenseService {
       created_at: expense.created_at,
     });
 
-    // Send FCM notification to admin users
+    // Send FCM notification to all admins with detailed information
+    const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(expense.amount);
+
+    console.log('📤 Sending FCM notification to admins for expense:', expense.id);
     try {
-      // Get collector name and building name for notification
-      const collectorQuery = `SELECT name FROM users WHERE id = $1`;
-      const collectorResult = await DatabaseService.query<{ name: string }>(collectorQuery, [collectorId]);
-      const collectorName = collectorResult.rows[0]?.name || 'غير محدد';
+      // Get collector and building details
+      const detailsQuery = `
+        SELECT 
+          u.name as collector_name,
+          b.name_ar as building_name,
+          b.id as building_id
+        FROM users u
+        LEFT JOIN collector_buildings cb ON cb.collector_id = u.id
+        LEFT JOIN buildings b ON b.id = cb.building_id
+        WHERE u.id = $1 AND (cb.building_id = $2 OR $2 IS NULL)
+        LIMIT 1
+      `;
+      const detailsResult = await DatabaseService.query(detailsQuery, [collectorId, buildingId]);
+      const details = detailsResult.rows[0] || {};
 
-      let buildingName = null;
-      if (buildingId) {
-        const buildingQuery = `SELECT name_ar FROM buildings WHERE id = $1`;
-        const buildingResult = await DatabaseService.query<{ name_ar: string }>(buildingQuery, [buildingId]);
-        buildingName = buildingResult.rows[0]?.name_ar || null;
-      }
+      const collectorName = details.collector_name || 'محصل';
+      const buildingName = details.building_name || (buildingId ? 'مبنى غير محدد' : 'غير مرتبط بمبنى');
 
-      // Format amount with Arabic number formatting
-      const formattedAmount = amount.toLocaleString('ar-EG', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
+      await FCMService.sendNotificationToRole('admin', {
+        type: 'expense_created',
+        title: 'New Expense Submitted',
+        title_ar: 'مصروف جديد مقدم للموافقة',
+        body: `${collectorName} - ${buildingName}: ${formattedAmount} IQD`,
+        body_ar: `${collectorName} - ${buildingName}: ${formattedAmount} دينار`,
+        data: {
+          expense_id: expense.id,
+          collector_id: expense.collector_id,
+          collector_name: collectorName,
+          building_id: expense.building_id || '',
+          building_name: buildingName,
+          amount: expense.amount.toString(),
+        },
       });
-
-      // Create Arabic notification text
-      let bodyAr = `مصروف جديد بقيمة ${formattedAmount} دينار من المحصل ${collectorName}`;
-      if (buildingName) {
-        bodyAr = `مصروف جديد بقيمة ${formattedAmount} دينار من المحصل ${collectorName} - مبنى ${buildingName}`;
-      }
-
-      const title = 'مصروف جديد يحتاج موافقة';
-      const body = bodyAr;
-      const data = {
-        type: 'expense_pending',
-        expenseId: expense.id,
-        collectorId: expense.collector_id,
-        amount: amount.toString(),
-        url: '/collectors',
-      };
-
-      // Exclude the collector from receiving notification if they are also an admin
-      // Check if collector has admin role
-      const collectorRoleQuery = `SELECT role FROM users WHERE id = $1`;
-      const collectorRoleResult = await DatabaseService.query<{ role: string }>(collectorRoleQuery, [collectorId]);
-      const collectorRole = collectorRoleResult.rows[0]?.role;
-      
-      // If collector is an admin, exclude them from the notification
-      const excludeUserIds = collectorRole === 'admin' ? [collectorId] : undefined;
-      
-      await FCMService.sendNotificationToAdmins(title, body, data, excludeUserIds);
+      console.log('✅ FCM notification sent to admins successfully');
     } catch (error) {
-      // Don't fail expense creation if notification fails
-      console.error('Error sending FCM notification:', error);
+      console.error('❌ Error sending FCM notification:', error);
     }
 
     return expense;
@@ -245,7 +240,66 @@ export class ExpenseService {
       throw new Error('Expense receipt not found');
     }
 
-    return result.rows[0];
+    const expense = result.rows[0];
+
+    // Send FCM notification to collector with details
+    const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(expense.amount);
+
+    // Get building details
+    const buildingQuery = `
+      SELECT name_ar FROM buildings WHERE id = $1
+    `;
+    const buildingResult = expense.building_id 
+      ? await DatabaseService.query(buildingQuery, [expense.building_id])
+      : null;
+    const buildingName = buildingResult?.rows[0]?.name_ar || 'غير مرتبط بمبنى';
+
+    await FCMService.sendNotificationToUser(expense.collector_id, {
+      type: status === 'approved' ? 'expense_approved' : 'expense_rejected',
+      title: status === 'approved' ? 'Expense Approved' : 'Expense Rejected',
+      title_ar: status === 'approved' ? 'تم الموافقة على المصروف' : 'تم رفض المصروف',
+      body: status === 'approved' 
+        ? `${buildingName}: ${formattedAmount} IQD approved`
+        : `${buildingName}: ${formattedAmount} IQD rejected`,
+      body_ar: status === 'approved'
+        ? `${buildingName}: ${formattedAmount} دينار - تم الموافقة`
+        : `${buildingName}: ${formattedAmount} دينار - تم الرفض`,
+      data: {
+        expense_id: expense.id,
+        building_id: expense.building_id || '',
+        building_name: buildingName,
+        amount: expense.amount.toString(),
+        review_notes: reviewNotes || '',
+      },
+    });
+
+    // If approved, notify building owners
+    if (status === 'approved' && expense.building_id) {
+      // Get collector name
+      const collectorQuery = `SELECT name FROM users WHERE id = $1`;
+      const collectorResult = await DatabaseService.query(collectorQuery, [expense.collector_id]);
+      const collectorName = collectorResult.rows[0]?.name || 'محصل';
+
+      await FCMService.sendNotificationToOwners(expense.building_id, {
+        type: 'expense_approved',
+        title: 'Expense Approved',
+        title_ar: 'مصروف معتمد',
+        body: `${collectorName} - ${buildingName}: ${formattedAmount} IQD`,
+        body_ar: `${collectorName} - ${buildingName}: ${formattedAmount} دينار`,
+        data: {
+          expense_id: expense.id,
+          building_id: expense.building_id,
+          building_name: buildingName,
+          collector_name: collectorName,
+          amount: expense.amount.toString(),
+        },
+      });
+    }
+
+    return expense;
   }
 
   /**

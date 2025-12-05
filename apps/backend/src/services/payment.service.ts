@@ -3,6 +3,7 @@ import { WhatsAppService } from './whatsapp.service';
 import { InsuranceService } from './insurance.service';
 import { Lease } from '../types';
 import { emitSocketEvent } from '../utils/socket';
+import { FCMService } from './fcm.service';
 
 export interface PaymentRecord {
   id: string;
@@ -642,6 +643,50 @@ export class PaymentService {
             status: updatedPayment.status,
             status_ar: updatedPayment.status_ar,
           });
+
+          // Send FCM notifications
+          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }).format(parseFloat(amount.toString()));
+
+          // Notify admin with detailed information
+          await FCMService.sendNotificationToRole('admin', {
+            type: 'payment_collected',
+            title: 'Payment Collected',
+            title_ar: 'تحصيل جديد',
+            body: `${collectorName} - ${renterInfo.building_name_ar} - ${renterInfo.unit_number}: ${formattedAmount} IQD`,
+            body_ar: `${collectorName} - ${renterInfo.building_name_ar} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
+            data: {
+              payment_id: updatedPayment.id,
+              lease_id: leaseId,
+              building_id: renterInfo.building_id,
+              building_name: renterInfo.building_name_ar,
+              unit_number: renterInfo.unit_number,
+              collector_name: collectorName,
+              amount: amount.toString(),
+            },
+          });
+
+          // Notify building owners with detailed information
+          if (renterInfo.building_id) {
+            await FCMService.sendNotificationToOwners(renterInfo.building_id, {
+              type: 'payment_collected',
+              title: 'Payment Collected',
+              title_ar: 'تحصيل جديد',
+              body: `${collectorName} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
+              body_ar: `${collectorName} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
+              data: {
+                payment_id: updatedPayment.id,
+                lease_id: leaseId,
+                building_id: renterInfo.building_id,
+                building_name: renterInfo.building_name_ar,
+                unit_number: renterInfo.unit_number,
+                collector_name: collectorName,
+                amount: amount.toString(),
+              },
+            });
+          }
         }
       } catch (error) {
         console.error('Error sending WhatsApp receipt message:', error);
@@ -1077,6 +1122,47 @@ export class PaymentService {
             advance_period_months: periodMonths,
             future_payments_count: futurePayments.length,
           });
+
+          // Send FCM notifications for advance payment
+          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }).format(parseFloat(totalAmount.toString()));
+
+          // Notify admin
+          await FCMService.sendNotificationToRole('admin', {
+            type: 'payment_collected',
+            title: 'Advance Payment Collected',
+            title_ar: 'تم تحصيل دفعة مقدمة',
+            body: `${formattedAmount} IQD advance payment for ${periodMonths} months from ${renterInfo.unit_number}`,
+            body_ar: `تم تحصيل دفعة مقدمة ${formattedAmount} دينار لـ ${periodMonths} أشهر من ${renterInfo.unit_number}`,
+            data: {
+              payment_id: advancePayment.id,
+              lease_id: leaseId,
+              building_id: renterInfo.building_id,
+              amount: totalAmount.toString(),
+              is_advance: 'true',
+              period_months: periodMonths.toString(),
+            },
+          });
+
+          // Notify building owners
+          if (renterInfo.building_id) {
+            await FCMService.sendNotificationToOwners(renterInfo.building_id, {
+              type: 'payment_collected',
+              title: 'Advance Payment Collected',
+              title_ar: 'تم تحصيل دفعة مقدمة',
+              body: `${formattedAmount} IQD advance payment for ${periodMonths} months from ${renterInfo.unit_number}`,
+              body_ar: `دفعة مقدمة ${formattedAmount} دينار لـ ${periodMonths} أشهر من ${renterInfo.unit_number}`,
+              data: {
+                payment_id: advancePayment.id,
+                lease_id: leaseId,
+                building_id: renterInfo.building_id,
+                amount: totalAmount.toString(),
+                is_advance: 'true',
+              },
+            });
+          }
         }
       } catch (error) {
         console.error('Error sending WhatsApp receipt message for advance payment:', error);

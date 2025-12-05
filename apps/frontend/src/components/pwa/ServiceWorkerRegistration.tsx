@@ -8,8 +8,60 @@ export default function ServiceWorkerRegistration() {
       return;
     }
 
-    // Simplified: Let Firebase SDK handle firebase-messaging-sw.js registration
-    // This component only monitors existing service workers
+    // Register Firebase Messaging Service Worker
+    const registerFirebaseMessagingSW = async () => {
+      try {
+        // First, unregister any existing service workers to avoid conflicts
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        for (const registration of registrations) {
+          if (registration.active?.scriptURL.includes('firebase-messaging-sw')) {
+            console.log('[FCM ServiceWorker] Found existing Firebase SW, updating...');
+            await registration.update();
+          }
+        }
+
+        // Register the Firebase messaging service worker
+        const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+          scope: '/',
+          updateViaCache: 'none'
+        });
+        
+        console.log('[FCM ServiceWorker] Firebase messaging service worker registered:', {
+          scope: registration.scope,
+          active: !!registration.active,
+          installing: !!registration.installing,
+          waiting: !!registration.waiting
+        });
+
+        // Wait for service worker to become active
+        if (registration.installing) {
+          console.log('[FCM ServiceWorker] Service worker installing...');
+          registration.installing.addEventListener('statechange', (e: Event) => {
+            const target = e.target as ServiceWorker;
+            console.log('[FCM ServiceWorker] State changed:', target.state);
+            if (target.state === 'activated') {
+              console.log('[FCM ServiceWorker] Service worker activated!');
+            }
+          });
+        } else if (registration.waiting) {
+          console.log('[FCM ServiceWorker] Service worker waiting...');
+          // Skip waiting to activate immediately
+          registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        } else if (registration.active) {
+          console.log('[FCM ServiceWorker] Service worker already active!');
+        }
+
+        // Ensure the service worker is ready
+        await navigator.serviceWorker.ready;
+        console.log('[FCM ServiceWorker] Service worker ready for use');
+
+        return registration;
+      } catch (error) {
+        console.error('[FCM ServiceWorker] Registration failed:', error);
+      }
+    };
+
+    // Monitor existing service workers
     const monitorServiceWorker = () => {
       // Check if service worker is already controlling the page
       if (navigator.serviceWorker.controller) {
@@ -27,17 +79,16 @@ export default function ServiceWorkerRegistration() {
           });
         }
       });
+
+      // Register Firebase messaging service worker immediately
+      registerFirebaseMessagingSW();
     };
 
-    // Wait for page load before monitoring
-    if (document.readyState === 'complete') {
-      monitorServiceWorker();
-    } else {
-      window.addEventListener('load', monitorServiceWorker);
-    }
+    // Register as early as possible - don't wait for load event
+    monitorServiceWorker();
 
     return () => {
-      window.removeEventListener('load', monitorServiceWorker);
+      // Cleanup if needed
     };
   }, []);
 
