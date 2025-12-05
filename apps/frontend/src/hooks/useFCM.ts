@@ -162,14 +162,26 @@ export function useFCM(): UseFCMReturn {
             }
           }
 
-          // Ensure service worker is ready
+          // Ensure service worker is ready (with timeout to prevent hanging)
           if (serviceWorkerRegistration) {
-            await serviceWorkerRegistration.update();
-            await navigator.serviceWorker.ready;
-            console.log('[FCM] Service worker is ready:', {
-              scope: serviceWorkerRegistration.scope,
-              origin: window.location.origin
-            });
+            try {
+              await Promise.race([
+                Promise.all([
+                  serviceWorkerRegistration.update(),
+                  navigator.serviceWorker.ready
+                ]),
+                new Promise((_, reject) => 
+                  setTimeout(() => reject(new Error('Service worker ready timeout')), 5000)
+                )
+              ]);
+              console.log('[FCM] Service worker is ready:', {
+                scope: serviceWorkerRegistration.scope,
+                origin: window.location.origin
+              });
+            } catch (readyError) {
+              console.warn('[FCM] Service worker ready check timed out, but continuing:', readyError);
+              // Continue anyway - getToken might still work
+            }
           }
         } catch (swError) {
           console.error('[FCM] ❌ Error with service worker:', swError);
@@ -187,38 +199,56 @@ export function useFCM(): UseFCMReturn {
           scope: serviceWorkerRegistration.scope,
           origin: window.location.origin
         });
+      } else {
+        console.log('[FCM] No service worker registration, using default (Firebase will handle)');
       }
 
       console.log('[FCM] Requesting FCM token...');
-      const currentToken = await getToken(messaging, tokenOptions);
+      let currentToken: string | null = null;
+      
+      try {
+        currentToken = await getToken(messaging, tokenOptions);
+      } catch (tokenError) {
+        console.warn('[FCM] First token retrieval attempt failed:', tokenError);
+        // If service worker registration failed, try without it
+        if (!serviceWorkerRegistration) {
+          console.log('[FCM] Retrying token retrieval without service worker registration...');
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          try {
+            currentToken = await getToken(messaging, { vapidKey });
+          } catch (retryError) {
+            console.error('[FCM] Retry without service worker also failed:', retryError);
+          }
+        }
+      }
       
       if (currentToken) {
-        console.log('[FCM] ✅ Token retrieved successfully');
+        console.log('[FCM] ✅ Token retrieved successfully:', currentToken.substring(0, 20) + '...');
         setToken(currentToken);
         return currentToken;
       } else {
-        console.log('[FCM] No registration token available - permission may not be granted');
+        console.warn('[FCM] No registration token available - permission may not be granted or service worker issue');
         return null;
       }
     } catch (error) {
       console.error('[FCM] ❌ Error retrieving token:', error);
       
-      // If error is about service worker, try again after a delay
-      if (error instanceof Error && (error.message.includes('Service Worker') || error.message.includes('messaging') || error.name === 'AbortError')) {
-        console.log('[FCM] Retrying token retrieval after delay...');
+      // Final retry attempt without service worker
+      if (error instanceof Error) {
+        console.log('[FCM] Final retry attempt without service worker...');
         await new Promise(resolve => setTimeout(resolve, 2000));
         try {
           const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
           if (vapidKey && Notification.permission === 'granted') {
             const retryToken = await getToken(messaging, { vapidKey });
             if (retryToken) {
-              console.log('[FCM] ✅ Token retrieved on retry');
+              console.log('[FCM] ✅ Token retrieved on final retry');
               setToken(retryToken);
               return retryToken;
             }
           }
         } catch (retryError) {
-          console.error('[FCM] ❌ Retry failed:', retryError);
+          console.error('[FCM] ❌ Final retry failed:', retryError);
         }
       }
       return null;

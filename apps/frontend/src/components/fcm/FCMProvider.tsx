@@ -169,27 +169,8 @@ export default function FCMProvider({ children }: { children: React.ReactNode })
         try {
           const granted = await requestPermission();
           if (granted) {
-            console.log('[FCM Provider] Permission granted, ensuring service worker is ready...');
-            
-            // Ensure service worker is ready before registering token
-            if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-              try {
-                // Wait for service worker with longer timeout since user just granted permission
-                await Promise.race([
-                  navigator.serviceWorker.ready,
-                  new Promise((_, reject) => 
-                    setTimeout(() => reject(new Error('Service worker timeout')), 10000)
-                  )
-                ]);
-                console.log('[FCM Provider] Service worker ready after permission grant');
-              } catch (swError) {
-                console.warn('[FCM Provider] Service worker not ready, but proceeding:', swError);
-                // Continue anyway - useFCM hook will handle registration
-              }
-            }
-            
-            // Add delay to ensure service worker is ready
-            await new Promise(resolve => setTimeout(resolve, 1500));
+            console.log('[FCM Provider] Permission granted, registering token...');
+            // Register token - useFCM hook will handle service worker registration
             await registerToken();
             localStorage.removeItem('fcm_permission_denied');
             console.log('[FCM Provider] ✅ FCM initialized successfully');
