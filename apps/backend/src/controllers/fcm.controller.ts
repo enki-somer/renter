@@ -9,7 +9,10 @@ export class FCMController {
    */
   static async registerToken(req: Request, res: Response) {
     try {
+      console.log('[FCM Controller] Token registration request received');
+      
       if (!req.user) {
+        console.warn('[FCM Controller] ❌ Not authenticated');
         const response: ApiResponse = {
           success: false,
           message: 'Not authenticated',
@@ -19,9 +22,16 @@ export class FCMController {
         return res.status(401).json(response);
       }
 
+      console.log('[FCM Controller] User authenticated:', {
+        userId: req.user.id,
+        role: req.user.role,
+        email_or_phone: req.user.email_or_phone
+      });
+
       const { token, device_info } = req.body;
 
       if (!token || typeof token !== 'string') {
+        console.warn('[FCM Controller] ❌ Invalid token:', { token: token ? 'provided but invalid type' : 'missing' });
         const response: ApiResponse = {
           success: false,
           message: 'FCM token is required',
@@ -31,8 +41,14 @@ export class FCMController {
         return res.status(400).json(response);
       }
 
+      console.log('[FCM Controller] Registering token for user:', req.user.id);
+      console.log('[FCM Controller] Token preview:', token.substring(0, 20) + '...');
+      console.log('[FCM Controller] Device info:', device_info);
+
       // Allow all authenticated users to register tokens (admin, collector, owner)
       await FCMService.registerToken(req.user.id, token, device_info);
+
+      console.log('[FCM Controller] ✅ Token registered successfully for user:', req.user.id);
 
       const response: ApiResponse = {
         success: true,
@@ -43,7 +59,8 @@ export class FCMController {
 
       res.status(200).json(response);
     } catch (error: any) {
-      console.error('Error registering FCM token:', error);
+      console.error('[FCM Controller] ❌ Error registering FCM token:', error);
+      console.error('[FCM Controller] Error stack:', error.stack);
       
       const response: ApiResponse = {
         success: false,

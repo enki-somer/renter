@@ -102,18 +102,25 @@ export function useFCM(): UseFCMReturn {
 
     try {
       const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+      console.log('[FCM] VAPID key check:', vapidKey ? `Found (${vapidKey.substring(0, 10)}...)` : 'MISSING');
+      
       if (!vapidKey) {
-        console.warn('[FCM] VAPID key not configured');
+        console.error('[FCM] ❌ VAPID key not configured! Check NEXT_PUBLIC_FIREBASE_VAPID_KEY environment variable');
         return null;
       }
 
       // Check notification permission first
-      if (Notification.permission !== 'granted') {
-        console.warn('[FCM] Notification permission not granted:', Notification.permission);
+      const currentPermission = Notification.permission;
+      console.log('[FCM] Notification permission:', currentPermission);
+      
+      if (currentPermission !== 'granted') {
+        console.warn('[FCM] Notification permission not granted:', currentPermission);
         return null;
       }
 
       console.log('[FCM] Starting token retrieval...');
+      console.log('[FCM] Messaging available:', !!messaging);
+      console.log('[FCM] Is supported:', isSupported);
 
       // Get or register service worker for FCM
       let serviceWorkerRegistration: ServiceWorkerRegistration | null = null;
@@ -203,31 +210,54 @@ export function useFCM(): UseFCMReturn {
         console.log('[FCM] No service worker registration, using default (Firebase will handle)');
       }
 
-      console.log('[FCM] Requesting FCM token...');
+      console.log('[FCM] Requesting FCM token with options:', {
+        hasVapidKey: !!tokenOptions.vapidKey,
+        hasServiceWorker: !!tokenOptions.serviceWorkerRegistration
+      });
+      
       let currentToken: string | null = null;
       
       try {
+        console.log('[FCM] Calling getToken()...');
         currentToken = await getToken(messaging, tokenOptions);
-      } catch (tokenError) {
-        console.warn('[FCM] First token retrieval attempt failed:', tokenError);
+        console.log('[FCM] getToken() returned:', currentToken ? 'Token received' : 'null');
+      } catch (tokenError: any) {
+        console.error('[FCM] ❌ First token retrieval attempt failed:', tokenError);
+        console.error('[FCM] Error details:', {
+          name: tokenError?.name,
+          message: tokenError?.message,
+          code: tokenError?.code
+        });
+        
         // If service worker registration failed, try without it
         if (!serviceWorkerRegistration) {
           console.log('[FCM] Retrying token retrieval without service worker registration...');
           await new Promise(resolve => setTimeout(resolve, 1000));
           try {
+            console.log('[FCM] Retry attempt - calling getToken() without service worker...');
             currentToken = await getToken(messaging, { vapidKey });
-          } catch (retryError) {
-            console.error('[FCM] Retry without service worker also failed:', retryError);
+            console.log('[FCM] Retry getToken() returned:', currentToken ? 'Token received' : 'null');
+          } catch (retryError: any) {
+            console.error('[FCM] ❌ Retry without service worker also failed:', retryError);
+            console.error('[FCM] Retry error details:', {
+              name: retryError?.name,
+              message: retryError?.message,
+              code: retryError?.code
+            });
           }
         }
       }
       
       if (currentToken) {
         console.log('[FCM] ✅ Token retrieved successfully:', currentToken.substring(0, 20) + '...');
+        console.log('[FCM] Full token length:', currentToken.length);
         setToken(currentToken);
         return currentToken;
       } else {
-        console.warn('[FCM] No registration token available - permission may not be granted or service worker issue');
+        console.warn('[FCM] ⚠️ No registration token available');
+        console.warn('[FCM] Permission status:', Notification.permission);
+        console.warn('[FCM] Messaging available:', !!messaging);
+        console.warn('[FCM] Service worker registration:', serviceWorkerRegistration ? 'exists' : 'none');
         return null;
       }
     } catch (error) {
@@ -281,6 +311,9 @@ export function useFCM(): UseFCMReturn {
 
     try {
       console.log('[FCM] Registering token with backend...');
+      console.log('[FCM] Token to register (first 20 chars):', tokenToRegister.substring(0, 20) + '...');
+      console.log('[FCM] Token length:', tokenToRegister.length);
+      
       const deviceInfo = {
         userAgent: navigator.userAgent,
         platform: navigator.platform,
@@ -288,6 +321,7 @@ export function useFCM(): UseFCMReturn {
         timestamp: new Date().toISOString(),
       };
 
+      console.log('[FCM] Making request to /api/fcm/register...');
       const response = await fetch('/api/fcm/register', {
         method: 'POST',
         headers: {
@@ -300,14 +334,28 @@ export function useFCM(): UseFCMReturn {
         }),
       });
 
+      console.log('[FCM] Response status:', response.status, response.statusText);
+
       if (!response.ok) {
         const errorText = await response.text();
+        console.error('[FCM] ❌ Registration failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorText
+        });
         throw new Error(`Failed to register FCM token: ${response.status} ${errorText}`);
       }
 
-      console.log('[FCM] ✅ Token registered successfully with backend');
+      const responseData = await response.json();
+      console.log('[FCM] ✅ Token registered successfully with backend:', responseData);
     } catch (error) {
       console.error('[FCM] ❌ Error registering FCM token:', error);
+      if (error instanceof Error) {
+        console.error('[FCM] Error details:', {
+          message: error.message,
+          stack: error.stack
+        });
+      }
     }
   }, [token, getFCMToken]);
 

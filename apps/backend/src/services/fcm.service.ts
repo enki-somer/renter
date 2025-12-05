@@ -316,6 +316,13 @@ export class FCMService {
     token: string,
     deviceInfo?: Record<string, any>
   ): Promise<void> {
+    console.log('[FCM Service] Registering token:', {
+      userId,
+      tokenPreview: token.substring(0, 20) + '...',
+      tokenLength: token.length,
+      hasDeviceInfo: !!deviceInfo
+    });
+
     const query = `
       INSERT INTO fcm_tokens (user_id, token, device_info)
       VALUES ($1, $2, $3)
@@ -326,11 +333,23 @@ export class FCMService {
         updated_at = CURRENT_TIMESTAMP
     `;
 
-    await DatabaseService.query(query, [
-      userId,
-      token,
-      deviceInfo ? JSON.stringify(deviceInfo) : null,
-    ]);
+    try {
+      const result = await DatabaseService.query(query, [
+        userId,
+        token,
+        deviceInfo ? JSON.stringify(deviceInfo) : null,
+      ]);
+      console.log('[FCM Service] ✅ Token registered in database successfully');
+      console.log('[FCM Service] Database result:', result.rowCount, 'row(s) affected');
+    } catch (dbError: any) {
+      console.error('[FCM Service] ❌ Database error registering token:', dbError);
+      console.error('[FCM Service] Error details:', {
+        message: dbError.message,
+        code: dbError.code,
+        detail: dbError.detail
+      });
+      throw dbError;
+    }
   }
 
   /**
