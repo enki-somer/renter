@@ -289,15 +289,18 @@ export class InsuranceService {
         SELECT 
           b.name_ar as building_name_ar,
           u.unit_number,
-          u.unit_display_name
+          u.unit_display_name,
+          f.floor_number
         FROM buildings b
         INNER JOIN units u ON u.building_id = b.id
+        INNER JOIN floors f ON u.floor_id = f.id
         WHERE u.id = $1
       `;
       const detailsResult = await client.query<{
         building_name_ar: string;
         unit_number: string;
         unit_display_name?: string;
+        floor_number: number;
       }>(detailsQuery, [insurance.unit_id]);
 
       const details = detailsResult.rows[0];
@@ -395,6 +398,7 @@ export class InsuranceService {
                   building_id: insurance.building_id,
                   building_name: details.building_name_ar,
                   unit_number: details.unit_number,
+                  floor_number: details.floor_number?.toString(),
                   owner_id: request.owner_id,
                   owner_name: ownerName,
                   amount: insurance.insurance_amount.toString(),
@@ -413,6 +417,7 @@ export class InsuranceService {
                   building_id: insurance.building_id,
                   building_name: details.building_name_ar,
                   unit_number: details.unit_number,
+                  floor_number: details.floor_number?.toString(),
                   owner_id: request.owner_id,
                   owner_name: ownerName,
                   amount: insurance.insurance_amount.toString(),

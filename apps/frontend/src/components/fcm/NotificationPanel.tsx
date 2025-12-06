@@ -200,12 +200,14 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
         return { label: 'إيجار', color: 'bg-blue-500/90' };
+      case 'insurance_collected':
+        return { label: 'تحصيل تأمين', color: 'bg-teal-500/90' };
       case 'insurance_deposited':
-        return { label: 'تأمين', color: 'bg-emerald-500/90' };
+        return { label: 'إيداع تأمين', color: 'bg-emerald-500/90' };
       case 'lease_created':
         return { label: 'عقد', color: 'bg-purple-500/90' };
       default:
-        return { label: 'وديعة', color: 'bg-gray-500/90' };
+        return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
   };
 
@@ -216,8 +218,71 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     // Main action based on type
     if (notification.type === 'payment_collected') {
       parts.push('تم تحصيل إيجار');
+    } else if (notification.type === 'insurance_collected') {
+      // Insurance collection from renter by collector
+      if (data.renter_name) {
+        parts.push(`تم تحصيل تأمين من المؤجر ${data.renter_name}`);
+      } else {
+        parts.push('تم تحصيل تأمين من المؤجر');
+      }
+      
+      // Add unit if exists
+      if (data.unit_number) {
+        parts.push(`الشقة ${data.unit_number}`);
+      }
+      
+      // Add building if exists
+      if (data.building_name) {
+        parts.push(`في ${data.building_name}`);
+      }
+      
+      // Add amount if exists
+      if (data.amount) {
+        const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+        parts.push(`بقيمة ${formattedAmount} IQD`);
+      }
+      
+      return parts.join(' ');
     } else if (notification.type === 'insurance_deposited') {
-      parts.push('تم إيداع تأمين');
+      // Insurance deposit to owner by admin
+      const isDepositOwner = data.owner_id && user?.id && data.owner_id === user.id;
+      
+      if (isDepositOwner) {
+        // For the owner who received the deposit
+        parts.push('تم إيداع تأمين');
+      } else {
+        // For other stakeholders, show who received it
+        // Build comprehensive deposit message
+        parts.push('تم إيداع تأمين');
+        
+        // Add unit
+        if (data.unit_number) {
+          parts.push(`الوحدة ${data.unit_number}`);
+        }
+        
+        // Add floor
+        if (data.floor_number) {
+          parts.push(`الطابق ${data.floor_number}`);
+        }
+        
+        // Add building
+        if (data.building_name) {
+          parts.push(`البناية ${data.building_name}`);
+        }
+        
+        // Add owner name with special marker for styling
+        if (data.owner_name) {
+          parts.push(`إلى السيد {{OWNER:${data.owner_name}}}`);
+        }
+        
+        // Add amount
+        if (data.amount) {
+          const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+          parts.push(`بقيمة ${formattedAmount} IQD`);
+        }
+        
+        return parts.join(' ');
+      }
     } else if (notification.type === 'expense_created') {
       parts.push('مصروف جديد');
     } else if (notification.type === 'expense_approved') {
@@ -228,18 +293,18 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       parts.push('عقد جديد');
     }
     
-    // Add unit if exists
-    if (data.unit_number) {
+    // Add unit if exists (skip for insurance_collected as it's already added above)
+    if (notification.type !== 'insurance_collected' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists
-    if (data.building_name) {
+    // Add building if exists (skip for insurance_collected as it's already added above)
+    if (notification.type !== 'insurance_collected' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists
-    if (data.amount) {
+    // Add amount if exists (skip for insurance_collected as it's already added above)
+    if (notification.type !== 'insurance_collected' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }
@@ -272,7 +337,7 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
 
           {/* Panel - iOS Native Style */}
           <div 
-            className="absolute left-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-50 overflow-hidden"
+            className="fixed md:absolute left-4 right-4 md:left-0 md:right-auto top-16 md:top-auto md:mt-2 md:w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-50 overflow-hidden"
             style={{
               animation: 'slideInWithBounce 0.3s ease-out'
             }}
@@ -353,7 +418,7 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
             </div>
 
             {/* Notifications List - iOS Native Style */}
-            <div className="max-h-[500px] overflow-y-auto">
+            <div className="max-h-[calc(100vh-200px)] md:max-h-[500px] overflow-y-auto">
               {loading ? (
                 <div className="p-8 text-center text-gray-500">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
@@ -388,7 +453,7 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
                           borderBottom: index < notifications.length - 1 ? '0.5px solid rgba(0,0,0,0.05)' : 'none'
                         }}
                       >
-                        <div className="px-3 py-2.5 flex items-start gap-2.5">
+                        <div className="px-4 py-3 flex items-start gap-2.5">
                           {/* Unread Indicator */}
                           {!notification.read_at ? (
                             <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
@@ -397,45 +462,57 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
                           )}
                           
                           {/* Content */}
-                          <div className="flex-1 min-w-0">
-                            {/* Main notification text with badge */}
-                            <div className="flex items-start gap-2 mb-1.5">
+                          <div className="flex-1 min-w-0 overflow-hidden">
+                            {/* Badge */}
+                            <div className="mb-2">
                               <span 
-                                className={`${badge.color} text-white text-[11px] font-bold px-2.5 py-1 rounded-md flex-shrink-0`}
+                                className={`${badge.color} text-white text-[11px] font-bold px-2.5 py-1 rounded-md inline-block`}
                               >
                                 {badge.label}
                               </span>
-                              <p 
-                                className="text-[15px] leading-snug text-gray-900 dark:text-gray-100 flex-1 font-medium"
-                                style={{ lineHeight: '1.5' }}
-                              >
-                                <span dangerouslySetInnerHTML={{ 
-                                  __html: notificationText.replace(
-                                    /(\d[\d,]*)/g, 
-                                    '<span style="font-family: -apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif; font-weight: 700; letter-spacing: -0.5px; font-size: 15px;">$1</span>'
-                                  )
-                                }} />
-                              </p>
                             </div>
                             
+                            {/* Main notification text */}
+                            <p 
+                              className="text-[15px] text-gray-900 dark:text-gray-100 font-medium mb-2"
+                              style={{ 
+                                lineHeight: '1.5',
+                                wordBreak: 'break-word',
+                                overflowWrap: 'break-word',
+                                hyphens: 'auto'
+                              }}
+                            >
+                              <span dangerouslySetInnerHTML={{ 
+                                __html: notificationText
+                                  // First, style numbers
+                                  .replace(
+                                    /(\d[\d,]*)/g, 
+                                    '<span style="font-family: -apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif; font-weight: 700; letter-spacing: -0.5px; font-size: 15px; white-space: nowrap;">$1</span>'
+                                  )
+                                  // Then, style owner name (emerald-600 for light, emerald-400 for dark)
+                                  .replace(
+                                    /\{\{OWNER:([^}]+)\}\}/g,
+                                    '<span style="font-weight: 700; color: #059669;">$1</span>'
+                                  )
+                              }} />
+                            </p>
+                            
                             {/* Collector name and timestamp */}
-                            <div className="flex items-center justify-between text-[13px]">
-                              <div className="flex items-center gap-2">
-                                {data.collector_name && (
+                            <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-[13px]">
+                              {data.collector_name && (
+                                <>
                                   <span className="text-gray-600 dark:text-gray-400 font-medium">
                                     {data.collector_name}
                                   </span>
-                                )}
-                                {data.collector_name && (
                                   <span className="text-gray-400">•</span>
-                                )}
-                                <span className="text-gray-500 dark:text-gray-500">
-                                  {formatDistanceToNow(new Date(notification.created_at), {
-                                    addSuffix: true,
-                                    locale: ar,
-                                  })}
-                                </span>
-                              </div>
+                                </>
+                              )}
+                              <span className="text-gray-500 dark:text-gray-500">
+                                {formatDistanceToNow(new Date(notification.created_at), {
+                                  addSuffix: true,
+                                  locale: ar,
+                                })}
+                              </span>
                             </div>
                           </div>
                         </div>

@@ -14,11 +14,11 @@ export default function CollectorBottomNav({
   onTabChange,
 }: CollectorBottomNavProps) {
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'نظرة عامة', icon: <Users className="w-5 h-5" /> },
-    { id: 'collections', label: 'الإيصالات', icon: <Receipt className="w-5 h-5" /> },
-    { id: 'expenses', label: 'المصروفات', icon: <DollarSign className="w-5 h-5" /> },
-    { id: 'buildings', label: 'المباني', icon: <Building2 className="w-5 h-5" /> },
-    { id: 'activities', label: 'الأنشطة', icon: <Clock className="w-5 h-5" /> },
+    { id: 'overview', label: 'نظرة عامة', icon: <Users className="w-[18px] h-[18px]" /> },
+    { id: 'collections', label: 'الإيصالات', icon: <Receipt className="w-[18px] h-[18px]" /> },
+    { id: 'expenses', label: 'المصروفات', icon: <DollarSign className="w-[18px] h-[18px]" /> },
+    { id: 'buildings', label: 'المباني', icon: <Building2 className="w-[18px] h-[18px]" /> },
+    { id: 'activities', label: 'الأنشطة', icon: <Clock className="w-[18px] h-[18px]" /> },
   ];
 
   return (
@@ -39,14 +39,14 @@ export default function CollectorBottomNav({
           boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',
         }}
       >
-        <div className="flex items-center justify-around h-16 md:h-20 px-2">
+        <div className="flex items-center justify-around h-[68px] px-1.5">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => onTabChange(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-0.5 min-w-[70px] ${
                   isActive
                     ? 'text-blue-500'
                     : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
@@ -58,7 +58,7 @@ export default function CollectorBottomNav({
                 <div 
                   className={`relative transition-all duration-300 ${
                     isActive 
-                      ? 'text-blue-500 scale-110' 
+                      ? 'text-blue-500 scale-105' 
                       : 'text-gray-300/70'
                   }`}
                   style={{
@@ -79,18 +79,21 @@ export default function CollectorBottomNav({
                   )}
                 </div>
                 <span 
-                  className={`text-xs md:text-sm font-medium transition-all duration-300 ${
+                  className={`text-[11px] font-medium transition-all duration-300 text-center whitespace-nowrap ${
                     isActive ? 'text-blue-500 font-semibold' : 'text-gray-300/70'
                   }`}
                   style={{
-                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
                   }}
                 >
                   {tab.label}
                 </span>
                 {isActive && (
                   <div 
-                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    className="absolute bottom-1.5 left-1/2 transform -translate-x-1/2 rounded-full"
                     style={{
                       width: '32px',
                       height: '4px',

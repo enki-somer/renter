@@ -1578,10 +1578,12 @@ export class PaymentService {
           SELECT 
             u.building_id,
             u.unit_number,
-            b.name_ar as building_name_ar
+            b.name_ar as building_name_ar,
+            r.name as renter_name
           FROM leases l
           JOIN units u ON l.unit_id = u.id
           JOIN buildings b ON u.building_id = b.id
+          LEFT JOIN renters r ON l.renter_id = r.id
           WHERE l.id = $1
         `;
         const buildingInfoResult = await DatabaseService.query(buildingInfoQuery, [leaseId]);
@@ -1606,6 +1608,7 @@ export class PaymentService {
               building_name: buildingInfo.building_name_ar,
               unit_number: buildingInfo.unit_number,
               collector_name: collectorName,
+              renter_name: buildingInfo.renter_name,
               amount: amount.toString(),
             },
           });
