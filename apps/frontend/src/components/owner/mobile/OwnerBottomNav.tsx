@@ -29,18 +29,23 @@ export default function OwnerBottomNav({
   const tabs = allTabs.filter(tab => tab.id !== 'insurances' || showInsuranceTab);
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 ios-bottom-nav">
-      {/* Glassmorphism background for iOS */}
-      <div className="absolute inset-0 ios-glass-backdrop"></div>
-      {/* Fallback background for non-iOS */}
-      <div className="absolute inset-0 bg-gray-900/95 backdrop-blur-sm border-t border-gray-700/50 non-ios-fallback"></div>
+    <div 
+      className="fixed left-0 right-0 z-50 mx-2 mb-3 rounded-2xl overflow-hidden shadow-2xl"
+      style={{ 
+        bottom: 'max(12px, env(safe-area-inset-bottom))',
+      }}
+    >
+      {/* Glassmorphism background */}
+      <div className="absolute inset-0 bg-gradient-to-t from-gray-900/95 via-gray-900/90 to-gray-900/80 backdrop-blur-xl"></div>
+      <div className="absolute inset-0 border border-white/10 rounded-2xl"></div>
       
-      <div className="relative flex items-center justify-around h-16 md:h-20 px-1 overflow-x-auto scrollbar-hide ios-safe-area">
+      <div className="relative flex items-center justify-around h-16 md:h-18 px-2 overflow-x-auto scrollbar-hide"
+           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-all duration-300 ease-out touch-target rounded-lg min-w-[60px] active:scale-95 ${
+            className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 ease-out rounded-xl min-w-[60px] active:scale-95 px-1 ${
               activeTab === tab.id
                 ? 'text-primary'
                 : 'text-gray-400 active:text-gray-300'
@@ -57,7 +62,7 @@ export default function OwnerBottomNav({
               activeTab === tab.id ? 'font-semibold text-primary' : ''
             }`}>{tab.label}</span>
             {activeTab === tab.id && (
-              <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-2/3 h-0.5 bg-primary rounded-t-full shadow-lg shadow-primary/50 animate-pulse-slow"></div>
+              <div className="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1/2 h-1 bg-primary rounded-full shadow-lg shadow-primary/50"></div>
             )}
           </button>
         ))}

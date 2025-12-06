@@ -189,21 +189,62 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     // Just mark as read for now
   };
 
-  const getNotificationIcon = (type: string) => {
+  // Get type badge configuration
+  const getTypeBadge = (type: string) => {
     switch (type) {
       case 'expense_created':
+        return { label: 'مصروف', color: 'bg-orange-500/90' };
       case 'expense_approved':
+        return { label: 'مصروف معتمد', color: 'bg-green-500/90' };
       case 'expense_rejected':
-        return '💰';
+        return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
-        return '💵';
+        return { label: 'إيجار', color: 'bg-blue-500/90' };
       case 'insurance_deposited':
-        return '🔒';
+        return { label: 'تأمين', color: 'bg-emerald-500/90' };
       case 'lease_created':
-        return '📄';
+        return { label: 'عقد', color: 'bg-purple-500/90' };
       default:
-        return '🔔';
+        return { label: 'وديعة', color: 'bg-gray-500/90' };
     }
+  };
+
+  // Format notification text in Arabic with English numbers
+  const formatNotificationText = (notification: Notification, data: any) => {
+    const parts = [];
+    
+    // Main action based on type
+    if (notification.type === 'payment_collected') {
+      parts.push('تم تحصيل إيجار');
+    } else if (notification.type === 'insurance_deposited') {
+      parts.push('تم إيداع تأمين');
+    } else if (notification.type === 'expense_created') {
+      parts.push('مصروف جديد');
+    } else if (notification.type === 'expense_approved') {
+      parts.push('تمت الموافقة على المصروف');
+    } else if (notification.type === 'expense_rejected') {
+      parts.push('تم رفض المصروف');
+    } else if (notification.type === 'lease_created') {
+      parts.push('عقد جديد');
+    }
+    
+    // Add unit if exists
+    if (data.unit_number) {
+      parts.push(`الشقة ${data.unit_number}`);
+    }
+    
+    // Add building if exists
+    if (data.building_name) {
+      parts.push(`في ${data.building_name}`);
+    }
+    
+    // Add amount if exists
+    if (data.amount) {
+      const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+      parts.push(`بقيمة ${formattedAmount} IQD`);
+    }
+    
+    return parts.join(' ');
   };
 
   if (!user) return null;
@@ -229,153 +270,172 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
             onClick={() => setIsOpen(false)}
           />
 
-          {/* Panel */}
-          <div className="absolute left-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 z-50 animate-in slide-in-from-top-2 duration-200">
+          {/* Panel - iOS Native Style */}
+          <div 
+            className="absolute left-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-50 overflow-hidden"
+            style={{
+              animation: 'slideInWithBounce 0.3s ease-out'
+            }}
+          >
+            <style jsx>{`
+              @keyframes slideInWithBounce {
+                0% {
+                  opacity: 0;
+                  transform: translateY(-10px) scale(0.95);
+                }
+                60% {
+                  opacity: 1;
+                  transform: translateY(2px) scale(1.01);
+                }
+                100% {
+                  opacity: 1;
+                  transform: translateY(0) scale(1);
+                }
+              }
+            `}</style>
+            
             {/* Header */}
-            <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+            <div className="px-4 py-3 border-b border-gray-200/50 dark:border-gray-700/50">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                <h3 className="text-[17px] font-semibold text-gray-900 dark:text-white" style={{ letterSpacing: '-0.3px' }}>
                   الإشعارات
                 </h3>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={markAllAsRead}
+                      className="text-[15px] text-blue-600 dark:text-blue-400 font-medium active:scale-95 transition-transform"
+                    >
+                      تعليم الكل
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setIsOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors active:scale-95"
+                  >
+                    <X className="w-5 h-5 text-gray-500" />
+                  </button>
+                </div>
               </div>
 
-              {/* Filters */}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setFilter('all')}
-                  className={`flex-1 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    filter === 'all'
-                      ? 'bg-[#6d1625] text-white'
-                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                  }`}
-                >
-                  الكل
-                </button>
-                <button
-                  onClick={() => setFilter('unread')}
-                  className={`flex-1 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    filter === 'unread'
-                      ? 'bg-[#6d1625] text-white'
-                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                  }`}
-                >
-                  غير المقروءة ({unreadCount})
-                </button>
+              {/* iOS Segmented Control */}
+              <div className="relative bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5">
+                <div 
+                  className="absolute top-0.5 bottom-0.5 bg-white dark:bg-gray-700 rounded-md shadow-sm transition-all duration-200 ease-out"
+                  style={{
+                    left: filter === 'all' ? '2px' : '50%',
+                    right: filter === 'all' ? '50%' : '2px'
+                  }}
+                />
+                <div className="relative flex gap-0.5">
+                  <button
+                    onClick={() => setFilter('all')}
+                    className={`flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors z-10 ${
+                      filter === 'all'
+                        ? 'text-gray-900 dark:text-white'
+                        : 'text-gray-600 dark:text-gray-400'
+                    }`}
+                  >
+                    الكل
+                  </button>
+                  <button
+                    onClick={() => setFilter('unread')}
+                    className={`flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors z-10 ${
+                      filter === 'unread'
+                        ? 'text-gray-900 dark:text-white'
+                        : 'text-gray-600 dark:text-gray-400'
+                    }`}
+                  >
+                    غير المقروءة {unreadCount > 0 && `(${unreadCount})`}
+                  </button>
+                </div>
               </div>
-
-              {/* Mark all as read */}
-              {unreadCount > 0 && (
-                <button
-                  onClick={markAllAsRead}
-                  className="mt-2 w-full flex items-center justify-center gap-2 px-3 py-1.5 text-sm text-[#6d1625] hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
-                >
-                  <CheckCheck className="w-4 h-4" />
-                  <span>تعليم الكل كمقروء</span>
-                </button>
-              )}
             </div>
 
-            {/* Notifications List */}
+            {/* Notifications List - iOS Native Style */}
             <div className="max-h-[500px] overflow-y-auto">
               {loading ? (
                 <div className="p-8 text-center text-gray-500">
-                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#6d1625]"></div>
-                  <p className="mt-2">جاري التحميل...</p>
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+                  <p className="mt-2 text-[15px]">جاري التحميل...</p>
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="p-12 text-center">
-                  <div className="text-5xl mb-3">📭</div>
-                  <p className="text-gray-500 dark:text-gray-400 font-medium">
+                  <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                    <Bell className="w-8 h-8 text-gray-400" />
+                  </div>
+                  <p className="text-gray-500 dark:text-gray-400 text-[15px] font-medium">
                     {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات'}
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {notifications.map((notification) => {
+                <div className="px-2 py-2">
+                  {notifications.map((notification, index) => {
                     const data = notification.data || {};
+                    const badge = getTypeBadge(notification.type);
+                    const notificationText = formatNotificationText(notification, data);
+                    
                     return (
                       <div
                         key={notification.id}
-                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
-                          !notification.read_at ? 'bg-blue-50/50 dark:bg-blue-900/10 border-r-4 border-[#6d1625]' : ''
+                        onClick={() => handleNotificationClick(notification)}
+                        className={`mb-1 rounded-xl transition-all active:scale-[0.98] cursor-pointer ${
+                          !notification.read_at 
+                            ? 'bg-blue-50/80 dark:bg-blue-900/20' 
+                            : 'bg-gray-50/50 dark:bg-gray-800/30'
                         }`}
+                        style={{
+                          borderBottom: index < notifications.length - 1 ? '0.5px solid rgba(0,0,0,0.05)' : 'none'
+                        }}
                       >
-                        <div className="flex items-start gap-3">
-                          <span className="text-3xl flex-shrink-0">{getNotificationIcon(notification.type)}</span>
+                        <div className="px-3 py-2.5 flex items-start gap-2.5">
+                          {/* Unread Indicator */}
+                          {!notification.read_at ? (
+                            <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
+                          ) : (
+                            <div className="w-2 h-2 mt-1.5 flex-shrink-0" />
+                          )}
+                          
+                          {/* Content */}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-2 mb-2">
-                              <h4 className="font-bold text-gray-900 dark:text-white text-base leading-tight">
-                                {notification.title_ar}
-                              </h4>
-                              {!notification.read_at && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    markAsRead(notification.id);
-                                  }}
-                                  className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex-shrink-0"
-                                  aria-label="تعليم كمقروء"
-                                >
-                                  <Check className="w-4 h-4 text-blue-600" />
-                                </button>
-                              )}
+                            {/* Main notification text with badge */}
+                            <div className="flex items-start gap-2 mb-1.5">
+                              <span 
+                                className={`${badge.color} text-white text-[11px] font-bold px-2.5 py-1 rounded-md flex-shrink-0`}
+                              >
+                                {badge.label}
+                              </span>
+                              <p 
+                                className="text-[15px] leading-snug text-gray-900 dark:text-gray-100 flex-1 font-medium"
+                                style={{ lineHeight: '1.5' }}
+                              >
+                                <span dangerouslySetInnerHTML={{ 
+                                  __html: notificationText.replace(
+                                    /(\d[\d,]*)/g, 
+                                    '<span style="font-family: -apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif; font-weight: 700; letter-spacing: -0.5px; font-size: 15px;">$1</span>'
+                                  )
+                                }} />
+                              </p>
                             </div>
                             
-                            <p className="text-sm text-gray-700 dark:text-gray-300 mb-2 leading-relaxed">
-                              {notification.body_ar}
-                            </p>
-
-                            {/* Additional Details */}
-                            {(data.building_name || data.collector_name || data.amount || data.unit_number) && (
-                              <div className="mb-2 p-2.5 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 rounded-lg text-xs space-y-1.5 border border-gray-200 dark:border-gray-600">
+                            {/* Collector name and timestamp */}
+                            <div className="flex items-center justify-between text-[13px]">
+                              <div className="flex items-center gap-2">
                                 {data.collector_name && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-base">👤</span>
-                                    <span className="text-gray-700 dark:text-gray-300 font-medium">{data.collector_name}</span>
-                                  </div>
+                                  <span className="text-gray-600 dark:text-gray-400 font-medium">
+                                    {data.collector_name}
+                                  </span>
                                 )}
-                                {data.building_name && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-base">🏢</span>
-                                    <span className="text-gray-700 dark:text-gray-300 font-medium">{data.building_name}</span>
-                                  </div>
+                                {data.collector_name && (
+                                  <span className="text-gray-400">•</span>
                                 )}
-                                {data.unit_number && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-base">🚪</span>
-                                    <span className="text-gray-700 dark:text-gray-300 font-medium">شقة {data.unit_number}</span>
-                                  </div>
-                                )}
-                                {data.amount && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-base">💰</span>
-                                    <span className="text-[#6d1625] dark:text-yellow-400 font-bold text-sm">
-                                      {new Intl.NumberFormat('ar-IQ').format(parseFloat(data.amount))} دينار
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            
-                            <div className="flex items-center gap-2 text-xs">
-                              <span className="text-gray-500">
-                                {formatDistanceToNow(new Date(notification.created_at), {
-                                  addSuffix: true,
-                                  locale: ar,
-                                })}
-                              </span>
-                              {notification.read_at && (
-                                <span className="text-green-600 dark:text-green-400 flex items-center gap-1">
-                                  <Check className="w-3 h-3" />
-                                  مقروء
+                                <span className="text-gray-500 dark:text-gray-500">
+                                  {formatDistanceToNow(new Date(notification.created_at), {
+                                    addSuffix: true,
+                                    locale: ar,
+                                  })}
                                 </span>
-                              )}
+                              </div>
                             </div>
                           </div>
                         </div>
