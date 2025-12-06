@@ -27,6 +27,7 @@ interface Receipt {
   collector_name?: string;
   payment_type?: string;
   payment_type_ar?: string;
+  is_insurance?: boolean;
 }
 
 export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId }: MobileOwnerReceiptsTabProps) {
@@ -86,14 +87,20 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
     return acc;
   }, {} as Record<string, Receipt[]>);
 
+  // Calculate totals excluding insurance (insurance is for tracking only, not profit)
   const totalAmount = receipts.reduce((sum, r) => {
+    if (r.is_insurance) return sum; // Exclude insurance from totals
     const amount = typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0);
     return sum + (isNaN(amount) ? 0 : amount);
   }, 0);
   const totalOwnerShare = receipts.reduce((sum, r) => {
+    if (r.is_insurance) return sum; // Exclude insurance from totals
     const share = typeof r.owner_share === 'string' ? parseFloat(r.owner_share) : (r.owner_share || 0);
     return sum + (isNaN(share) ? 0 : share);
   }, 0);
+  
+  const rentReceiptsCount = receipts.filter(r => !r.is_insurance).length;
+  const insuranceReceiptsCount = receipts.filter(r => r.is_insurance).length;
 
   return (
     <div className="space-y-4 pb-4">
@@ -111,7 +118,10 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
                   حصتي: {formatCurrency(totalOwnerShare)} د.ع
                 </p>
               )}
-              <p className="text-xs text-gray-400 mt-1">{receipts.length} إيصال</p>
+              <p className="text-xs text-gray-400 mt-1">
+                {rentReceiptsCount} إيصال إيجار
+                {insuranceReceiptsCount > 0 && ` + ${insuranceReceiptsCount} تأمين (للمتابعة فقط)`}
+              </p>
             </div>
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center">
               <Receipt className="h-8 w-8 text-emerald-400" />
@@ -133,14 +143,26 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
               {dateReceipts.map((receipt) => (
                 <Card
                   key={receipt.id}
-                  className="bg-gray-800/60 border-gray-700/50 hover:bg-gray-800/80 transition-colors"
+                  className={`${
+                    receipt.is_insurance 
+                      ? 'bg-amber-900/20 border-amber-500/30 hover:bg-amber-900/30' 
+                      : 'bg-gray-800/60 border-gray-700/50 hover:bg-gray-800/80'
+                  } transition-colors`}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setSelectedReceipt(receipt)}>
                         <div className="flex items-center gap-2 mb-2">
-                          <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
-                            <Receipt className="h-5 w-5 text-emerald-400" />
+                          <div className={`w-10 h-10 rounded-lg ${
+                            receipt.is_insurance 
+                              ? 'bg-amber-500/20' 
+                              : 'bg-emerald-500/20'
+                          } flex items-center justify-center flex-shrink-0`}>
+                            <Receipt className={`h-5 w-5 ${
+                              receipt.is_insurance 
+                                ? 'text-amber-400' 
+                                : 'text-emerald-400'
+                            }`} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="font-bold text-white mb-1">
@@ -176,10 +198,10 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
                               <span className="text-gray-300">المحصل: {receipt.collector_name}</span>
                             </div>
                           )}
-                          {receipt.payment_type_ar && (
+                          {receipt.is_insurance && (
                             <div className="mt-2">
-                              <span className="text-xs px-2 py-1 bg-blue-500/20 text-blue-400 rounded">
-                                {receipt.payment_type_ar}
+                              <span className="text-xs px-2 py-1 bg-amber-500/20 text-amber-400 rounded font-semibold">
+                                {receipt.payment_type_ar || 'تأمين'} - للمتابعة فقط (لا يُحسب كربح)
                               </span>
                             </div>
                           )}
@@ -187,25 +209,38 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
                       </div>
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">
                         <div className="text-right">
-                          <p className="text-2xl font-bold text-emerald-400">
+                          <p className={`text-2xl font-bold ${
+                            receipt.is_insurance 
+                              ? 'text-amber-400' 
+                              : 'text-emerald-400'
+                          }`}>
                             {formatCurrency(typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0))} د.ع
                           </p>
-                          {receipt.owner_share !== undefined && receipt.owner_share !== null && (
+                          {receipt.owner_share !== undefined && receipt.owner_share !== null && !receipt.is_insurance && (
                             <div className="mt-1">
                               <p className="text-sm text-emerald-300 font-semibold">
                                 حصتي: {formatCurrency(receipt.owner_share)} د.ع
                               </p>
                               {receipt.share_percentage !== undefined && (
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                  ({receipt.share_percentage.toFixed(1)}%)
+                                  ({receipt.share_percentage.toFixed(2)}%)
                                 </p>
                               )}
                             </div>
                           )}
+                          {receipt.is_insurance && (
+                            <p className="text-xs text-amber-400 mt-1 font-medium">
+                              (وديعة تأمين)
+                            </p>
+                          )}
                         </div>
                         <button
                           onClick={() => setSelectedReceipt(receipt)}
-                          className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 rounded-lg text-xs font-medium touch-target"
+                          className={`flex items-center gap-1 px-3 py-1.5 ${
+                            receipt.is_insurance 
+                              ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-400' 
+                              : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400'
+                          } rounded-lg text-xs font-medium touch-target`}
                         >
                           <Printer className="h-3.5 w-3.5" />
                           <span>طباعة</span>

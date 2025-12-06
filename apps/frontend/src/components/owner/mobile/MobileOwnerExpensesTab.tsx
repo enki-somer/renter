@@ -322,7 +322,7 @@ export default function MobileOwnerExpensesTab({ month, year, selectedBuildingId
                               </p>
                               {expense.share_percentage !== undefined && (
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                  ({expense.share_percentage.toFixed(1)}%)
+                                  ({expense.share_percentage.toFixed(2)}%)
                                 </p>
                               )}
                             </div>

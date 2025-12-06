@@ -1097,6 +1097,7 @@ export class OwnerService {
         AND EXTRACT(YEAR FROM p.period_start) = $3
         AND p.status IN ('paid', 'partial', 'partial_overdue')
         AND p.paid_amount > 0
+        AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
       ORDER BY pt.transaction_date DESC
     `;
 
@@ -1153,6 +1154,7 @@ export class OwnerService {
         AND (p.collector_id IS NULL OR NOT EXISTS (
           SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
         ))
+        AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
       ORDER BY p.payment_date DESC
     `;
 
@@ -1309,6 +1311,7 @@ export class OwnerService {
             AND EXISTS (
               SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
             )
+            AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
         `;
         const buildingCollectionsResult = await DatabaseService.query<{ building_collections: string }>(
           buildingCollectionsQuery,
@@ -1331,6 +1334,7 @@ export class OwnerService {
             AND (p.collector_id IS NULL OR NOT EXISTS (
               SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
             ))
+            AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
         `;
         const adminCollectionsResult = await DatabaseService.query<{ admin_collections: string }>(
           adminCollectionsQuery,
@@ -1500,6 +1504,8 @@ export class OwnerService {
         p.id as payment_id,
         p.payment_method,
         p.payment_method_ar,
+        p.payment_type,
+        p.payment_type_ar,
         u.unit_number,
         u.unit_display_name,
         b.id as building_id,
@@ -1533,12 +1539,14 @@ export class OwnerService {
     return result.rows.map((row: any) => {
       const amount = parseFloat(row.amount || '0');
       const sharePercentage = buildingShareMap.get(row.building_id) || 0;
+      const isInsurance = row.payment_type === 'insurance';
       const ownerShare = parseFloat(((amount * sharePercentage) / 100).toFixed(2));
       return {
         ...row,
         amount: amount,
         owner_share: ownerShare,
         share_percentage: sharePercentage,
+        is_insurance: isInsurance,
       };
     });
   }
@@ -1745,6 +1753,7 @@ export class OwnerService {
         AND p.paid_amount > 0
         AND EXTRACT(MONTH FROM pt.transaction_date) = $2
         AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+        AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
     `;
 
     const collectionsResult = await DatabaseService.query<{ total_collections: string }>(
@@ -1766,6 +1775,7 @@ export class OwnerService {
         AND (p.collector_id IS NULL OR NOT EXISTS (
           SELECT 1 FROM users u2 WHERE u2.id = p.collector_id AND u2.role = 'collector'
         ))
+        AND (p.payment_type IS NULL OR p.payment_type != 'insurance')
     `;
 
     const adminCollectionsResult = await DatabaseService.query<{ admin_collections: string }>(
