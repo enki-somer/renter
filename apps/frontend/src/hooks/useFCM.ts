@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getToken, onMessage, MessagePayload } from 'firebase/messaging';
 import { getFirebaseMessaging, getVapidKey } from '@/lib/firebase';
+import { useNotificationContext } from '@/contexts/NotificationContext';
 import axios from 'axios';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = '/api';
 
 export interface NotificationPermissionState {
   granted: boolean;
@@ -12,6 +13,7 @@ export interface NotificationPermissionState {
 }
 
 export const useFCM = (user: { id: string } | null) => {
+  const { triggerNotificationRefresh } = useNotificationContext();
   const [permissionState, setPermissionState] = useState<NotificationPermissionState>({
     granted: false,
     denied: false,
@@ -157,23 +159,38 @@ export const useFCM = (user: { id: string } | null) => {
         unsubscribe = onMessage(messaging, (payload: MessagePayload) => {
           console.log('📬 Foreground message received:', payload);
 
-          // Show notification using browser notification API
+          // Show native desktop notification
           if (payload.notification) {
-            const notificationTitle = payload.notification.title || 'New Notification';
-            const notificationOptions = {
-              body: payload.notification.body || '',
+            // Use Arabic title/body if available, fallback to English
+            const notificationTitle = (payload.notification as any).title_ar || payload.notification.title || 'إشعار جديد';
+            const notificationBody = (payload.notification as any).body_ar || payload.notification.body || '';
+            
+            const notificationOptions: NotificationOptions = {
+              body: notificationBody,
               icon: '/icon-192x192.png',
               badge: '/icon-192x192.png',
               tag: payload.data?.type || 'notification',
               data: payload.data,
-              requireInteraction: false,
+              requireInteraction: true, // Keep notification visible until user interacts
+              dir: 'rtl', // Right-to-left for Arabic
+              lang: 'ar',
             };
 
-            // Check if we're in focus
-            if (document.hasFocus()) {
-              new Notification(notificationTitle, notificationOptions);
+            // Always show native notification for foreground messages
+            // This ensures desktop PWA notifications work properly
+            console.log('[FCM] Showing native notification:', notificationTitle);
+            
+            // Use Notification API with vibration support
+            const notification = new Notification(notificationTitle, notificationOptions);
+            
+            // Add vibration if supported (not in TypeScript types but works in browsers)
+            if ('vibrate' in navigator) {
+              navigator.vibrate([200, 100, 200]);
             }
           }
+
+          // Trigger notification panel refresh
+          triggerNotificationRefresh();
         });
       } catch (error) {
         console.error('Error setting up message listener:', error);
@@ -187,7 +204,7 @@ export const useFCM = (user: { id: string } | null) => {
         unsubscribe();
       }
     };
-  }, [permissionState.granted, user]);
+  }, [permissionState.granted, user, triggerNotificationRefresh]);
 
   // Auto-refresh token if needed
   useEffect(() => {

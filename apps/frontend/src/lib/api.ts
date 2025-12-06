@@ -40,8 +40,8 @@ import {
 
 // Create axios instance with base configuration
 const api = axios.create({
-  // Use relative path so Traefik/Next.js rewrite proxies to backend inside the container
-  baseURL: process.env.NEXT_PUBLIC_API_URL || '/api',
+  // Use relative path so Next.js rewrite proxies to backend
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json',
   },

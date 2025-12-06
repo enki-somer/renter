@@ -40,7 +40,7 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Received background message', payload);
 
-  const notificationTitle = payload.notification?.title_ar || payload.notification?.title || 'New Notification';
+  const notificationTitle = payload.notification?.title_ar || payload.notification?.title || 'إشعار جديد';
   const notificationOptions = {
     body: payload.notification?.body_ar || payload.notification?.body || '',
     icon: '/icon-192x192.png',
@@ -49,6 +49,8 @@ messaging.onBackgroundMessage((payload) => {
     data: payload.data,
     requireInteraction: true,
     vibrate: [200, 100, 200],
+    dir: 'rtl',
+    lang: 'ar',
     actions: [
       {
         action: 'open',
@@ -61,6 +63,7 @@ messaging.onBackgroundMessage((payload) => {
     ]
   };
 
+  console.log('[firebase-messaging-sw.js] Showing notification:', notificationTitle);
   return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 

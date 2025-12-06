@@ -3,6 +3,7 @@ import React, { ReactNode } from "react";
 import { Changa } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "../providers/query-provider";
+import { NotificationProvider } from "../contexts/NotificationContext";
 import { Toaster } from "sonner";
 import InstallPrompt from "../components/pwa/InstallPrompt";
 import ServiceWorkerRegistration from "../components/pwa/ServiceWorkerRegistration";
@@ -52,24 +53,26 @@ export default function RootLayout({
     <html lang="ar" dir="rtl">
       <body className={`${changa.variable} font-sans antialiased`}>
         <QueryProvider>
-          <FCMProvider>
-            {children}
-            <Toaster 
-              position="top-center"
-              dir="rtl"
-              theme="system"
-              toastOptions={{
-                style: {
-                  fontFamily: 'var(--font-changa), system-ui, sans-serif',
-                },
-                className: 'rtl:text-right',
-              }}
-              richColors
-              closeButton
-            />
-            <InstallPrompt />
-            <ServiceWorkerRegistration />
-          </FCMProvider>
+          <NotificationProvider>
+            <FCMProvider>
+              {children}
+              <Toaster 
+                position="top-center"
+                dir="rtl"
+                theme="system"
+                toastOptions={{
+                  style: {
+                    fontFamily: 'var(--font-changa), system-ui, sans-serif',
+                  },
+                  className: 'rtl:text-right',
+                }}
+                richColors
+                closeButton
+              />
+              <InstallPrompt />
+              <ServiceWorkerRegistration />
+            </FCMProvider>
+          </NotificationProvider>
         </QueryProvider>
       </body>
     </html>

@@ -5,9 +5,10 @@ import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import axios from 'axios';
 import { formatDistanceToNow } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import { useNotificationContext } from '@/contexts/NotificationContext';
 import NotificationBadge from './NotificationBadge';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = '/api';
 
 interface Notification {
   id: string;
@@ -26,6 +27,7 @@ interface NotificationPanelProps {
 }
 
 export default function NotificationPanel({ user }: NotificationPanelProps) {
+  const { onNotificationReceived } = useNotificationContext();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -84,29 +86,32 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     }
   }, [isOpen, filter, user]);
 
+  // Fetch unread count function
+  const fetchUnreadCount = async () => {
+    if (!user) return;
+    
+    try {
+      console.log('[NotificationPanel] Fetching unread count...');
+      const response = await axios.get(`${API_URL}/notifications/unread-count`, {
+        withCredentials: true,
+      });
+
+      console.log('[NotificationPanel] Unread count response:', response.data);
+
+      if (response.data.success) {
+        setUnreadCount(response.data.data.count);
+      }
+    } catch (error) {
+      console.error('[NotificationPanel] Error fetching unread count:', error);
+    }
+  };
+
   // Poll for new notifications every 30 seconds
   useEffect(() => {
     if (!user) {
       console.log('[NotificationPanel] No user for polling');
       return;
     }
-
-    const fetchUnreadCount = async () => {
-      try {
-        console.log('[NotificationPanel] Polling unread count...');
-        const response = await axios.get(`${API_URL}/notifications/unread-count`, {
-          withCredentials: true,
-        });
-
-        console.log('[NotificationPanel] Unread count response:', response.data);
-
-        if (response.data.success) {
-          setUnreadCount(response.data.data.count);
-        }
-      } catch (error) {
-        console.error('[NotificationPanel] Error fetching unread count:', error);
-      }
-    };
 
     console.log('[NotificationPanel] Starting polling for user:', user.id);
     fetchUnreadCount();
@@ -117,6 +122,25 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       clearInterval(interval);
     };
   }, [user]);
+
+  // Listen for real-time notification updates
+  useEffect(() => {
+    if (!user) return;
+
+    console.log('[NotificationPanel] Setting up real-time notification listener');
+    
+    const cleanup = onNotificationReceived(() => {
+      console.log('[NotificationPanel] Received notification event, refreshing...');
+      // Refresh unread count
+      fetchUnreadCount();
+      // If panel is open, refresh notifications list
+      if (isOpen) {
+        fetchNotifications();
+      }
+    });
+
+    return cleanup;
+  }, [user, isOpen, onNotificationReceived]);
 
   // Mark notification as read
   const markAsRead = async (notificationId: string) => {
