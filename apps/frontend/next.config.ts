@@ -26,7 +26,10 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    // Use runtime environment variable or fallback to localhost for development
     const apiUrl = process.env.API_URL || 'http://localhost:5000';
+    console.log('[Next.js] API rewrite configured for:', apiUrl);
+    
     return [
       {
         source: '/api/:path*',

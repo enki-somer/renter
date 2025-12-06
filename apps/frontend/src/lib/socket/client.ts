@@ -57,6 +57,7 @@ export function initializeSocket(): Socket | null {
 
   try {
     socket = io(SOCKET_URL, {
+      path: '/socket.io', // Explicitly set the path
       transports: ['polling', 'websocket'], // Try polling first, then websocket
       reconnection: true,
       reconnectionAttempts: 3,

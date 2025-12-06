@@ -38,5 +38,8 @@
   ],
   "categories": ["business", "productivity", "finance"],
   "prefer_related_applications": false,
-  "gcm_sender_id": "476325051698"
+  "gcm_sender_id": "476325051698",
+  "permissions": [
+    "notifications"
+  ]
 }
