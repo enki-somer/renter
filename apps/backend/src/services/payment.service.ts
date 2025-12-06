@@ -182,6 +182,7 @@ export class PaymentService {
       WHERE lease_id = $1
         AND EXTRACT(MONTH FROM period_start)::INTEGER = $2
         AND EXTRACT(YEAR FROM period_start)::INTEGER = $3
+        AND (payment_type IS NULL OR payment_type = 'rent')
       ORDER BY created_at DESC
       LIMIT 1
     `;
