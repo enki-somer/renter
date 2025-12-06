@@ -1371,6 +1371,49 @@ export class PaymentService {
           // Don't fail payment if insurance sync fails
         }
 
+        // Send FCM notifications to building owners (non-blocking)
+        try {
+          const buildingInfoQuery = `
+            SELECT 
+              u.building_id,
+              u.unit_number,
+              b.name_ar as building_name_ar
+            FROM leases l
+            JOIN units u ON l.unit_id = u.id
+            JOIN buildings b ON u.building_id = b.id
+            WHERE l.id = $1
+          `;
+          const buildingInfoResult = await DatabaseService.query(buildingInfoQuery, [leaseId]);
+          
+          if (buildingInfoResult.rows.length > 0) {
+            const buildingInfo = buildingInfoResult.rows[0];
+            const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            }).format(parseFloat(amount.toString()));
+
+            await FCMService.sendNotificationToOwners(buildingInfo.building_id, {
+              type: 'insurance_collected',
+              title: 'Insurance Collected',
+              title_ar: 'تحصيل تأمين',
+              body: `${collectorName} - ${buildingInfo.building_name_ar} - ${buildingInfo.unit_number}: ${formattedAmount} IQD`,
+              body_ar: `${collectorName} - ${buildingInfo.building_name_ar} - ${buildingInfo.unit_number}: ${formattedAmount} دينار`,
+              data: {
+                payment_id: updatedPayment.id,
+                lease_id: leaseId,
+                building_id: buildingInfo.building_id,
+                building_name: buildingInfo.building_name_ar,
+                unit_number: buildingInfo.unit_number,
+                collector_name: collectorName,
+                amount: amount.toString(),
+              },
+            });
+          }
+        } catch (error) {
+          console.error('Error sending FCM notification for insurance collection:', error);
+          // Don't fail payment if notification fails
+        }
+
         return {
           payment: updatedPayment,
           receipt: receipt,
@@ -1527,6 +1570,49 @@ export class PaymentService {
       } catch (error) {
         console.error('Error syncing insurance after insurance payment creation:', error);
         // Don't fail payment if insurance sync fails
+      }
+
+      // Send FCM notifications to building owners (non-blocking)
+      try {
+        const buildingInfoQuery = `
+          SELECT 
+            u.building_id,
+            u.unit_number,
+            b.name_ar as building_name_ar
+          FROM leases l
+          JOIN units u ON l.unit_id = u.id
+          JOIN buildings b ON u.building_id = b.id
+          WHERE l.id = $1
+        `;
+        const buildingInfoResult = await DatabaseService.query(buildingInfoQuery, [leaseId]);
+        
+        if (buildingInfoResult.rows.length > 0) {
+          const buildingInfo = buildingInfoResult.rows[0];
+          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }).format(parseFloat(amount.toString()));
+
+          await FCMService.sendNotificationToOwners(buildingInfo.building_id, {
+            type: 'insurance_collected',
+            title: 'Insurance Collected',
+            title_ar: 'تحصيل تأمين',
+            body: `${collectorName} - ${buildingInfo.building_name_ar} - ${buildingInfo.unit_number}: ${formattedAmount} IQD`,
+            body_ar: `${collectorName} - ${buildingInfo.building_name_ar} - ${buildingInfo.unit_number}: ${formattedAmount} دينار`,
+            data: {
+              payment_id: payment.id,
+              lease_id: leaseId,
+              building_id: buildingInfo.building_id,
+              building_name: buildingInfo.building_name_ar,
+              unit_number: buildingInfo.unit_number,
+              collector_name: collectorName,
+              amount: amount.toString(),
+            },
+          });
+        }
+      } catch (error) {
+        console.error('Error sending FCM notification for insurance collection:', error);
+        // Don't fail payment if notification fails
       }
 
       return {

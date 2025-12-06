@@ -360,6 +360,74 @@ export class InsuranceService {
 
       await client.query('COMMIT');
 
+      // Send FCM notifications to building owners (non-blocking)
+      try {
+        const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(parseFloat(insurance.insurance_amount.toString()));
+
+        // Get all building owners
+        const ownersQuery = `
+          SELECT DISTINCT u.id, u.name
+          FROM users u
+          INNER JOIN building_owners bo ON bo.owner_id = u.id
+          WHERE bo.building_id = $1 AND u.status = 'active'
+        `;
+        const ownersResult = await DatabaseService.query<{ id: string; name?: string }>(ownersQuery, [insurance.building_id]);
+
+        if (ownersResult.rows.length > 0) {
+          const ownerName = owner.name || 'المالك';
+          const unitDisplay = details.unit_display_name || details.unit_number;
+
+          // Send personalized notification to each owner
+          const notificationPromises = ownersResult.rows.map(async (buildingOwner) => {
+            if (buildingOwner.id === request.owner_id) {
+              // Selected owner gets personalized message
+              await FCMService.sendNotificationToUser(buildingOwner.id, {
+                type: 'insurance_deposited',
+                title: 'Insurance Deposited',
+                title_ar: 'تم إيداع التأمين',
+                body: `You have received insurance for ${details.building_name_ar} - ${unitDisplay}: ${formattedAmount} IQD`,
+                body_ar: `تم استلامك تأمين لـ ${details.building_name_ar} - ${unitDisplay}: ${formattedAmount} دينار`,
+                data: {
+                  insurance_id: insuranceId,
+                  building_id: insurance.building_id,
+                  building_name: details.building_name_ar,
+                  unit_number: details.unit_number,
+                  owner_id: request.owner_id,
+                  owner_name: ownerName,
+                  amount: insurance.insurance_amount.toString(),
+                },
+              });
+            } else {
+              // Other owners get notification about the selected owner
+              await FCMService.sendNotificationToUser(buildingOwner.id, {
+                type: 'insurance_deposited',
+                title: 'Insurance Deposited',
+                title_ar: 'تم إيداع التأمين',
+                body: `${ownerName} has received insurance for ${details.building_name_ar} - ${unitDisplay}: ${formattedAmount} IQD`,
+                body_ar: `${ownerName} تم استلامه تأمين لـ ${details.building_name_ar} - ${unitDisplay}: ${formattedAmount} دينار`,
+                data: {
+                  insurance_id: insuranceId,
+                  building_id: insurance.building_id,
+                  building_name: details.building_name_ar,
+                  unit_number: details.unit_number,
+                  owner_id: request.owner_id,
+                  owner_name: ownerName,
+                  amount: insurance.insurance_amount.toString(),
+                },
+              });
+            }
+          });
+
+          await Promise.all(notificationPromises);
+        }
+      } catch (error) {
+        console.error('Error sending FCM notification for insurance deposit:', error);
+        // Don't fail deposit if notification fails
+      }
+
       // Return updated insurance with details
       const updated = await this.getInsuranceById(insuranceId);
       if (!updated) {
@@ -465,30 +533,75 @@ export class InsuranceService {
 
       await client.query('COMMIT');
 
-      // Send FCM notification to owner for bulk deposit
-      const formattedTotal = new Intl.NumberFormat('ar-IQ', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(totalAmount);
+      // Send FCM notifications to all building owners (non-blocking)
+      try {
+        const formattedTotal = new Intl.NumberFormat('ar-IQ', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(totalAmount);
 
-      // Get building name
-      const buildingQuery = `SELECT name_ar FROM buildings WHERE id = $1`;
-      const buildingResult = await DatabaseService.query(buildingQuery, [buildingId]);
-      const buildingName = buildingResult.rows[0]?.name_ar || 'مبنى';
+        // Get building name
+        const buildingQuery = `SELECT name_ar FROM buildings WHERE id = $1`;
+        const buildingResult = await DatabaseService.query(buildingQuery, [buildingId]);
+        const buildingName = buildingResult.rows[0]?.name_ar || 'مبنى';
 
-      await FCMService.sendNotificationToUser(request.owner_id, {
-        type: 'insurance_deposited',
-        title: 'Insurance Deposit',
-        title_ar: 'إيداع تأمينات',
-        body: `${buildingName}: ${insurancesResult.rows.length} تأمين - ${formattedTotal} دينار`,
-        body_ar: `${buildingName}: ${insurancesResult.rows.length} تأمين - ${formattedTotal} دينار`,
-        data: {
-          building_id: buildingId,
-          building_name: buildingName,
-          count: insurancesResult.rows.length.toString(),
-          amount: totalAmount.toString(),
-        },
-      });
+        // Get all building owners
+        const ownersQuery = `
+          SELECT DISTINCT u.id, u.name
+          FROM users u
+          INNER JOIN building_owners bo ON bo.owner_id = u.id
+          WHERE bo.building_id = $1 AND u.status = 'active'
+        `;
+        const ownersResult = await DatabaseService.query<{ id: string; name?: string }>(ownersQuery, [buildingId]);
+
+        if (ownersResult.rows.length > 0) {
+          const ownerName = owner.name || 'المالك';
+
+          // Send personalized notification to each owner
+          const notificationPromises = ownersResult.rows.map(async (buildingOwner) => {
+            if (buildingOwner.id === request.owner_id) {
+              // Selected owner gets personalized message
+              await FCMService.sendNotificationToUser(buildingOwner.id, {
+                type: 'insurance_deposited',
+                title: 'Insurance Deposit',
+                title_ar: 'إيداع تأمينات',
+                body: `You have received ${insurancesResult.rows.length} insurances for ${buildingName}: ${formattedTotal} IQD`,
+                body_ar: `تم استلامك ${insurancesResult.rows.length} تأمين لـ ${buildingName}: ${formattedTotal} دينار`,
+                data: {
+                  building_id: buildingId,
+                  building_name: buildingName,
+                  count: insurancesResult.rows.length.toString(),
+                  amount: totalAmount.toString(),
+                  owner_id: request.owner_id,
+                  owner_name: ownerName,
+                },
+              });
+            } else {
+              // Other owners get notification about the selected owner
+              await FCMService.sendNotificationToUser(buildingOwner.id, {
+                type: 'insurance_deposited',
+                title: 'Insurance Deposit',
+                title_ar: 'إيداع تأمينات',
+                body: `${ownerName} has received ${insurancesResult.rows.length} insurances for ${buildingName}: ${formattedTotal} IQD`,
+                body_ar: `${ownerName} تم استلامه ${insurancesResult.rows.length} تأمين لـ ${buildingName}: ${formattedTotal} دينار`,
+                data: {
+                  building_id: buildingId,
+                  building_name: buildingName,
+                  count: insurancesResult.rows.length.toString(),
+                  amount: totalAmount.toString(),
+                  owner_id: request.owner_id,
+                  owner_name: ownerName,
+                },
+              });
+            }
+          });
+
+          await Promise.all(notificationPromises);
+        }
+      } catch (error) {
+        console.error('Error sending FCM notification for bulk insurance deposit:', error);
+        // Don't fail deposit if notification fails
+      }
 
       return {
         count: insurancesResult.rows.length,
