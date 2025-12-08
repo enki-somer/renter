@@ -28,12 +28,34 @@ export class WhatsAppService {
   private static readonly ACCESS_TOKEN = process.env.WHATSAPP_API_TOKEN;
   private static readonly RETRY_ATTEMPTS = parseInt(process.env.WHATSAPP_RETRY_ATTEMPTS || '3', 10);
   private static readonly RETRY_DELAY_MS = parseInt(process.env.WHATSAPP_RETRY_DELAY_MS || '5000', 10);
+  private static readonly DEBUG = process.env.WHATSAPP_DEBUG === 'true';
 
   /**
    * Check if WhatsApp API is configured
    */
   private static isConfigured(): boolean {
-    return !!(this.PHONE_NUMBER_ID && this.ACCESS_TOKEN);
+    const configured = !!(this.PHONE_NUMBER_ID && this.ACCESS_TOKEN);
+    
+    if (this.DEBUG) {
+      console.log('[WhatsApp Debug] Configuration check:', {
+        hasPhoneNumberId: !!this.PHONE_NUMBER_ID,
+        hasAccessToken: !!this.ACCESS_TOKEN,
+        tokenLength: this.ACCESS_TOKEN?.length || 0,
+        phoneNumberId: this.PHONE_NUMBER_ID ? `${this.PHONE_NUMBER_ID.substring(0, 5)}...` : 'not set',
+        apiVersion: this.API_VERSION,
+      });
+    }
+    
+    return configured;
+  }
+
+  /**
+   * Log debug information if debug mode is enabled
+   */
+  private static debugLog(message: string, data?: any): void {
+    if (this.DEBUG) {
+      console.log(`[WhatsApp Debug] ${message}`, data || '');
+    }
   }
 
   /**
@@ -76,16 +98,22 @@ export class WhatsAppService {
     context?: string,
     attempt: number = 1
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    this.debugLog(`Starting sendMessageWithRetry - Attempt ${attempt}`, { to, context });
+    
     if (!this.isConfigured()) {
-      const error = 'WhatsApp API not configured. Please set WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID';
+      const error = 'WhatsApp API not configured. Please set WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env file';
       console.warn(`[WhatsApp] ${error}`);
+      console.warn('[WhatsApp] Run "npm run test-whatsapp" to diagnose configuration issues');
       await WhatsAppLogService.logMessage(to, message, 'error', error, context);
       return { success: false, error };
     }
 
     try {
       const formattedPhone = this.formatPhoneNumber(to);
+      this.debugLog('Phone number formatted', { original: to, formatted: formattedPhone });
+      
       const url = `https://graph.facebook.com/${this.API_VERSION}/${this.PHONE_NUMBER_ID}/messages`;
+      this.debugLog('API URL', url);
 
       const payload = {
         messaging_product: 'whatsapp',
@@ -96,6 +124,13 @@ export class WhatsAppService {
         },
       };
 
+      this.debugLog('Sending request', { 
+        url, 
+        to: formattedPhone,
+        messageLength: message.length,
+        tokenLength: this.ACCESS_TOKEN?.length 
+      });
+
       const response = await axios.post<WhatsAppMessageResponse>(url, payload, {
         headers: {
           'Authorization': `Bearer ${this.ACCESS_TOKEN}`,
@@ -105,6 +140,9 @@ export class WhatsAppService {
       });
 
       const messageId = response.data.messages?.[0]?.id;
+      this.debugLog('Message sent successfully', { messageId, status: response.status });
+      
+      console.log(`[WhatsApp] ✓ Message sent successfully to ${formattedPhone} (Context: ${context || 'N/A'})`);
       await WhatsAppLogService.logMessage(to, message, 'success', undefined, context, messageId);
 
       return { success: true, messageId };
@@ -112,6 +150,33 @@ export class WhatsAppService {
       const axiosError = error as AxiosError<WhatsAppErrorResponse>;
       const errorMessage = axiosError.response?.data?.error?.message || error.message || 'Unknown error';
       const errorCode = axiosError.response?.data?.error?.code || axiosError.response?.status || 0;
+      const errorType = axiosError.response?.data?.error?.type || 'Unknown';
+
+      // Detailed error logging
+      console.error(`[WhatsApp] ✗ Error sending message (Attempt ${attempt}/${this.RETRY_ATTEMPTS}):`, {
+        code: errorCode,
+        type: errorType,
+        message: errorMessage,
+        to,
+        context,
+      });
+
+      this.debugLog('Full error details', {
+        status: axiosError.response?.status,
+        statusText: axiosError.response?.statusText,
+        data: axiosError.response?.data,
+        headers: axiosError.response?.headers,
+      });
+
+      // Provide helpful error messages
+      if (errorCode === 401) {
+        console.error('[WhatsApp] Authentication failed - Your access token may be invalid or expired');
+        console.error('[WhatsApp] Run "npm run test-whatsapp" to test your credentials');
+      } else if (errorCode === 403) {
+        console.error('[WhatsApp] Permission denied - Check your WhatsApp Business Account permissions');
+      } else if (errorCode === 400) {
+        console.error('[WhatsApp] Bad request - Check phone number format or message content');
+      }
 
       // Log the attempt
       await WhatsAppLogService.logMessage(
@@ -129,7 +194,7 @@ export class WhatsAppService {
 
       if (shouldRetry) {
         const delay = this.RETRY_DELAY_MS * attempt; // Exponential backoff
-        console.warn(`[WhatsApp] Retry attempt ${attempt + 1}/${this.RETRY_ATTEMPTS} after ${delay}ms`);
+        console.warn(`[WhatsApp] Retrying after ${delay}ms (attempt ${attempt + 1}/${this.RETRY_ATTEMPTS})`);
         await this.sleep(delay);
         return this.sendMessageWithRetry(to, message, context, attempt + 1);
       }

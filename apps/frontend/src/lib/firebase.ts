@@ -59,3 +59,7 @@ export const getVapidKey = (): string | undefined => {
   return process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
 };
 
+
+
+
+

@@ -2,6 +2,10 @@
 
 This guide will help you set up WhatsApp Business API integration for sending automated messages to tenants.
 
+> 🚨 **Having Issues?** Check [WHATSAPP_TROUBLESHOOTING.md](./WHATSAPP_TROUBLESHOOTING.md) for common problems and solutions.
+
+> 🧪 **Quick Test**: Run `npm run test-whatsapp` to diagnose configuration issues.
+
 ## Overview
 
 The WhatsApp integration sends automated messages in two scenarios:
@@ -96,16 +100,34 @@ https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages
 
 ## Step 6: Configure Environment Variables
 
-Add the following to your `.env` file in `apps/backend/`:
+**Important**: Create a `.env` file (not `env.example`) in `apps/backend/`:
+
+```bash
+# Create .env file from template
+cd apps/backend
+cp env.example .env
+```
+
+Edit the `.env` file and add your credentials:
 
 ```env
 # WhatsApp Business API Configuration
-WHATSAPP_API_TOKEN=your_access_token_here
+WHATSAPP_API_TOKEN=your_access_token_here_100plus_characters
 WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id_here
 WHATSAPP_API_VERSION=v21.0
 WHATSAPP_RETRY_ATTEMPTS=3
 WHATSAPP_RETRY_DELAY_MS=5000
+WHATSAPP_DEBUG=false
+
+# Optional: For testing
+TEST_PHONE_NUMBER=+964XXXXXXXXXX
 ```
+
+**Critical Notes**:
+- ⚠️ Access token should be **100+ characters long**
+- ⚠️ Use a **System User token** for production (permanent)
+- ⚠️ Temporary tokens expire in **24 hours**
+- ⚠️ Never commit the `.env` file to version control
 
 ## Step 7: Install Dependencies
 
@@ -118,11 +140,34 @@ npm install axios
 
 ## Step 8: Test the Integration
 
+### Run Diagnostic Test (Recommended)
+
+Before testing with real leases, run the diagnostic script:
+
+```bash
+cd apps/backend
+
+# Set your test phone number in .env
+echo "TEST_PHONE_NUMBER=+964XXXXXXXXXX" >> .env
+
+# Run the test
+npm run test-whatsapp
+```
+
+This will:
+- ✓ Validate your configuration
+- ✓ Check credential format
+- ✓ Test API connectivity
+- ✓ Send a test message to your phone
+- ✓ Provide detailed error messages if something is wrong
+
 ### Test Lease Welcome Message
 
 1. Create a new lease in your application
-2. Ensure the renter has a valid phone number
-3. Check the console logs for WhatsApp message status
+2. Ensure the renter has a valid phone number in international format (+964...)
+3. Check the console logs for WhatsApp message status:
+   - Look for `[WhatsApp] ✓ Message sent successfully`
+   - Or `[WhatsApp] ✗ Error sending message`
 4. The tenant should receive a welcome message on WhatsApp
 
 ### Test Payment Receipt Message
@@ -131,6 +176,17 @@ npm install axios
 2. Ensure the renter has a valid phone number
 3. Check the console logs for WhatsApp message status
 4. The tenant should receive a receipt message on WhatsApp
+
+### Enable Debug Mode
+
+For detailed logging during testing:
+
+```env
+# In .env file
+WHATSAPP_DEBUG=true
+```
+
+Then restart your backend server.
 
 ## Step 9: Message Templates (Optional)
 
@@ -148,20 +204,33 @@ For production use, you may want to create pre-approved message templates:
 
 ## Troubleshooting
 
-### Messages Not Sending
+### Quick Diagnosis
 
-1. **Check API Token**: Ensure your token is valid and not expired
-2. **Check Phone Number ID**: Verify the ID is correct
-3. **Check Phone Format**: Phone numbers must be in international format (e.g., +964XXXXXXXXX)
-4. **Check Console Logs**: Look for error messages in the backend logs
-5. **Verify WhatsApp Business Account**: Ensure your account is active and verified
+If messages aren't sending, run:
+
+```bash
+npm run test-whatsapp
+```
+
+This will identify the problem and provide specific solutions.
+
+### Common Issues
+
+For detailed troubleshooting, see **[WHATSAPP_TROUBLESHOOTING.md](./WHATSAPP_TROUBLESHOOTING.md)**
+
+Quick checks:
+1. **Check API Token**: Should be 100+ characters, not expired
+2. **Check Phone Number ID**: Verify it's correct from Meta Business Suite
+3. **Check Phone Format**: Must be in international format (+964XXXXXXXXX)
+4. **Check .env Location**: Must be in `apps/backend/` directory
+5. **Enable Debug Mode**: Set `WHATSAPP_DEBUG=true` in `.env`
 
 ### Common Error Codes
 
-- **401 Unauthorized**: Invalid or expired access token
-- **403 Forbidden**: Insufficient permissions or account not verified
-- **429 Too Many Requests**: Rate limit exceeded (free tier: 1,000 conversations/month)
-- **400 Bad Request**: Invalid phone number format or missing required fields
+- **401 Unauthorized**: Invalid or expired access token → Generate new token
+- **403 Forbidden**: Insufficient permissions → Check account verification
+- **429 Too Many Requests**: Rate limit exceeded → Wait before retrying
+- **400 Bad Request**: Invalid phone number or request format
 
 ### Phone Number Format
 
@@ -171,6 +240,14 @@ Phone numbers must be in international format:
 - ❌ Wrong: `9647501234567` (missing +)
 
 The service automatically formats phone numbers, but ensure the input is valid.
+
+### Getting Help
+
+1. Run the diagnostic script: `npm run test-whatsapp`
+2. Enable debug mode: `WHATSAPP_DEBUG=true`
+3. Check logs for `[WhatsApp]` messages
+4. Review [WHATSAPP_TROUBLESHOOTING.md](./WHATSAPP_TROUBLESHOOTING.md)
+5. Check Meta's [API Documentation](https://developers.facebook.com/docs/whatsapp/cloud-api)
 
 ## Free Tier Limits
 

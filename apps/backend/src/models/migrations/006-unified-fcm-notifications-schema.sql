@@ -129,3 +129,7 @@ BEGIN
     RAISE NOTICE 'FCM and Notifications schema verification successful';
 END $$;
 
+
+
+
+

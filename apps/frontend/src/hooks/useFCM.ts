@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getToken, onMessage, MessagePayload } from 'firebase/messaging';
 import { getFirebaseMessaging, getVapidKey } from '@/lib/firebase';
-import { useNotificationContext } from '@/contexts/NotificationContext';
 import axios from 'axios';
 
 const API_URL = '/api';
@@ -12,8 +11,15 @@ export interface NotificationPermissionState {
   loading: boolean;
 }
 
+// Browser-only notification trigger
+const triggerNotificationRefresh = () => {
+  if (typeof window !== 'undefined') {
+    const event = new CustomEvent('notification-received');
+    window.dispatchEvent(event);
+  }
+};
+
 export const useFCM = (user: { id: string } | null) => {
-  const { triggerNotificationRefresh } = useNotificationContext();
   const [permissionState, setPermissionState] = useState<NotificationPermissionState>({
     granted: false,
     denied: false,
@@ -204,7 +210,7 @@ export const useFCM = (user: { id: string } | null) => {
         unsubscribe();
       }
     };
-  }, [permissionState.granted, user, triggerNotificationRefresh]);
+  }, [permissionState.granted, user]);
 
   // Auto-refresh token if needed
   useEffect(() => {

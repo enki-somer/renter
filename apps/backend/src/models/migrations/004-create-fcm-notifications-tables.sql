@@ -48,3 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created
 COMMENT ON TABLE fcm_tokens IS 'Stores FCM device tokens for push notifications (one token per device)';
 COMMENT ON TABLE notifications IS 'Stores notification history with read/unread status for notification center';
 
+
+
+
+

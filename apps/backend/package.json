@@ -30,6 +30,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test-fcm": "ts-node src/scripts/test-fcm-notification.ts",
+    "test-whatsapp": "ts-node src/scripts/test-whatsapp.ts",
     "lint": "eslint src/**/*.ts",
     "lint:fix": "eslint src/**/*.ts --fix"
   },

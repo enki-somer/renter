@@ -11,6 +11,9 @@ const NotificationContext = createContext<NotificationContextType | null>(null);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const triggerNotificationRefresh = useCallback(() => {
+    // Only dispatch events in browser environment
+    if (typeof window === 'undefined') return;
+    
     // Dispatch a custom event that NotificationPanel can listen to
     const event = new CustomEvent('notification-received');
     window.dispatchEvent(event);
@@ -18,6 +21,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const onNotificationReceived = useCallback((callback: () => void) => {
+    // Return no-op cleanup function during SSR
+    if (typeof window === 'undefined') {
+      return () => {};
+    }
+    
     const handler = () => {
       console.log('[NotificationContext] Notification received event handler called');
       callback();
@@ -40,9 +48,24 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
 export function useNotificationContext() {
   const context = useContext(NotificationContext);
+  
+  // Return no-op functions during SSR or if context is not available
   if (!context) {
-    throw new Error('useNotificationContext must be used within NotificationProvider');
+    // Only throw error in browser environment
+    if (typeof window !== 'undefined') {
+      throw new Error('useNotificationContext must be used within NotificationProvider');
+    }
+    // Return safe defaults for SSR
+    return {
+      triggerNotificationRefresh: () => {},
+      onNotificationReceived: () => () => {},
+    };
   }
+  
   return context;
 }
+
+
+
+
 

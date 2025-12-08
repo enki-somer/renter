@@ -15,6 +15,9 @@ export default function FCMProvider({ children }: FCMProviderProps) {
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
+    // Skip if not in browser environment
+    if (typeof window === 'undefined') return;
+    
     console.log('[FCMProvider] Checking permission state:', { 
       user: !!user, 
       permissionState,
@@ -35,7 +38,7 @@ export default function FCMProvider({ children }: FCMProviderProps) {
     console.log('[FCMProvider] LocalStorage state:', { 
       permissionRequested, 
       permissionGranted,
-      browserPermission: Notification.permission 
+      browserPermission: 'Notification' in window ? Notification.permission : 'default'
     });
 
     // If permission is already granted in browser, register token
@@ -110,4 +113,3 @@ export default function FCMProvider({ children }: FCMProviderProps) {
     </>
   );
 }
-

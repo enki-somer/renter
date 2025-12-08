@@ -2,12 +2,7 @@ import type { Metadata } from "next";
 import React, { ReactNode } from "react";
 import { Changa } from "next/font/google";
 import "./globals.css";
-import { QueryProvider } from "../providers/query-provider";
-import { NotificationProvider } from "../contexts/NotificationContext";
-import { Toaster } from "sonner";
-import InstallPrompt from "../components/pwa/InstallPrompt";
-import ServiceWorkerRegistration from "../components/pwa/ServiceWorkerRegistration";
-import FCMProvider from "../components/fcm/FCMProvider";
+import ClientProviders from "../components/providers/ClientProviders";
 
 const changa = Changa({
   variable: "--font-changa",
@@ -52,28 +47,9 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl">
       <body className={`${changa.variable} font-sans antialiased`}>
-        <QueryProvider>
-          <NotificationProvider>
-            <FCMProvider>
-              {children}
-              <Toaster 
-                position="top-center"
-                dir="rtl"
-                theme="system"
-                toastOptions={{
-                  style: {
-                    fontFamily: 'var(--font-changa), system-ui, sans-serif',
-                  },
-                  className: 'rtl:text-right',
-                }}
-                richColors
-                closeButton
-              />
-              <InstallPrompt />
-              <ServiceWorkerRegistration />
-            </FCMProvider>
-          </NotificationProvider>
-        </QueryProvider>
+        <ClientProviders>
+          {children}
+        </ClientProviders>
       </body>
     </html>
   );
