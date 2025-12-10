@@ -365,7 +365,7 @@ export class InsuranceService {
 
       // Send FCM notifications to building owners (non-blocking)
       try {
-        const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+        const formattedAmount = new Intl.NumberFormat('en-US', {
           minimumFractionDigits: 0,
           maximumFractionDigits: 0,
         }).format(parseFloat(insurance.insurance_amount.toString()));
@@ -540,7 +540,7 @@ export class InsuranceService {
 
       // Send FCM notifications to all building owners (non-blocking)
       try {
-        const formattedTotal = new Intl.NumberFormat('ar-IQ', {
+        const formattedTotal = new Intl.NumberFormat('en-US', {
           minimumFractionDigits: 0,
           maximumFractionDigits: 0,
         }).format(totalAmount);

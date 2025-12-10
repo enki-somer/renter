@@ -163,6 +163,10 @@ export class BuildingService {
       fields.push(`description_ar = $${paramCount++}`);
       values.push(data.description_ar);
     }
+    if (data.total_area_sqm !== undefined) {
+      fields.push(`total_area_sqm = $${paramCount++}`);
+      values.push(data.total_area_sqm);
+    }
 
     if (fields.length === 0) {
       return this.getBuildingById(id);

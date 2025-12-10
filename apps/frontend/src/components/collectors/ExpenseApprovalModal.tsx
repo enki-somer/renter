@@ -358,7 +358,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
             <Button
               onClick={() => rejectMutation.mutate()}
               disabled={isLoading}
-              className="bg-red-600 hover:bg-red-700 text-white"
+              className="bg-red-700 hover:bg-red-800 text-white font-semibold shadow-md hover:shadow-lg transition-all"
             >
               <XCircle className="w-4 h-4 ml-2" />
               رفض
@@ -366,7 +366,7 @@ export default function ExpenseApprovalModal({ expense, collectorId, onClose }: 
             <Button
               onClick={() => approveMutation.mutate()}
               disabled={isLoading}
-              className="bg-green-600 hover:bg-green-700 text-white"
+              className="bg-green-700 hover:bg-green-800 text-white font-semibold shadow-md hover:shadow-lg transition-all"
             >
               <CheckCircle className="w-4 h-4 ml-2" />
               موافقة

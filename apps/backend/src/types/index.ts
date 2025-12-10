@@ -544,3 +544,103 @@ export interface ReturnToTenantRequest {
   notes_ar?: string;
 }
 
+// Owner Advances types
+export type AdvanceTransactionType = 'loan' | 'debt';
+export type AdvanceStatus = 'pending' | 'partially_settled' | 'fully_settled';
+export type AdvanceSettlementType = 'auto' | 'manual';
+
+export interface OwnerAdvance {
+  id: string;
+  owner_id: string;
+  building_id?: string;
+  admin_id: string;
+  transaction_type: AdvanceTransactionType;
+  amount: number;
+  remaining_balance: number;
+  status: AdvanceStatus;
+  auto_deduct: boolean;
+  transaction_date: Date;
+  notes?: string;
+  notes_ar?: string;
+  receipt_url?: string;
+  metadata?: any;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface OwnerAdvanceWithDetails extends OwnerAdvance {
+  owner?: {
+    id: string;
+    name?: string;
+  };
+  building?: {
+    id: string;
+    name_ar: string;
+  };
+  admin?: {
+    id: string;
+    name?: string;
+  };
+  settlements?: OwnerAdvanceSettlement[];
+  total_settled_amount?: number;
+}
+
+export interface OwnerAdvanceSettlement {
+  id: string;
+  advance_id: string;
+  payment_transaction_id?: string;
+  settled_amount: number;
+  settlement_type: AdvanceSettlementType;
+  settled_date: Date;
+  settled_by_admin_id?: string;
+  notes?: string;
+  notes_ar?: string;
+  created_at: Date;
+}
+
+export interface OwnerAdvanceSettlementWithDetails extends OwnerAdvanceSettlement {
+  advance?: OwnerAdvance;
+  payment_transaction?: {
+    id: string;
+    amount: number;
+    transaction_date: Date;
+  };
+  settled_by_admin?: {
+    id: string;
+    name?: string;
+  };
+}
+
+export interface CreateAdvanceRequest {
+  owner_id: string;
+  building_id?: string;
+  transaction_type: AdvanceTransactionType;
+  amount: number;
+  notes?: string;
+  notes_ar?: string;
+  receipt_file?: string; // base64 encoded file
+  auto_deduct?: boolean;
+}
+
+export interface UpdateAdvanceRequest {
+  notes?: string;
+  notes_ar?: string;
+  auto_deduct?: boolean;
+}
+
+export interface SettleAdvanceRequest {
+  amount: number;
+  settlement_type?: AdvanceSettlementType;
+  notes?: string;
+  notes_ar?: string;
+}
+
+export interface AdvanceSummary {
+  total_pending_loans: number;
+  total_pending_debts: number;
+  total_settled_loans: number;
+  total_settled_debts: number;
+  pending_advances_count: number;
+  settled_advances_count: number;
+}
+

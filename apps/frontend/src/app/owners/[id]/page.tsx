@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, User, Phone, Mail, Building2, Edit, Trash2, Plus, Unlink, ChevronLeft } from 'lucide-react';
-import { ownerApi, buildingApi } from '../../../lib/api';
-import { Owner, Building } from '../../../types';
+import { ArrowLeft, User, Phone, Mail, Building2, Edit, Trash2, Plus, Unlink, ChevronLeft, DollarSign, Eye } from 'lucide-react';
+import { ownerApi, buildingApi, advanceApi } from '../../../lib/api';
+import { Owner, Building, OwnerAdvance } from '../../../types';
+import CreateAdvanceDialog from '../../../components/admin/advances/CreateAdvanceDialog';
+import AdvanceDetailsDialog from '../../../components/admin/advances/AdvanceDetailsDialog';
 import { Button } from '../../../components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import AdminLayout from '../../../components/layout/AdminLayout';
@@ -43,6 +45,11 @@ export default function OwnerDetailPage() {
   const [editingBuildingArea, setEditingBuildingArea] = useState<{ buildingId: string; ownerBuilding: any } | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCreateAdvanceOpen, setIsCreateAdvanceOpen] = useState(false);
+  const [selectedAdvance, setSelectedAdvance] = useState<OwnerAdvance | null>(null);
+  const [isAdvanceDetailsOpen, setIsAdvanceDetailsOpen] = useState(false);
+  const [advanceToDelete, setAdvanceToDelete] = useState<OwnerAdvance | null>(null);
+  const [showDeleteAdvanceDialog, setShowDeleteAdvanceDialog] = useState(false);
 
   // Fetch owner details
   const { data: owner, isLoading, error } = useQuery({
@@ -56,6 +63,42 @@ export default function OwnerDetailPage() {
     queryKey: ['buildings'],
     queryFn: buildingApi.getAll,
   });
+
+  // Fetch owner advances
+  const { data: ownerAdvances = [], refetch: refetchAdvances } = useQuery<OwnerAdvance[]>({
+    queryKey: ['owner-advances', ownerId],
+    queryFn: () => advanceApi.getByOwner(ownerId),
+    enabled: !!ownerId,
+  });
+
+  // Fetch advances summary
+  const { data: advancesSummary } = useQuery({
+    queryKey: ['owner-advances-summary', ownerId],
+    queryFn: () => advanceApi.getSummary(ownerId),
+    enabled: !!ownerId,
+  });
+
+  // Delete advance mutation
+  const deleteAdvanceMutation = useMutation({
+    mutationFn: (advanceId: string) => advanceApi.delete(advanceId),
+    onSuccess: () => {
+      toast.success('تم حذف السلفة بنجاح');
+      refetchAdvances();
+      queryClient.invalidateQueries({ queryKey: ['owner-advances-summary', ownerId] });
+      queryClient.invalidateQueries({ queryKey: ['owners', ownerId] });
+      setShowDeleteAdvanceDialog(false);
+      setAdvanceToDelete(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message_ar || 'فشل في حذف السلفة');
+    },
+  });
+
+  const handleDeleteAdvance = () => {
+    if (advanceToDelete) {
+      deleteAdvanceMutation.mutate(advanceToDelete.id);
+    }
+  };
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -249,7 +292,7 @@ export default function OwnerDetailPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {owner.owner_buildings.map((ownerBuilding) => {
+                      {owner.owner_buildings.map((ownerBuilding: any) => {
                         const percentage = Number(ownerBuilding.share_percentage);
                         return (
                           <TableRow 
@@ -396,8 +439,134 @@ export default function OwnerDetailPage() {
               </div>
             )}
 
-            {/* Notes Section (Placeholder for future) */}
+            {/* Advances Section */}
             <div className="bg-white border border-gray-300">
+              <div className="px-6 py-4 border-b border-gray-300 bg-gray-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">السلف</h2>
+                  {advancesSummary && advancesSummary.total_pending_loans > 0 && (
+                    <div className="flex gap-4 mt-2 text-sm">
+                      <span className="text-red-600">سلف معلقة: {formatNumberWithDecimals(advancesSummary.total_pending_loans)} IQD</span>
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => setIsCreateAdvanceOpen(true)}
+                  className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-[#6d1625] to-[#8a1c2f] rounded-lg shadow-sm hover:shadow-md transition-all duration-200 hover:scale-105"
+                >
+                  <Plus className="w-4 h-4 ml-2" />
+                  <span>تسجيل معاملة جديدة</span>
+                </button>
+              </div>
+
+              {!ownerAdvances || ownerAdvances.length === 0 ? (
+                <div className="p-12 text-center border-t border-gray-200">
+                  <DollarSign className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <h3 className="text-base font-medium text-gray-700 mb-1">لا توجد سلف مسجلة</h3>
+                  <p className="text-sm text-gray-500 mb-4">ابدأ بتسجيل سلفة لهذا المالك</p>
+                  <button
+                    onClick={() => setIsCreateAdvanceOpen(true)}
+                    className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-[#6d1625] to-[#8a1c2f] rounded-lg shadow-sm hover:shadow-md transition-all duration-200 hover:scale-105"
+                  >
+                    <Plus className="w-4 h-4 ml-2" />
+                    <span>تسجيل معاملة جديدة</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-gray-50 border-b border-gray-300">
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المبلغ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الواصل</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">المتبقي</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">التاريخ</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الملاحظات</TableHead>
+                        <TableHead className="text-right font-semibold text-gray-700 h-11 px-4 border-l border-gray-300 text-xs uppercase">الحالة</TableHead>
+                        <TableHead className="text-center font-semibold text-gray-700 h-11 px-4 text-xs uppercase">الإجراءات</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {ownerAdvances.map((advance: OwnerAdvance) => {
+                        const totalPaid = advance.amount - advance.remaining_balance;
+                        return (
+                          <TableRow 
+                            key={advance.id}
+                            className="border-b border-gray-200 hover:bg-gray-50 transition-colors"
+                          >
+                            <TableCell className="px-4 py-3 border-l border-gray-200">
+                              <span className="text-gray-900 font-semibold text-base">
+                                {formatNumberWithDecimals(advance.amount)} <span className="text-gray-500 text-sm">IQD</span>
+                              </span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 border-l border-gray-200">
+                              <span className="text-[#10B981] font-semibold text-base">
+                                {formatNumberWithDecimals(totalPaid)} <span className="text-gray-500 text-sm">IQD</span>
+                              </span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 border-l border-gray-200">
+                              <span className="text-[#EF4444] font-semibold text-base">
+                                {formatNumberWithDecimals(advance.remaining_balance)} <span className="text-gray-500 text-sm">IQD</span>
+                              </span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 border-l border-gray-200 text-gray-600 text-sm">
+                              {new Date(advance.transaction_date).toLocaleDateString('ar-IQ')}
+                            </TableCell>
+                            <TableCell className="px-4 py-3 border-l border-gray-200 text-gray-600 text-sm max-w-[200px]">
+                              {advance.notes_ar ? (
+                                <span className="truncate block" title={advance.notes_ar}>
+                                  {advance.notes_ar}
+                                </span>
+                              ) : (
+                                <span className="text-gray-400 italic">لا توجد</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="px-4 py-3 border-l border-gray-200">
+                              <span className={`px-2 py-1 rounded text-xs font-medium ${
+                                advance.status === 'fully_settled' 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : advance.status === 'partially_settled'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-yellow-100 text-yellow-700'
+                              }`}>
+                                {advance.status === 'fully_settled' ? 'مسدد كلياً' : advance.status === 'partially_settled' ? 'مسدد جزئياً' : 'معلق'}
+                              </span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <div className="flex gap-2 justify-center items-center">
+                                <button
+                                  onClick={() => {
+                                    setSelectedAdvance(advance);
+                                    setIsAdvanceDetailsOpen(true);
+                                  }}
+                                  className="group relative inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-[#6d1625] to-[#8a1c2f] rounded-lg shadow-sm hover:shadow-md transition-all duration-200 hover:scale-105"
+                                >
+                                  <Eye className="w-3.5 h-3.5 ml-1" />
+                                  <span>عرض</span>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setAdvanceToDelete(advance);
+                                    setShowDeleteAdvanceDialog(true);
+                                  }}
+                                  className="group relative inline-flex items-center justify-center p-1.5 text-[#EF4444] bg-red-50 rounded-lg border border-red-200 hover:bg-red-100 hover:border-red-300 transition-all duration-200 hover:scale-105"
+                                  title="حذف"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+
+            {/* Notes Section (Placeholder for future) */}
+           {/* <div className="bg-white border border-gray-300">
               <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
                 <h2 className="text-lg font-semibold text-gray-900">الملاحظات والإجراءات الإدارية</h2>
               </div>
@@ -406,7 +575,7 @@ export default function OwnerDetailPage() {
                   <p className="text-sm text-gray-500">سيتم إضافة قسم الملاحظات والإجراءات الإدارية قريباً</p>
                 </div>
               </div>
-            </div>
+            </div>*/}
           </div>
 
           {/* Modals */}
@@ -445,7 +614,7 @@ export default function OwnerDetailPage() {
             />
           )}
 
-          {/* Delete Confirmation Dialog */}
+          {/* Delete Owner Confirmation Dialog */}
           <ConfirmationDialog
             isOpen={showDeleteDialog}
             onClose={() => setShowDeleteDialog(false)}
@@ -457,6 +626,50 @@ export default function OwnerDetailPage() {
             variant="destructive"
             isLoading={isDeleting}
           />
+
+          {/* Delete Advance Confirmation Dialog */}
+          <ConfirmationDialog
+            isOpen={showDeleteAdvanceDialog}
+            onClose={() => {
+              setShowDeleteAdvanceDialog(false);
+              setAdvanceToDelete(null);
+            }}
+            onConfirm={handleDeleteAdvance}
+            title="حذف السلفة"
+            description={`هل أنت متأكد من حذف هذه السلفة بمبلغ ${advanceToDelete ? formatNumberWithDecimals(advanceToDelete.amount) : '0'} IQD؟\n\nسيتم حذف جميع سجلات التسديد المرتبطة بها. هذا الإجراء لا يمكن التراجع عنه.`}
+            confirmText="حذف"
+            cancelText="إلغاء"
+            variant="destructive"
+            isLoading={deleteAdvanceMutation.isPending}
+          />
+
+          {/* Advance Dialogs */}
+          <CreateAdvanceDialog
+            open={isCreateAdvanceOpen}
+            onClose={() => setIsCreateAdvanceOpen(false)}
+            onSuccess={() => {
+              refetchAdvances();
+              queryClient.invalidateQueries({ queryKey: ['owner-advances-summary', ownerId] });
+              setIsCreateAdvanceOpen(false);
+            }}
+            preselectedOwnerId={ownerId}
+          />
+
+          {selectedAdvance && (
+            <AdvanceDetailsDialog
+              advance={selectedAdvance}
+              open={isAdvanceDetailsOpen}
+              onClose={() => {
+                setIsAdvanceDetailsOpen(false);
+                setSelectedAdvance(null);
+              }}
+              onUpdate={() => {
+                refetchAdvances();
+                queryClient.invalidateQueries({ queryKey: ['owner-advances-summary', ownerId] });
+                queryClient.invalidateQueries({ queryKey: ['owners', ownerId] });
+              }}
+            />
+          )}
         </div>
       </AdminLayout>
     </ProtectedRoute>

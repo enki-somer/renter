@@ -414,7 +414,7 @@ export class RenterService {
       
       if (unitResult.rows.length > 0) {
         const unit = unitResult.rows[0];
-        const formattedRent = new Intl.NumberFormat('ar-IQ', {
+        const formattedRent = new Intl.NumberFormat('en-US', {
           minimumFractionDigits: 0,
           maximumFractionDigits: 0,
         }).format(parseFloat(newLease.rent_amount.toString()));

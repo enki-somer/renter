@@ -90,7 +90,7 @@ export class ExpenseService {
     });
 
     // Send FCM notification to all admins with detailed information
-    const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+    const formattedAmount = new Intl.NumberFormat('en-US', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(expense.amount);
@@ -120,7 +120,7 @@ export class ExpenseService {
         title: 'New Expense Submitted',
         title_ar: 'مصروف جديد مقدم للموافقة',
         body: `${collectorName} - ${buildingName}: ${formattedAmount} IQD`,
-        body_ar: `${collectorName} - ${buildingName}: ${formattedAmount} دينار`,
+        body_ar: `مصروف جديد في "${buildingName}" بقيمة ${formattedAmount} دينار`,
         data: {
           expense_id: expense.id,
           collector_id: expense.collector_id,
@@ -243,7 +243,7 @@ export class ExpenseService {
     const expense = result.rows[0];
 
     // Send FCM notification to collector with details
-    const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+    const formattedAmount = new Intl.NumberFormat('en-US', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(expense.amount);

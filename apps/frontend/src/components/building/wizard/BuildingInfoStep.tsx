@@ -77,13 +77,15 @@ export default function BuildingInfoStep({ state, updateBuilding, setErrors }: B
 
           <div>
             <Input
-              label="المساحة الإجمالية (م²)"
+              label="المساحة الإجمالية (م²) *"
               type="number"
               min="0"
               step="0.01"
               value={state.building.total_area_sqm || ''}
               onChange={(e) => handleInputChange('total_area_sqm', parseFloat(e.target.value) || undefined)}
               placeholder="أدخل المساحة الإجمالية بالمتر المربع"
+              error={state.errors.total_area_sqm}
+              required
             />
           </div>
         </div>

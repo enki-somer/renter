@@ -21,6 +21,7 @@ import authRoutes from './routes/auth.routes';
 import expenseRoutes from './routes/expense.routes';
 import insuranceRoutes from './routes/insurance.routes';
 import fcmRoutes from './routes/fcm.routes';
+import advanceRoutes from './routes/advance.routes';
 
 // Load environment variables
 dotenv.config();
@@ -121,6 +122,16 @@ console.log(`📁 Serving expense receipts from: ${expensesUploadDir}`);
 app.use('/api/uploads/expenses', express.static(expensesUploadDir));
 app.use('/uploads/expenses', express.static(expensesUploadDir));
 
+// Serve advance receipt files
+const advancesUploadDir = process.env.ADVANCE_RECEIPTS_UPLOAD_DIR 
+  ? process.env.ADVANCE_RECEIPTS_UPLOAD_DIR
+  : path.join(process.cwd(), 'uploads', 'advances');
+
+console.log(`📁 Serving advance receipts from: ${advancesUploadDir}`);
+
+app.use('/api/uploads/advances', express.static(advancesUploadDir));
+app.use('/uploads/advances', express.static(advancesUploadDir));
+
 // Logging middleware
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('combined'));
@@ -164,6 +175,7 @@ app.use('/api', ownerRoutes);
 app.use('/api', expenseRoutes);
 app.use('/api', insuranceRoutes);
 app.use('/api', fcmRoutes);
+app.use('/api/advances', advanceRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

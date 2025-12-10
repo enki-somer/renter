@@ -572,6 +572,25 @@ export class PaymentService {
       }
 
       await client.query('COMMIT');
+      
+      console.log('✅ [recordPayment] Payment transaction committed');
+      
+      // Auto-settle owner advances from this collection
+      // Must be done AFTER commit to ensure payment is saved
+      const transactionId = transactionResult.rows[0].id;
+      try {
+        console.log('🔄 [recordPayment] Starting auto-settlement for lease:', leaseId);
+        await this.autoSettleOwnerAdvances(
+          leaseId,
+          amount,
+          transactionId,
+          collectorId
+        );
+        console.log('✅ [recordPayment] Auto-settlement completed');
+      } catch (error) {
+        console.error('❌ Error auto-settling advances:', error);
+        // Don't fail the payment if advance settlement fails
+      }
 
       // Send WhatsApp receipt message (non-blocking)
       try {
@@ -621,6 +640,8 @@ export class PaymentService {
             );
           }
 
+          console.log('📡 [recordPayment] Emitting payment_recorded socket event');
+          
           // Emit socket event for payment recording
           emitSocketEvent('payment_recorded', {
             payment_id: updatedPayment.id,
@@ -646,7 +667,7 @@ export class PaymentService {
           });
 
           // Send FCM notifications
-          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+          const formattedAmount = new Intl.NumberFormat('en-US', {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }).format(parseFloat(amount.toString()));
@@ -657,7 +678,7 @@ export class PaymentService {
             title: 'Payment Collected',
             title_ar: 'تحصيل جديد',
             body: `${collectorName} - ${renterInfo.building_name_ar} - ${renterInfo.unit_number}: ${formattedAmount} IQD`,
-            body_ar: `${collectorName} - ${renterInfo.building_name_ar} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
+            body_ar: `تم تحصيل إيجار الشقة ${renterInfo.unit_number} في "${renterInfo.building_name_ar}" بقيمة ${formattedAmount} دينار`,
             data: {
               payment_id: updatedPayment.id,
               lease_id: leaseId,
@@ -676,7 +697,7 @@ export class PaymentService {
               title: 'Payment Collected',
               title_ar: 'تحصيل جديد',
               body: `${collectorName} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
-              body_ar: `${collectorName} - ${renterInfo.unit_number}: ${formattedAmount} دينار`,
+              body_ar: `تم تحصيل إيجار الشقة ${renterInfo.unit_number} في "${renterInfo.building_name_ar}" بقيمة ${formattedAmount} دينار`,
               data: {
                 payment_id: updatedPayment.id,
                 lease_id: leaseId,
@@ -704,6 +725,70 @@ export class PaymentService {
       throw error;
     } finally {
       client.release();
+    }
+  }
+
+  /**
+   * Auto-settle owner advances from rent collection
+   * Called after a payment transaction is recorded
+   */
+  private static async autoSettleOwnerAdvances(
+    leaseId: string,
+    collectionAmount: number,
+    paymentTransactionId: string,
+    adminId: string
+  ): Promise<void> {
+    try {
+      // Import AdvanceService dynamically to avoid circular dependency
+      const { AdvanceService } = await import('./advance.service');
+
+      // Get building and owners from lease
+      const buildingOwnersQuery = `
+        SELECT DISTINCT
+          bo.owner_id,
+          bo.owner_area_sqm,
+          b.total_area_sqm
+        FROM leases l
+        INNER JOIN units u ON u.id = l.unit_id
+        INNER JOIN buildings b ON b.id = u.building_id
+        INNER JOIN building_owners bo ON bo.building_id = b.id
+        WHERE l.id = $1
+      `;
+
+      const ownersResult = await DatabaseService.query<{
+        owner_id: string;
+        owner_area_sqm: number;
+        total_area_sqm: number;
+      }>(buildingOwnersQuery, [leaseId]);
+
+      if (ownersResult.rows.length === 0) {
+        return; // No owners to settle advances for
+      }
+
+      // For each owner, calculate their share and auto-settle advances
+      for (const ownerRow of ownersResult.rows) {
+        const { owner_id, owner_area_sqm, total_area_sqm } = ownerRow;
+
+        // Calculate owner's share of this collection
+        const sharePercentage = total_area_sqm > 0 
+          ? (owner_area_sqm / total_area_sqm) * 100 
+          : 0;
+        
+        const ownerShare = (collectionAmount * sharePercentage) / 100;
+
+        if (ownerShare > 0) {
+          // Auto-settle advances for this owner
+          await AdvanceService.autoSettleFromCollection(
+            owner_id,
+            ownerShare,
+            paymentTransactionId,
+            adminId
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Error in autoSettleOwnerAdvances:', error);
+      throw error;
     }
   }
 
@@ -1125,7 +1210,7 @@ export class PaymentService {
           });
 
           // Send FCM notifications for advance payment
-          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+          const formattedAmount = new Intl.NumberFormat('en-US', {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }).format(parseFloat(totalAmount.toString()));
@@ -1387,7 +1472,7 @@ export class PaymentService {
           
           if (buildingInfoResult.rows.length > 0) {
             const buildingInfo = buildingInfoResult.rows[0];
-            const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+            const formattedAmount = new Intl.NumberFormat('en-US', {
               minimumFractionDigits: 0,
               maximumFractionDigits: 0,
             }).format(parseFloat(amount.toString()));
@@ -1590,7 +1675,7 @@ export class PaymentService {
         
         if (buildingInfoResult.rows.length > 0) {
           const buildingInfo = buildingInfoResult.rows[0];
-          const formattedAmount = new Intl.NumberFormat('ar-IQ', {
+          const formattedAmount = new Intl.NumberFormat('en-US', {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }).format(parseFloat(amount.toString()));

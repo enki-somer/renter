@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import NotificationPanel from '../fcm/NotificationPanel';
+import NotificationPanelDesktop from '../fcm/NotificationPanelDesktop';
 
 interface NavigationItem {
   name: string;
@@ -195,7 +196,7 @@ export default function AdminNavigation() {
           <div className="border-t border-white/5 p-4 space-y-2">
             {/* Notification Bell */}
             <div className="px-4 py-2">
-              <NotificationPanel user={user} />
+              <NotificationPanelDesktop user={user} />
             </div>
             
             <button

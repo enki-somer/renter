@@ -309,6 +309,9 @@ export const useBuildingWizard = () => {
         if (state.building.total_floors < 1) {
           errors.total_floors = 'عدد الطوابق يجب أن يكون على الأقل 1';
         }
+        if (!state.building.total_area_sqm || state.building.total_area_sqm <= 0) {
+          errors.total_area_sqm = 'المساحة الإجمالية مطلوبة ويجب أن تكون أكبر من صفر';
+        }
         break;
         
       case 2: // Floor configuration

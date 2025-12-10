@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { DollarSign, TrendingUp, TrendingDown, Ruler, Building2, Home, Users } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Ruler, Building2, Home, Users, Banknote } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
-import { ownerApi } from '@/lib/api';
+import { ownerApi, advanceApi } from '@/lib/api';
 import { useOwnerAnimation } from '@/contexts/OwnerAnimationContext';
+import { useAuth } from '@/hooks/useAuth';
 
 interface MobileOwnerOverviewTabProps {
   month: number;
@@ -34,6 +35,7 @@ interface DashboardData {
 }
 
 export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId }: MobileOwnerOverviewTabProps) {
+  const { user } = useAuth();
   const [displayNetAmount, setDisplayNetAmount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -54,6 +56,8 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
   const { data: totalFinancialSummary, isLoading: isLoadingTotalSummary } = useQuery<FinancialSummary>({
     queryKey: ['owner-total-financial-summary', month, year],
     queryFn: () => ownerApi.getTotalFinancialSummary(month, year),
+    staleTime: 0, // Always consider data stale
+    gcTime: 0, // Don't cache in memory (was cacheTime in older versions)
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });
@@ -63,6 +67,8 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     queryKey: ['owner-financial-summary', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getFinancialSummary(month, year, selectedBuildingId || undefined),
     enabled: !!selectedBuildingId,
+    staleTime: 0, // Always consider data stale
+    gcTime: 0, // Don't cache in memory
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });
@@ -71,6 +77,15 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
   const { data: dashboardData, isLoading: isLoadingDashboard } = useQuery<DashboardData>({
     queryKey: ['owner-dashboard', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getMyDashboard(month, year, selectedBuildingId || undefined),
+    staleTime: 0, // Always consider data stale
+    gcTime: 0, // Don't cache in memory
+  });
+
+  // Get advances summary
+  const { data: advancesSummary } = useQuery({
+    queryKey: ['owner-advances-summary', user?.id],
+    queryFn: () => advanceApi.getSummary(user?.id),
+    enabled: !!user?.id,
   });
 
   // Use building-specific summary if building selected, otherwise use total
@@ -96,9 +111,12 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
   useEffect(() => {
     if (!hasInitialized) return;
     
+    console.log('💰 Summary net_amount changed:', summary.net_amount, 'Display:', displayNetAmount, 'Animating:', isAnimating);
+    
     if (!isAnimating) {
       // Not animating - sync display with summary
       setDisplayNetAmount(summary.net_amount || 0);
+      console.log('✅ Updated displayNetAmount to:', summary.net_amount);
     } else {
       // If animating, check if summary changed significantly (more than expected increase)
       const expectedEnd = displayNetAmount + (netAmountIncrease || 0);
@@ -114,6 +132,7 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
           cancelAnimationFrame(animationRef.current);
         }
         clearAnimation();
+        console.log('⚠️ Animation interrupted, updated to:', actualSummary);
       }
     }
   }, [summary.net_amount, hasInitialized, isAnimating, displayNetAmount, netAmountIncrease, clearAnimation]);
@@ -422,7 +441,44 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
               </div>
             </div>
           </CardContent>
+        </Card>
+
+        {/* Pending Advances */}
+        {advancesSummary && (advancesSummary.total_pending_loans > 0 || advancesSummary.total_pending_debts > 0) && (
+          <Card className="bg-gradient-to-br from-orange-900/40 to-orange-800/40 border-orange-700/50 shadow-md">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Banknote className="h-5 w-5 text-orange-400" />
+                  <span className="text-sm text-orange-200 font-medium">السلف المعلقة</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {advancesSummary.total_pending_loans > 0 && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-orange-300">سلف مستلمة:</p>
+                    <p className="text-xl font-bold text-orange-400">
+                      {formatCurrency(advancesSummary.total_pending_loans)} د.ع
+                    </p>
+                  </div>
+                )}
+                {advancesSummary.total_pending_debts > 0 && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-emerald-300">ديون مستحقة:</p>
+                    <p className="text-xl font-bold text-emerald-400">
+                      {formatCurrency(advancesSummary.total_pending_debts)} د.ع
+                    </p>
+                  </div>
+                )}
+                {advancesSummary.pending_advances_count > 0 && (
+                  <p className="text-xs text-orange-300 mt-2">
+                    {advancesSummary.pending_advances_count} معاملة معلقة
+                  </p>
+                )}
+              </div>
+            </CardContent>
           </Card>
+        )}
           </div>
         </>
       )}

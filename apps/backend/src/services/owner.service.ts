@@ -547,6 +547,7 @@ export class OwnerService {
     total_collections_share: number;
     total_expenses_share: number;
     net_amount: number;
+    pending_advances_balance?: number;
   }> {
     // Get owner's buildings with their area shares
     const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
@@ -706,12 +707,43 @@ export class OwnerService {
       }
     }
 
-    const netAmount = totalCollectionsShare - totalExpensesShare;
+    // Get pending advances balance (only loans supported)
+    // Loans: money given to owner (they owe us back) - reduces their net profit
+    const advancesQuery = `
+      SELECT 
+        COALESCE(SUM(remaining_balance), 0) as total_pending_loans
+      FROM owner_advances
+      WHERE owner_id = $1
+        AND status IN ('pending', 'partially_settled')
+        AND transaction_type = 'loan'
+    `;
+
+    const advancesResult = await DatabaseService.query<{ 
+      total_pending_loans: string;
+    }>(advancesQuery, [ownerId]);
+
+    const totalPendingLoans = parseFloat(advancesResult.rows[0]?.total_pending_loans || '0');
+    
+    // Debug logging
+    console.log('🔍 [getOwnerFinancialShares] Owner:', ownerId);
+    console.log('  Collections Share:', totalCollectionsShare);
+    console.log('  Expenses Share:', totalExpensesShare);
+    console.log('  Pending Loans:', totalPendingLoans);
+    
+    // Loans reduce owner's net amount (money they owe us back)
+    const pendingAdvancesBalance = totalPendingLoans;
+
+    // Calculate final net amount: collections - expenses - pending loans
+    const netAmount = totalCollectionsShare - totalExpensesShare - pendingAdvancesBalance;
+    
+    console.log('  Net Amount (after loan deduction):', netAmount);
+    console.log('  Formula: ', totalCollectionsShare, '-', totalExpensesShare, '-', pendingAdvancesBalance, '=', netAmount);
 
     return {
       total_collections_share: parseFloat(totalCollectionsShare.toFixed(2)),
       total_expenses_share: parseFloat(totalExpensesShare.toFixed(2)),
       net_amount: parseFloat(netAmount.toFixed(2)),
+      pending_advances_balance: parseFloat(pendingAdvancesBalance.toFixed(2)),
     };
   }
 
@@ -1020,7 +1052,7 @@ export class OwnerService {
    */
   static async getOwnerAuditTrail(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<Array<{
     id: string;
-    type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected';
+    type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled';
     amount: number;
     description?: string;
     description_ar?: string;
@@ -1056,7 +1088,7 @@ export class OwnerService {
 
     const auditTrail: Array<{
       id: string;
-      type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected';
+      type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled';
       amount: number;
       description?: string;
       description_ar?: string;
@@ -1234,6 +1266,96 @@ export class OwnerService {
       }
     });
 
+    // Get advances (loans and debts)
+    const advancesQuery = `
+      SELECT 
+        oa.id,
+        oa.transaction_type,
+        oa.amount,
+        oa.remaining_balance,
+        oa.notes_ar,
+        oa.notes,
+        oa.transaction_date as created_at,
+        oa.auto_deduct,
+        oa.status,
+        b.name_ar as building_name_ar,
+        b.name as building_name
+      FROM owner_advances oa
+      LEFT JOIN buildings b ON b.id = oa.building_id
+      WHERE oa.owner_id = $1
+        AND EXTRACT(MONTH FROM oa.transaction_date) = $2
+        AND EXTRACT(YEAR FROM oa.transaction_date) = $3
+      ORDER BY oa.transaction_date DESC
+    `;
+
+    const advancesResult = await DatabaseService.query(advancesQuery, [
+      ownerId,
+      targetMonth,
+      targetYear,
+    ]);
+
+    advancesResult.rows.forEach(row => {
+      auditTrail.push({
+        id: row.id,
+        type: row.transaction_type === 'loan' ? 'advance_loan' : 'advance_debt',
+        amount: parseFloat(row.amount),
+        description: row.notes,
+        description_ar: row.notes_ar,
+        building_name: row.building_name,
+        building_name_ar: row.building_name_ar,
+        created_at: row.created_at,
+        metadata: {
+          remaining_balance: parseFloat(row.remaining_balance),
+          transaction_type: row.transaction_type,
+          auto_deduct: row.auto_deduct,
+          status: row.status,
+        },
+      });
+    });
+
+    // Get advance settlements
+    const settlementsQuery = `
+      SELECT 
+        oas.id,
+        oas.settled_amount,
+        oas.settlement_type,
+        oas.notes_ar,
+        oas.notes,
+        oas.settled_date as created_at,
+        b.name_ar as building_name_ar,
+        b.name as building_name
+      FROM owner_advance_settlements oas
+      INNER JOIN owner_advances oa ON oa.id = oas.advance_id
+      LEFT JOIN buildings b ON b.id = oa.building_id
+      WHERE oa.owner_id = $1
+        AND EXTRACT(MONTH FROM oas.settled_date) = $2
+        AND EXTRACT(YEAR FROM oas.settled_date) = $3
+      ORDER BY oas.settled_date DESC
+    `;
+
+    const settlementsResult = await DatabaseService.query(settlementsQuery, [
+      ownerId,
+      targetMonth,
+      targetYear,
+    ]);
+
+    settlementsResult.rows.forEach(row => {
+      auditTrail.push({
+        id: row.id,
+        type: 'advance_settled',
+        amount: parseFloat(row.settled_amount),
+        description: row.notes,
+        description_ar: row.notes_ar,
+        building_name: row.building_name,
+        building_name_ar: row.building_name_ar,
+        created_at: row.created_at,
+        metadata: {
+          settlement_type: row.settlement_type,
+          settled_amount: parseFloat(row.settled_amount),
+        },
+      });
+    });
+
     // Sort by created_at descending
     auditTrail.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
@@ -1260,6 +1382,7 @@ export class OwnerService {
     total_expenses_share: number;
     net_amount: number;
     total_area_owned: number;
+    settlements_this_period?: number;
   }> {
     // Get owner's buildings
     let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
@@ -1445,7 +1568,37 @@ export class OwnerService {
       }
     }
 
-    const netAmount = totalCollectionsShare - totalExpensesShare;
+    // Get loan settlements that happened during THIS period (month/year)
+    // These are amounts already deducted from owner's share during collection
+    const settlementsThisPeriodQuery = `
+      SELECT 
+        COALESCE(SUM(oas.settled_amount), 0) as settlements_this_period
+      FROM owner_advance_settlements oas
+      INNER JOIN owner_advances oa ON oa.id = oas.advance_id
+      WHERE oa.owner_id = $1
+        AND oa.transaction_type = 'loan'
+        AND EXTRACT(MONTH FROM oas.settled_date) = $2
+        AND EXTRACT(YEAR FROM oas.settled_date) = $3
+    `;
+
+    const settlementsResult = await DatabaseService.query<{ 
+      settlements_this_period: string;
+    }>(settlementsThisPeriodQuery, [ownerId, targetMonth, targetYear]);
+
+    const settlementsThisPeriod = parseFloat(settlementsResult.rows[0]?.settlements_this_period || '0');
+    
+    // Debug logging
+    console.log('🔍 [getOwnerFinancialSummary] Owner:', ownerId, 'Month:', targetMonth, 'Year:', targetYear);
+    console.log('  Collections Share (gross):', totalCollectionsShare);
+    console.log('  Expenses Share:', totalExpensesShare);
+    console.log('  Loan Settlements This Period:', settlementsThisPeriod);
+    
+    // Calculate net amount: collections - expenses - settlements that happened this period
+    const netAmount = totalCollectionsShare - totalExpensesShare - settlementsThisPeriod;
+    
+    console.log('  Net Amount (after deductions):', netAmount);
+    console.log('  Formula: ', totalCollectionsShare, '-', totalExpensesShare, '-', settlementsThisPeriod, '=', netAmount);
+    
     const total_area_owned = ownerBuildings.reduce((sum, ob) => sum + Number(ob.owner_area_sqm), 0);
 
     return {
@@ -1453,6 +1606,7 @@ export class OwnerService {
       total_expenses_share: parseFloat(totalExpensesShare.toFixed(2)),
       net_amount: parseFloat(netAmount.toFixed(2)),
       total_area_owned: parseFloat(total_area_owned.toFixed(2)),
+      settlements_this_period: parseFloat(settlementsThisPeriod.toFixed(2)), // Include for reference
     };
   }
 

@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "إدارة الإيجار",
+    title: "الملكية - AL-MALAKYA",
   },
   viewport: {
     width: "device-width",

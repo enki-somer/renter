@@ -11,6 +11,7 @@ import AdminLayout from '../components/layout/AdminLayout';
 import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { useAuth } from '../hooks/useAuth';
 
 // Animated counter component
 function AnimatedNumber({ value, duration = 1000 }: { value: number; duration?: number }) {
@@ -120,13 +121,14 @@ function StatCard({ title, value, icon: Icon, gradient, iconBg, iconColor, delay
 export default function Home() {
   const router = useRouter();
   const isMobile = useIsMobile();
+  const { user } = useAuth();
 
-  // Redirect mobile users to collectors page
+  // Redirect admin users on mobile devices to collectors page
   useEffect(() => {
-    if (isMobile) {
+    if (isMobile && user?.role === 'admin') {
       router.replace('/collectors');
     }
-  }, [isMobile, router]);
+  }, [isMobile, router, user]);
 
   // Fetch buildings
   const { data: buildings = [], isLoading: isLoadingBuildings } = useQuery({

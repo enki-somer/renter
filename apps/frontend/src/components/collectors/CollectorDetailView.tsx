@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Collector } from '../../types';
 import { Card } from '../ui/card';
+import { Button } from '../ui/button';
+import { Edit, Lock, Building2, User, Phone, CheckCircle, XCircle } from 'lucide-react';
 import MonthFilter from './MonthFilter';
 import CollectorOverviewTab from './CollectorOverviewTab';
 import CollectorCollectionsTab from './CollectorCollectionsTab';
@@ -16,6 +18,8 @@ interface CollectorDetailViewProps {
   selectedYear: number;
   onMonthChange: (month: number) => void;
   onYearChange: (year: number) => void;
+  onEdit?: (collector: Collector, showPasswordFields?: boolean) => void;
+  onManageBuildings?: (collector: Collector) => void;
 }
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
@@ -26,6 +30,8 @@ export default function CollectorDetailView({
   selectedYear,
   onMonthChange,
   onYearChange,
+  onEdit,
+  onManageBuildings,
 }: CollectorDetailViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
@@ -68,40 +74,106 @@ export default function CollectorDetailView({
   ];
 
   return (
-    <div className="flex-1 flex flex-col bg-gray-50 h-full overflow-hidden">
+    <div className="flex-1 flex flex-col bg-gradient-to-br from-gray-50 to-white h-full overflow-hidden">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center shadow-lg">
-              <span className="text-2xl">👤</span>
+      <div className="bg-white border-b-2 border-gray-200 shadow-sm">
+        <div className="p-6">
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex items-start gap-5">
+              <div className="w-20 h-20 bg-gradient-to-br from-primary via-primary/90 to-primary/80 rounded-2xl flex items-center justify-center shadow-lg ring-4 ring-primary/10">
+                <User className="w-10 h-10 text-white" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <h2 className="text-3xl font-bold text-gray-900">{collector.name}</h2>
+                  <span
+                    className={`text-xs px-3 py-1.5 rounded-full flex items-center font-semibold ${
+                      collector.status === 'active'
+                        ? 'bg-green-100 text-green-700 border border-green-200'
+                        : 'bg-gray-100 text-gray-600 border border-gray-200'
+                    }`}
+                  >
+                    {collector.status === 'active' ? (
+                      <CheckCircle className="w-3.5 h-3.5 ml-1.5" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5 ml-1.5" />
+                    )}
+                    {collector.status === 'active' ? 'نشط' : 'غير نشط'}
+                  </span>
+                </div>
+                
+                {/* Collector Info */}
+                <div className="flex items-center gap-6 mt-4">
+                 
+                  {collector.phone && (
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <Phone className="w-4 h-4 text-gray-400" />
+                      <span>{collector.phone}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900">{collector.name}</h2>
-              <p className="text-gray-600 mt-1">
-                {collector.buildings?.length || 0} مبنى •{' '}
-                {collector.total_collections_count || 0} تحصيل
-              </p>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col gap-2">
+              <MonthFilter
+                month={selectedMonth}
+                year={selectedYear}
+                onMonthChange={onMonthChange}
+                onYearChange={onYearChange}
+              />
+              {onEdit && (
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => onEdit(collector)}
+                    variant="default"
+                    size="sm"
+                    className="bg-primary hover:bg-primary/90 text-white shadow-md font-semibold"
+                  >
+                    <Edit className="w-4 h-4 ml-2" />
+                    تعديل المعلومات
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (onEdit) {
+                        onEdit(collector, true);
+                      }
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="border-blue-500 bg-blue-50 text-blue-800 hover:bg-blue-100 hover:border-blue-600 font-semibold shadow-sm"
+                  >
+                    <Lock className="w-4 h-4 ml-2" />
+                    إعادة تعيين كلمة المرور
+                  </Button>
+                  {onManageBuildings && (
+                    <Button
+                      onClick={() => onManageBuildings(collector)}
+                      variant="outline"
+                      size="sm"
+                      className="border-green-600 bg-green-50 text-green-800 hover:bg-green-100 hover:border-green-700 font-semibold shadow-sm"
+                    >
+                      <Building2 className="w-4 h-4 ml-2" />
+                      إدارة المباني
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
-          <MonthFilter
-            month={selectedMonth}
-            year={selectedYear}
-            onMonthChange={onMonthChange}
-            onYearChange={onYearChange}
-          />
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 border-b border-gray-200 -mb-6">
+        <div className="flex gap-1 border-t border-gray-200 px-6 bg-gray-50/50">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
+              className={`px-5 py-3 font-medium text-sm border-b-3 transition-all ${
                 activeTab === tab.id
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-primary text-primary bg-white'
+                  : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/50'
               }`}
             >
               <span className="ml-2">{tab.icon}</span>

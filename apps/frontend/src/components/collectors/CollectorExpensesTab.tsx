@@ -437,7 +437,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
                                   size="sm"
                                   onClick={(e) => handleQuickApprove(expense.id, e)}
                                   disabled={approveMutation.isPending || rejectMutation.isPending}
-                                  className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs h-10 touch-target"
+                                  className="flex-1 bg-green-700 hover:bg-green-800 text-white text-xs h-10 touch-target font-bold shadow-md hover:shadow-lg transition-all"
                                 >
                                   <CheckCircle className="w-4 h-4 ml-1" />
                                   موافقة
@@ -446,7 +446,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
                                   size="sm"
                                   onClick={(e) => handleQuickReject(expense.id, e)}
                                   disabled={approveMutation.isPending || rejectMutation.isPending}
-                                  className="flex-1 bg-red-600 hover:bg-red-700 text-white text-xs h-10 touch-target"
+                                  className="flex-1 bg-red-700 hover:bg-red-800 text-white text-xs h-10 touch-target font-bold shadow-md hover:shadow-lg transition-all"
                                 >
                                   <XCircle className="w-4 h-4 ml-1" />
                                   رفض

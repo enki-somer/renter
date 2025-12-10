@@ -10,7 +10,7 @@ import { ownerApi } from '@/lib/api';
 
 interface AuditTrailItem {
   id: string;
-  type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected';
+  type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled';
   amount: number;
   description?: string;
   description_ar?: string;
@@ -21,6 +21,11 @@ interface AuditTrailItem {
   renter_name?: string;
   created_at: string;
   metadata?: any;
+  // Advance-specific fields
+  transaction_type?: 'loan' | 'debt';
+  remaining_balance?: number;
+  settled_amount?: number;
+  settlement_type?: 'auto' | 'manual';
 }
 
 interface MobileOwnerAuditTrailTabProps {
@@ -29,7 +34,7 @@ interface MobileOwnerAuditTrailTabProps {
   selectedBuildingId?: string | null;
 }
 
-type FilterType = 'all' | 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected';
+type FilterType = 'all' | 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advances';
 
 function formatDateTime(date: string): string {
   return new Date(date).toLocaleString('ar-EG', {
@@ -51,6 +56,12 @@ function getTypeIcon(type: AuditTrailItem['type']) {
       return <CheckCircle className="h-5 w-5 text-red-400" />;
     case 'expense_rejected':
       return <XCircle className="h-5 w-5 text-gray-400" />;
+    case 'advance_loan':
+      return <DollarSign className="h-5 w-5 text-purple-400" />;
+    case 'advance_debt':
+      return <DollarSign className="h-5 w-5 text-orange-400" />;
+    case 'advance_settled':
+      return <CheckCircle className="h-5 w-5 text-cyan-400" />;
   }
 }
 
@@ -64,6 +75,12 @@ function getTypeLabel(type: AuditTrailItem['type']): string {
       return 'مصروف معتمد';
     case 'expense_rejected':
       return 'مصروف مرفوض';
+    case 'advance_loan':
+      return 'سلفة مسجلة';
+    case 'advance_debt':
+      return 'دين مسجل';
+    case 'advance_settled':
+      return 'تسوية سلفة';
   }
 }
 
@@ -77,6 +94,12 @@ function getTypeColor(type: AuditTrailItem['type']): string {
       return 'bg-red-500/20 border-red-500/30';
     case 'expense_rejected':
       return 'bg-gray-500/20 border-gray-500/30';
+    case 'advance_loan':
+      return 'bg-purple-500/20 border-purple-500/30';
+    case 'advance_debt':
+      return 'bg-orange-500/20 border-orange-500/30';
+    case 'advance_settled':
+      return 'bg-cyan-500/20 border-cyan-500/30';
   }
 }
 
@@ -110,6 +133,8 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
 
   const filteredItems = filter === 'all' 
     ? auditTrail 
+    : filter === 'advances'
+    ? auditTrail.filter(item => item.type === 'advance_loan' || item.type === 'advance_debt' || item.type === 'advance_settled')
     : auditTrail.filter(item => item.type === filter);
 
   if (isLoading) {
@@ -190,6 +215,18 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
         >
           المصروفات
         </Button>
+        <Button
+          variant={filter === 'advances' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setFilter('advances')}
+          className={`whitespace-nowrap touch-target ${
+            filter === 'advances'
+              ? 'bg-purple-500 text-white'
+              : 'bg-gray-800 text-gray-300 border-gray-600'
+          }`}
+        >
+          السلف والديون
+        </Button>
       </div>
 
       {/* Activity List */}
@@ -259,6 +296,24 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
                           <div className="flex items-center gap-2 text-sm">
                             <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
                             <span className="text-gray-300">المحصل: {item.collector_name}</span>
+                          </div>
+                        )}
+                        {/* Advance-specific details */}
+                        {(item.type === 'advance_loan' || item.type === 'advance_debt') && item.remaining_balance !== undefined && (
+                          <div className="mt-2 p-2 bg-gray-700/30 rounded">
+                            <p className="text-xs text-gray-400">المبلغ المتبقي: {formatCurrency(item.remaining_balance)} د.ع</p>
+                          </div>
+                        )}
+                        {item.type === 'advance_settled' && item.settled_amount !== undefined && (
+                          <div className="mt-2 p-2 bg-gray-700/30 rounded">
+                            <p className="text-xs text-gray-400">
+                              مبلغ التسوية: {formatCurrency(item.settled_amount)} د.ع
+                              {item.settlement_type && (
+                                <span className="mr-2">
+                                  ({item.settlement_type === 'auto' ? 'خصم تلقائي' : 'تسوية يدوية'})
+                                </span>
+                              )}
+                            </p>
                           </div>
                         )}
                         {item.description_ar && (

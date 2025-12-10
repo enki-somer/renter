@@ -36,6 +36,12 @@ import {
   DepositToOwnerRequest,
   DepositBuildingInsurancesRequest,
   ReturnToTenantRequest,
+  OwnerAdvance,
+  OwnerAdvanceSettlement,
+  CreateAdvanceRequest,
+  UpdateAdvanceRequest,
+  SettleAdvanceRequest,
+  AdvanceSummary,
 } from '../types';
 
 // Create axios instance with base configuration
@@ -993,6 +999,100 @@ export const insuranceApi = {
   getOwnerDeposits: async (ownerId: string): Promise<UnitInsuranceWithDetails[]> => {
     const response = await api.get<ApiResponse<UnitInsuranceWithDetails[]>>(`/insurances/owner/${ownerId}/deposits`);
     return response.data.data || [];
+  },
+};
+
+// Advances API
+export const advanceApi = {
+  // Create new advance
+  create: async (data: CreateAdvanceRequest): Promise<OwnerAdvance> => {
+    const response = await api.post<ApiResponse<OwnerAdvance>>('/advances', data);
+    if (!response.data.data) {
+      throw new Error('Failed to create advance');
+    }
+    return response.data.data;
+  },
+
+  // Get all advances with filters
+  getAll: async (filters?: {
+    owner_id?: string;
+    building_id?: string;
+    status?: string;
+    transaction_type?: string;
+    from_date?: string;
+    to_date?: string;
+  }): Promise<OwnerAdvance[]> => {
+    const params = new URLSearchParams();
+    if (filters?.owner_id) params.append('owner_id', filters.owner_id);
+    if (filters?.building_id) params.append('building_id', filters.building_id);
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.transaction_type) params.append('transaction_type', filters.transaction_type);
+    if (filters?.from_date) params.append('from_date', filters.from_date);
+    if (filters?.to_date) params.append('to_date', filters.to_date);
+    
+    const queryString = params.toString();
+    const url = `/advances${queryString ? `?${queryString}` : ''}`;
+    const response = await api.get<ApiResponse<OwnerAdvance[]>>(url);
+    return response.data.data || [];
+  },
+
+  // Get advances for a specific owner
+  getOwnerAdvances: async (ownerId: string): Promise<OwnerAdvance[]> => {
+    const response = await api.get<ApiResponse<OwnerAdvance[]>>(`/advances/owner/${ownerId}`);
+    return response.data.data || [];
+  },
+
+  // Alias for getOwnerAdvances
+  getByOwner: async (ownerId: string): Promise<OwnerAdvance[]> => {
+    return advanceApi.getOwnerAdvances(ownerId);
+  },
+
+  // Get advance by ID
+  getById: async (id: string): Promise<OwnerAdvance> => {
+    const response = await api.get<ApiResponse<OwnerAdvance>>(`/advances/${id}`);
+    if (!response.data.data) {
+      throw new Error('Advance not found');
+    }
+    return response.data.data;
+  },
+
+  // Update advance
+  update: async (id: string, data: UpdateAdvanceRequest): Promise<OwnerAdvance> => {
+    const response = await api.patch<ApiResponse<OwnerAdvance>>(`/advances/${id}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update advance');
+    }
+    return response.data.data;
+  },
+
+  // Settle advance
+  settle: async (id: string, data: SettleAdvanceRequest): Promise<OwnerAdvanceSettlement> => {
+    const response = await api.post<ApiResponse<OwnerAdvanceSettlement>>(`/advances/${id}/settle`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to settle advance');
+    }
+    return response.data.data;
+  },
+
+  // Get settlement history
+  getSettlements: async (advanceId: string): Promise<OwnerAdvanceSettlement[]> => {
+    const response = await api.get<ApiResponse<OwnerAdvanceSettlement[]>>(`/advances/${advanceId}/settlements`);
+    return response.data.data || [];
+  },
+
+  // Delete advance
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`/advances/${id}`);
+  },
+
+  // Get advances summary
+  getSummary: async (ownerId?: string): Promise<AdvanceSummary> => {
+    const url = ownerId ? `/advances/summary?owner_id=${ownerId}` : '/advances/summary';
+    const response = await api.get<ApiResponse<AdvanceSummary>>(url);
+    if (!response.data.data) {
+      throw new Error('Failed to get advances summary');
+    }
+    return response.data.data;
   },
 };
 

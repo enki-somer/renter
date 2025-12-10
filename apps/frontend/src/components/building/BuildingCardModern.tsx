@@ -13,7 +13,8 @@ import {
   Trash2, 
   MoreVertical,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  Ruler
 } from 'lucide-react';
 import { Building } from '../../types';
 import { Card } from '../ui/card';
@@ -217,14 +218,29 @@ export default function BuildingCardModern({
             <p className="text-lg font-bold text-gray-900">{building.total_floors}</p>
           </div>
           
-            <div className="bg-white/60 backdrop-blur-sm rounded-xl p-3 border border-white/20">
-              <div className="flex items-center gap-2 mb-1">
-                <Users className="w-4 h-4 text-green-600" />
-                <span className="text-xs text-gray-600">الوحدات</span>
-              </div>
-              <p className="text-lg font-bold text-gray-900">{buildingStats.totalUnits}</p>
+          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-3 border border-white/20">
+            <div className="flex items-center gap-2 mb-1">
+              <Users className="w-4 h-4 text-green-600" />
+              <span className="text-xs text-gray-600">الوحدات</span>
             </div>
+            <p className="text-lg font-bold text-gray-900">{buildingStats.totalUnits}</p>
+          </div>
         </div>
+
+        {/* Total Area Display */}
+        {building.total_area_sqm && (
+          <div className="mb-4 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-xl p-3 border border-blue-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Ruler className="w-4 h-4 text-blue-600" />
+                <span className="text-sm font-medium text-gray-700">المساحة الإجمالية</span>
+              </div>
+              <span className="text-base font-bold text-blue-700">
+                {Number(building.total_area_sqm).toFixed(2)} م²
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Occupancy Progress */}
         <div className="mb-4">

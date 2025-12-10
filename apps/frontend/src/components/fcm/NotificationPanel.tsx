@@ -206,6 +206,10 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'إيداع تأمين', color: 'bg-emerald-500/90' };
       case 'lease_created':
         return { label: 'عقد', color: 'bg-purple-500/90' };
+      case 'advance_settled':
+        return { label: 'خصم سلفة', color: 'bg-indigo-500/90' };
+      case 'advance_loan':
+        return { label: 'سلفة', color: 'bg-indigo-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -217,6 +221,12 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     
     // Main action based on type
     if (notification.type === 'payment_collected') {
+      // Use backend formatted message directly
+      if (data.unit_number && data.building_name) {
+        const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
+        return `تم تحصيل إيجار الشقة ${data.unit_number} في "${data.building_name}" بقيمة ${formattedAmount} دينار`;
+      }
+      // Fallback to old format if data is missing
       parts.push('تم تحصيل إيجار');
     } else if (notification.type === 'insurance_collected') {
       // Insurance collection from renter by collector
@@ -284,6 +294,12 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return parts.join(' ');
       }
     } else if (notification.type === 'expense_created') {
+      // Use backend formatted message directly
+      if (data.building_name && data.amount) {
+        const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+        return `مصروف جديد في "${data.building_name}" بقيمة ${formattedAmount} دينار`;
+      }
+      // Fallback
       parts.push('مصروف جديد');
     } else if (notification.type === 'expense_approved') {
       parts.push('تمت الموافقة على المصروف');
@@ -291,20 +307,66 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       parts.push('تم رفض المصروف');
     } else if (notification.type === 'lease_created') {
       parts.push('عقد جديد');
+    } else if (notification.type === 'advance_loan') {
+      // Use backend formatted message directly (already properly formatted)
+      return notification.body_ar;
+    } else if (notification.type === 'advance_settled') {
+      // For owner notifications, use body_ar directly from backend (already properly formatted)
+      // For admin notifications, format it
+      const isOwnerNotification = user?.role === 'owner';
+      
+      if (isOwnerNotification) {
+        // Use backend formatted message directly
+        return notification.body_ar;
+      }
+      
+      // Admin notification formatting
+      const settlementTypeText = data.settlement_type === 'auto' ? 'تلقائي' : 'يدوي';
+      const isFullySettled = data.is_fully_settled;
+      
+      if (isFullySettled) {
+        parts.push(`تم تسوية سلفة كاملة (${settlementTypeText})`);
+      } else {
+        parts.push(`تم تسوية جزء من سلفة (${settlementTypeText})`);
+      }
+      
+      // Add owner name
+      if (data.owner_name) {
+        parts.push(`من ${data.owner_name}`);
+      }
+      
+      // Add building if exists
+      if (data.building_name) {
+        parts.push(`في ${data.building_name}`);
+      }
+      
+      // Add settled amount
+      if (data.settled_amount) {
+        const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.settled_amount));
+        parts.push(`بقيمة ${formattedAmount} IQD`);
+      }
+      
+      // Add remaining balance if partially settled
+      if (!isFullySettled && data.remaining_balance) {
+        const formattedBalance = new Intl.NumberFormat('en-US').format(parseFloat(data.remaining_balance));
+        parts.push(`المتبقي: ${formattedBalance} IQD`);
+      }
+      
+      return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected as it's already added above)
-    if (notification.type !== 'insurance_collected' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected as it's already added above)
-    if (notification.type !== 'insurance_collected' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected as it's already added above)
-    if (notification.type !== 'insurance_collected' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }

@@ -29,6 +29,7 @@ export default function CollectorsPage() {
   const { logout, user } = useAuth();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingCollector, setEditingCollector] = useState<Collector | null>(null);
+  const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [managingBuildings, setManagingBuildings] = useState<Collector | null>(null);
   const [selectedCollectorId, setSelectedCollectorId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -92,8 +93,9 @@ export default function CollectorsPage() {
     setMobileView('list');
   };
 
-  const handleEdit = (collector: Collector) => {
+  const handleEdit = (collector: Collector, showPasswordFields = false) => {
     setEditingCollector(collector);
+    setShowPasswordReset(showPasswordFields);
     setShowCreateForm(true);
   };
 
@@ -248,14 +250,17 @@ export default function CollectorsPage() {
         {(showCreateForm || editingCollector) && (
           <CollectorForm
             collector={editingCollector || undefined}
+            showPasswordFields={showPasswordReset}
             onClose={() => {
               setShowCreateForm(false);
               setEditingCollector(null);
+              setShowPasswordReset(false);
             }}
             onSuccess={() => {
               queryClient.invalidateQueries({ queryKey: ['collectors'] });
               setShowCreateForm(false);
               setEditingCollector(null);
+              setShowPasswordReset(false);
             }}
           />
         )}
@@ -377,6 +382,7 @@ export default function CollectorsPage() {
             collectors={collectors}
             selectedCollectorId={selectedCollectorId}
             onSelectCollector={handleSelectCollector}
+            onEditCollector={handleEdit}
             onDeleteCollector={handleDeleteClick}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
@@ -391,6 +397,8 @@ export default function CollectorsPage() {
             selectedYear={selectedYear}
             onMonthChange={setSelectedMonth}
             onYearChange={setSelectedYear}
+            onEdit={handleEdit}
+            onManageBuildings={handleManageBuildings}
           />
         </div>
 
@@ -398,14 +406,17 @@ export default function CollectorsPage() {
         {(showCreateForm || editingCollector) && (
           <CollectorForm
             collector={editingCollector || undefined}
+            showPasswordFields={showPasswordReset}
             onClose={() => {
               setShowCreateForm(false);
               setEditingCollector(null);
+              setShowPasswordReset(false);
             }}
             onSuccess={() => {
               queryClient.invalidateQueries({ queryKey: ['collectors'] });
               setShowCreateForm(false);
               setEditingCollector(null);
+              setShowPasswordReset(false);
             }}
           />
         )}
