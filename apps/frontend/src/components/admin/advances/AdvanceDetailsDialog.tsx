@@ -2,13 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { X, DollarSign, Calendar, FileText, CheckCircle2, Clock } from 'lucide-react';
+import { X, DollarSign, Calendar, FileText, CheckCircle2, Clock, Receipt } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { advanceApi } from '@/lib/api';
-import { OwnerAdvance, OwnerAdvanceSettlement } from '@/types';
+import { advanceApi, advanceReceiptApi } from '@/lib/api';
+import { OwnerAdvance, OwnerAdvanceSettlement, OwnerAdvanceReceipt } from '@/types';
 import { formatCurrency } from '@/utils/formatters';
 import { toast } from 'sonner';
 import SettleAdvanceDialog from './SettleAdvanceDialog';
+import LoanCreationReceipt from '@/components/advances/LoanCreationReceipt';
+import DeductionReceipt from '@/components/advances/DeductionReceipt';
 
 interface AdvanceDetailsDialogProps {
   advance: OwnerAdvance;
@@ -19,11 +21,19 @@ interface AdvanceDetailsDialogProps {
 
 export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate }: AdvanceDetailsDialogProps) {
   const [isSettleDialogOpen, setIsSettleDialogOpen] = useState(false);
+  const [selectedReceipt, setSelectedReceipt] = useState<OwnerAdvanceReceipt | null>(null);
 
   // Fetch settlements
   const { data: settlements = [], refetch: refetchSettlements } = useQuery<OwnerAdvanceSettlement[]>({
     queryKey: ['advance-settlements', advance.id],
     queryFn: () => advanceApi.getSettlements(advance.id),
+    enabled: open,
+  });
+
+  // Fetch receipts
+  const { data: receipts = [] } = useQuery<OwnerAdvanceReceipt[]>({
+    queryKey: ['advance-receipts', advance.id],
+    queryFn: () => advanceReceiptApi.getByAdvance(advance.id),
     enabled: open,
   });
 
@@ -264,6 +274,35 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
               </div>
             )}
 
+            {/* Receipts Section */}
+            {receipts.length > 0 && (
+              <div className="border-t border-gray-200 pt-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-gray-600" />
+                  الإيصالات ({receipts.length})
+                </h3>
+                <div className="space-y-2 mb-4">
+                  {receipts.map((receipt) => (
+                    <button
+                      key={receipt.id}
+                      onClick={() => setSelectedReceipt(receipt)}
+                      className="w-full text-right p-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-medium text-gray-900">
+                            {receipt.receipt_type === 'loan_creation' ? 'إيصال إنشاء سلفة' : 'إيصال خصم سلفة'}
+                          </p>
+                          <p className="text-sm text-gray-500">{receipt.receipt_number}</p>
+                        </div>
+                        <Receipt className="h-5 w-5 text-gray-400" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Settlement History */}
             {settlements.length > 0 && (
               <div className="border-t border-gray-200 pt-6">
@@ -361,6 +400,20 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
           setIsSettleDialogOpen(false);
         }}
       />
+
+      {/* Receipt Modals */}
+      {selectedReceipt && selectedReceipt.receipt_type === 'loan_creation' && (
+        <LoanCreationReceipt
+          receipt={selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+        />
+      )}
+      {selectedReceipt && selectedReceipt.receipt_type === 'deduction' && (
+        <DeductionReceipt
+          receipt={selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+        />
+      )}
     </>
   );
 }

@@ -149,9 +149,9 @@ export default function OwnerExpenseReceiptPrint({
           </div>
         </div>
 
-        <CardContent className="p-4 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
+        <CardContent className="p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header */}
-          <div className="text-center mb-4 border-b-2 border-black pb-3 receipt-header">
+          <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">إيصال مصروف</h1>
             <p className="text-xs md:text-sm text-black mb-2">Expense Receipt</p>
             <div className="text-xs md:text-sm text-black space-y-1">
@@ -161,7 +161,7 @@ export default function OwnerExpenseReceiptPrint({
           </div>
 
           {/* Status */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">الحالة: {getStatusLabel(expense.status)}</p>
             </div>
@@ -169,7 +169,7 @@ export default function OwnerExpenseReceiptPrint({
 
           {/* Collector Info */}
           {expense.collector_name && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">المحصل: {expense.collector_name}</p>
               </div>
@@ -178,7 +178,7 @@ export default function OwnerExpenseReceiptPrint({
 
           {/* Building Info */}
           {expense.building_name_ar && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">المبنى: {expense.building_name_ar}</p>
               </div>
@@ -187,7 +187,7 @@ export default function OwnerExpenseReceiptPrint({
 
           {/* Description */}
           {(expense.description_ar || expense.description) && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">الوصف</p>
               </div>
@@ -198,11 +198,11 @@ export default function OwnerExpenseReceiptPrint({
           )}
 
           {/* Expense Amount */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">المبلغ</p>
             </div>
-            <div className="text-xs text-black space-y-2">
+            <div className="text-xs text-black space-y-1">
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
                   <span className="font-bold">المبلغ:</span>
@@ -217,7 +217,7 @@ export default function OwnerExpenseReceiptPrint({
 
           {/* Review Notes */}
           {expense.review_notes && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">ملاحظات المراجعة</p>
               </div>
@@ -229,7 +229,7 @@ export default function OwnerExpenseReceiptPrint({
 
           {/* Receipt Image */}
           {fileUrl && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">إيصال المصروف</p>
               </div>
@@ -247,7 +247,7 @@ export default function OwnerExpenseReceiptPrint({
           {/* Footer */}
           <div className="mt-4 pt-3 border-t-2 border-black text-center receipt-footer">
             <p className="text-xs text-black mb-1">
-              شكراً لاستخدامك نظام إدارة الإيجارات
+                شكراً لاستخدامك نظام إدارة الإيجارات
             </p>
             <p className="text-xs text-black">
               {expense.id.slice(0, 8)} | {formatDate(expense.created_at)}

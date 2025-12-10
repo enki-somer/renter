@@ -157,9 +157,9 @@ export default function ReceiptPrint({
           </div>
         </div>
 
-        <CardContent className="p-4 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
+        <CardContent className="p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header - Compact for thermal */}
-          <div className="text-center mb-4 border-b-2 border-black pb-3 receipt-header">
+          <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">
               {isInsurancePayment ? 'إيصال استلام تأمين' : 'إيصال استلام'}
             </h1>
@@ -173,14 +173,14 @@ export default function ReceiptPrint({
           </div>
 
           {/* Collector Info - Compact */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">المحصل: {receipt.collector_name}</p>
             </div>
           </div>
 
           {/* Renter Name - Prominent Display (Critical) */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
               <p className="text-xs md:text-sm font-bold text-black mb-2">المستأجر</p>
               <p className="text-base md:text-lg font-bold text-black text-center py-3 md:py-2 bg-gray-100 rounded">
@@ -190,7 +190,7 @@ export default function ReceiptPrint({
           </div>
 
           {/* Unit Info - Compact */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">معلومات الوحدة</p>
             </div>
@@ -216,13 +216,13 @@ export default function ReceiptPrint({
           </div>
 
           {/* Payment Details - Compact */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">
                 {isInsurancePayment ? 'تفاصيل دفع التأمين' : 'تفاصيل الدفع'}
               </p>
             </div>
-            <div className="text-xs text-black space-y-2">
+            <div className="text-xs text-black space-y-1">
               {/* Period information - only show for rent payments */}
               {!isInsurancePayment && receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                 <div className="flex justify-between">
@@ -283,7 +283,7 @@ export default function ReceiptPrint({
           {/* Footer - Compact */}
           <div className="mt-4 pt-3 border-t-2 border-black text-center receipt-footer">
             <p className="text-xs text-black mb-1">
-              شكراً لاستخدامك نظام إدارة الإيجارات
+              الملكية للخدمات القانونية- قسم ادارة العقود
             </p>
             <p className="text-xs text-black">
               {receipt.receipt_number} | {formatDate(receipt.issued_date)}

@@ -125,6 +125,15 @@ export class AdvanceService {
 
     const advance = result.rows[0];
 
+    // Generate loan creation receipt
+    try {
+      const { AdvanceReceiptService } = await import('./advance-receipt.service');
+      await AdvanceReceiptService.generateLoanCreationReceipt(advance.id);
+    } catch (error) {
+      console.error('Error generating loan creation receipt:', error);
+      // Don't fail the advance creation if receipt generation fails
+    }
+
     // Send notification to owner
     try {
       const formattedAmount = new Intl.NumberFormat('en-US', {
@@ -415,6 +424,15 @@ export class AdvanceService {
       await client.query(updateQuery, [newBalance, newStatus, advanceId]);
 
       await client.query('COMMIT');
+
+      // Generate deduction receipt
+      try {
+        const { AdvanceReceiptService } = await import('./advance-receipt.service');
+        await AdvanceReceiptService.generateDeductionReceipt(settlement.id);
+      } catch (error) {
+        console.error('Error generating deduction receipt:', error);
+        // Don't fail the settlement if receipt generation fails
+      }
 
       // Determine if fully settled
       const isFullySettled = newStatus === 'fully_settled';

@@ -1305,6 +1305,7 @@ export class OwnerService {
         building_name_ar: row.building_name_ar,
         created_at: row.created_at,
         metadata: {
+          advance_id: row.id,
           remaining_balance: parseFloat(row.remaining_balance),
           transaction_type: row.transaction_type,
           auto_deduct: row.auto_deduct,
@@ -1317,6 +1318,7 @@ export class OwnerService {
     const settlementsQuery = `
       SELECT 
         oas.id,
+        oas.advance_id,
         oas.settled_amount,
         oas.settlement_type,
         oas.notes_ar,
@@ -1350,6 +1352,8 @@ export class OwnerService {
         building_name_ar: row.building_name_ar,
         created_at: row.created_at,
         metadata: {
+          advance_id: row.advance_id,
+          settlement_id: row.id,
           settlement_type: row.settlement_type,
           settled_amount: parseFloat(row.settled_amount),
         },

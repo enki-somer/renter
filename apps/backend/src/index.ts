@@ -22,6 +22,7 @@ import expenseRoutes from './routes/expense.routes';
 import insuranceRoutes from './routes/insurance.routes';
 import fcmRoutes from './routes/fcm.routes';
 import advanceRoutes from './routes/advance.routes';
+import advanceReceiptRoutes from './routes/advance-receipt.routes';
 
 // Load environment variables
 dotenv.config();
@@ -176,6 +177,7 @@ app.use('/api', expenseRoutes);
 app.use('/api', insuranceRoutes);
 app.use('/api', fcmRoutes);
 app.use('/api/advances', advanceRoutes);
+app.use('/api/advance-receipts', advanceReceiptRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

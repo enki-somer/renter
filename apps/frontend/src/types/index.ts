@@ -96,6 +96,37 @@ export interface AdvanceSummary {
   settled_advances_count: number;
 }
 
+export type AdvanceReceiptType = 'loan_creation' | 'deduction';
+
+export interface OwnerAdvanceReceipt {
+  id: string;
+  advance_id: string;
+  settlement_id?: string;
+  receipt_type: AdvanceReceiptType;
+  receipt_number: string;
+  owner_id: string;
+  admin_id: string;
+  amount: number;
+  remaining_balance?: number;
+  building_id?: string;
+  settlement_type?: 'auto' | 'manual';
+  receipt_data: any;
+  issued_date: string;
+  created_at: string;
+  owner?: {
+    id: string;
+    name?: string;
+  };
+  admin?: {
+    id: string;
+    name?: string;
+  };
+  building?: {
+    id: string;
+    name_ar?: string;
+  };
+}
+
 export interface Building {
   id: string;
   name?: string;

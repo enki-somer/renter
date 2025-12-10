@@ -1,12 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { DollarSign, CheckCircle, XCircle, Building2, User, Home, Filter } from 'lucide-react';
+import { DollarSign, CheckCircle, XCircle, Building2, User, Home, Filter, Receipt } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
-import { ownerApi } from '@/lib/api';
+import { ownerApi, advanceReceiptApi } from '@/lib/api';
+import { OwnerAdvanceReceipt } from '@/types';
+import LoanCreationReceipt from '@/components/advances/LoanCreationReceipt';
+import DeductionReceipt from '@/components/advances/DeductionReceipt';
+import { useAuth } from '@/hooks/useAuth';
 
 interface AuditTrailItem {
   id: string;
@@ -106,6 +110,8 @@ function getTypeColor(type: AuditTrailItem['type']): string {
 export default function MobileOwnerAuditTrailTab({ month, year, selectedBuildingId }: MobileOwnerAuditTrailTabProps) {
   const [filter, setFilter] = useState<FilterType>('all');
   const [newItems, setNewItems] = useState<Set<string>>(new Set());
+  const [selectedReceipt, setSelectedReceipt] = useState<OwnerAdvanceReceipt | null>(null);
+  const { user } = useAuth();
 
   const { data: auditTrail = [], isLoading } = useQuery<AuditTrailItem[]>({
     queryKey: ['owner-audit-trail', month, year, selectedBuildingId],
@@ -299,21 +305,52 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
                           </div>
                         )}
                         {/* Advance-specific details */}
-                        {(item.type === 'advance_loan' || item.type === 'advance_debt') && item.remaining_balance !== undefined && (
+                        {(item.type === 'advance_loan' || item.type === 'advance_debt') && item.metadata?.remaining_balance !== undefined && (
                           <div className="mt-2 p-2 bg-gray-700/30 rounded">
-                            <p className="text-xs text-gray-400">المبلغ المتبقي: {formatCurrency(item.remaining_balance)} د.ع</p>
+                            <p className="text-xs text-gray-400">المبلغ المتبقي: {formatCurrency(item.metadata.remaining_balance)} د.ع</p>
                           </div>
                         )}
-                        {item.type === 'advance_settled' && item.settled_amount !== undefined && (
+                        {item.type === 'advance_settled' && item.metadata?.settled_amount !== undefined && (
                           <div className="mt-2 p-2 bg-gray-700/30 rounded">
                             <p className="text-xs text-gray-400">
-                              مبلغ التسوية: {formatCurrency(item.settled_amount)} د.ع
-                              {item.settlement_type && (
+                              مبلغ التسوية: {formatCurrency(item.metadata.settled_amount)} د.ع
+                              {item.metadata?.settlement_type && (
                                 <span className="mr-2">
-                                  ({item.settlement_type === 'auto' ? 'خصم تلقائي' : 'تسوية يدوية'})
+                                  ({item.metadata.settlement_type === 'auto' ? 'خصم تلقائي' : 'تسوية يدوية'})
                                 </span>
                               )}
                             </p>
+                          </div>
+                        )}
+                        
+                        {/* Receipt button for advance items */}
+                        {(item.type === 'advance_loan' || item.type === 'advance_settled') && (
+                          <div className="mt-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  let receipt: OwnerAdvanceReceipt | null = null;
+                                  if (item.type === 'advance_loan' && item.metadata?.advance_id) {
+                                    const receipts = await advanceReceiptApi.getByAdvance(item.metadata.advance_id);
+                                    receipt = receipts.find(r => r.receipt_type === 'loan_creation') || null;
+                                  } else if (item.type === 'advance_settled' && item.metadata?.advance_id && item.metadata?.settlement_id) {
+                                    const receipts = await advanceReceiptApi.getByAdvance(item.metadata.advance_id);
+                                    receipt = receipts.find(r => r.settlement_id === item.metadata.settlement_id) || null;
+                                  }
+                                  if (receipt) {
+                                    setSelectedReceipt(receipt);
+                                  }
+                                } catch (error) {
+                                  console.error('Error fetching receipt:', error);
+                                }
+                              }}
+                              className="w-full bg-gray-700/50 text-gray-300 border-gray-600 hover:bg-gray-700"
+                            >
+                              <Receipt className="h-4 w-4 ml-2" />
+                              {item.type === 'advance_loan' ? 'عرض إيصال السلفة' : 'عرض إيصال الخصم'}
+                            </Button>
                           </div>
                         )}
                         {item.description_ar && (
@@ -327,6 +364,20 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
             );
           })}
         </div>
+      )}
+
+      {/* Receipt Modals */}
+      {selectedReceipt && selectedReceipt.receipt_type === 'loan_creation' && (
+        <LoanCreationReceipt
+          receipt={selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+        />
+      )}
+      {selectedReceipt && selectedReceipt.receipt_type === 'deduction' && (
+        <DeductionReceipt
+          receipt={selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+        />
       )}
     </div>
   );

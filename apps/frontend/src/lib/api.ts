@@ -1096,4 +1096,34 @@ export const advanceApi = {
   },
 };
 
+// Advance Receipts API
+export const advanceReceiptApi = {
+  // Get receipt by ID
+  getById: async (id: string): Promise<any> => {
+    const response = await api.get<ApiResponse<any>>(`/advance-receipts/${id}`);
+    if (!response.data.data) {
+      throw new Error('Failed to get receipt');
+    }
+    return response.data.data;
+  },
+
+  // Get all receipts for an advance
+  getByAdvance: async (advanceId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/advance-receipts/advance/${advanceId}`);
+    return response.data.data || [];
+  },
+
+  // Get all receipts for an owner
+  getByOwner: async (ownerId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/advance-receipts/owner/${ownerId}`);
+    return response.data.data || [];
+  },
+
+  // Get all receipts created by an admin
+  getByAdmin: async (adminId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/advance-receipts/admin/${adminId}`);
+    return response.data.data || [];
+  },
+};
+
 export default api;

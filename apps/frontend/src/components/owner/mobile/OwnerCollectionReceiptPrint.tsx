@@ -143,9 +143,9 @@ export default function OwnerCollectionReceiptPrint({
           </div>
         </div>
 
-        <CardContent className="p-4 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
+        <CardContent className="p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header */}
-          <div className="text-center mb-4 border-b-2 border-black pb-3 receipt-header">
+          <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">إيصال استلام</h1>
             <p className="text-xs md:text-sm text-black mb-2">Collection Receipt</p>
             <div className="text-xs md:text-sm text-black space-y-1">
@@ -156,7 +156,7 @@ export default function OwnerCollectionReceiptPrint({
 
           {/* Collector Info */}
           {receipt.collector_name && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">المحصل: {receipt.collector_name}</p>
               </div>
@@ -165,7 +165,7 @@ export default function OwnerCollectionReceiptPrint({
 
           {/* Renter Name */}
           {receipt.renter_name && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b-2 border-black pb-2 mb-2">
                 <p className="text-xs md:text-sm font-bold text-black mb-2">المستأجر</p>
                 <p className="text-base md:text-lg font-bold text-black text-center py-3 md:py-2 bg-gray-100 rounded">
@@ -177,7 +177,7 @@ export default function OwnerCollectionReceiptPrint({
 
           {/* Unit Info */}
           {(receipt.building_name_ar || receipt.unit_number) && (
-            <div className="mb-4 receipt-section">
+            <div className="mb-2 receipt-section">
               <div className="border-b border-black pb-2 mb-2">
                 <p className="text-xs font-bold text-black">معلومات الوحدة</p>
               </div>
@@ -199,11 +199,11 @@ export default function OwnerCollectionReceiptPrint({
           )}
 
           {/* Payment Details */}
-          <div className="mb-4 receipt-section">
+          <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
               <p className="text-xs font-bold text-black">تفاصيل الدفع</p>
             </div>
-            <div className="text-xs text-black space-y-2">
+            <div className="text-xs text-black space-y-1">
               {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                 <div className="flex justify-between">
                   <span className="font-bold">الفترة:</span>
@@ -239,7 +239,7 @@ export default function OwnerCollectionReceiptPrint({
           {/* Footer */}
           <div className="mt-4 pt-3 border-t-2 border-black text-center receipt-footer">
             <p className="text-xs text-black mb-1">
-              شكراً لاستخدامك نظام إدارة الإيجارات
+            الملكية للخدمات القانونية- قسم ادارة العقود
             </p>
             <p className="text-xs text-black">
               {receipt.receipt_number} | {formatDate(receipt.issued_date)}

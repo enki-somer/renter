@@ -653,9 +653,9 @@ body {
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
-    max-width: none !important;
+    max-width: 140mm !important;
     margin: 0 !important;
-    padding: 20px !important;
+    padding: 12px !important;
     box-shadow: none !important;
     background: white !important;
     color: black !important;
@@ -679,10 +679,10 @@ body {
     page-break-inside: avoid;
   }
   
-  /* Optimize margins for A4 paper */
+  /* Optimize margins for A5 paper (148mm x 210mm) */
   @page {
-    margin: 1cm;
-    size: A4;
+    margin: 0.5cm;
+    size: 148mm 210mm;
   }
   
   /* Ensure text is black for printing */
@@ -709,22 +709,65 @@ body {
     border-color: black !important;
   }
   
-  /* Optimize font sizes for print */
+  /* Optimize font sizes for A5 print */
   .receipt-template h1 {
-    font-size: 24px !important;
+    font-size: 16px !important;
   }
   
   .receipt-template h2 {
-    font-size: 18px !important;
+    font-size: 13px !important;
   }
   
   .receipt-template h3 {
-    font-size: 16px !important;
+    font-size: 11px !important;
   }
   
   .receipt-template p,
   .receipt-template span {
-    font-size: 12px !important;
+    font-size: 9px !important;
+  }
+  
+  /* A5-specific font sizes for thermal-receipt class */
+  .thermal-receipt h1 {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+    margin-bottom: 4px !important;
+  }
+  
+  .thermal-receipt h2,
+  .thermal-receipt h3 {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+  
+  .thermal-receipt p,
+  .thermal-receipt span,
+  .thermal-receipt div {
+    font-size: 9px !important;
+    line-height: 1.3 !important;
+  }
+  
+  .thermal-receipt .receipt-header {
+    margin-bottom: 8px !important;
+    padding-bottom: 6px !important;
+  }
+  
+  .thermal-receipt .receipt-section {
+    margin-bottom: 8px !important;
+  }
+  
+  .thermal-receipt .receipt-footer {
+    margin-top: 8px !important;
+    padding-top: 6px !important;
+  }
+  
+  /* Optimize spacing for A5 */
+  .thermal-receipt .space-y-1 > * + * {
+    margin-top: 2px !important;
+  }
+  
+  .thermal-receipt .space-y-2 > * + * {
+    margin-top: 4px !important;
   }
   
   /* Ensure signature lines are visible */
