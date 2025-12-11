@@ -2,7 +2,7 @@ const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
 
-const sizes = [192, 512];
+const sizes = [180, 192, 512];
 const inputSvg = path.join(__dirname, '../public/logo/queen.svg');
 const outputDir = path.join(__dirname, '../public');
 
@@ -18,10 +18,20 @@ async function generateIcons() {
     for (const size of sizes) {
       const outputPath = path.join(outputDir, `icon-${size}x${size}.png`);
       
+      // Calculate icon size with padding (80% of canvas = 20% padding)
+      const iconSize = Math.floor(size * 0.8);
+      
       await sharp(inputSvg)
-        .resize(size, size, {
+        .resize(iconSize, iconSize, {
           fit: 'contain',
-          background: { r: 0, g: 0, b: 0, alpha: 0 } // Transparent background
+          background: { r: 255, g: 255, b: 255, alpha: 1 } // White background
+        })
+        .extend({
+          top: Math.floor((size - iconSize) / 2),
+          bottom: Math.ceil((size - iconSize) / 2),
+          left: Math.floor((size - iconSize) / 2),
+          right: Math.ceil((size - iconSize) / 2),
+          background: { r: 255, g: 255, b: 255, alpha: 1 }
         })
         .png()
         .toFile(outputPath);

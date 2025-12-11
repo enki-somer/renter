@@ -71,13 +71,17 @@ async function testWhatsAppConfiguration() {
   console.log('Note: Set TEST_PHONE_NUMBER in .env to use your own test number\n');
 
   const payload = {
-    messaging_product: 'whatsapp',
-    to: testPhone,
-    type: 'text',
-    text: {
-      body: '🧪 Test message from WhatsApp diagnostic script. If you receive this, the integration is working!',
-    },
+    messaging_product: "whatsapp",
+    to: "+9647805628606",
+    type: "template",
+    template: {
+      name: "hello_world",
+      language: {
+        code: "en_US"
+      }
+    }
   };
+  
 
   console.log('Payload:', JSON.stringify(payload, null, 2));
 

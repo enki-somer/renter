@@ -34,7 +34,7 @@ export const metadata: Metadata = {
       { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [
-      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon-180x180.png", sizes: "180x180", type: "image/png" },
     ],
   },
 };
