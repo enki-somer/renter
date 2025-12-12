@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { RenterService } from '../services/renter.service';
 import { PaymentService } from '../services/payment.service';
+import { DatabaseService } from '../services/database.service';
 import { ApiResponse, RenterResponse } from '../types';
 
 export class RenterController {
@@ -183,7 +184,25 @@ export class RenterController {
   // Lease endpoints
   static async createLease(req: Request, res: Response) {
     try {
-      const lease = await RenterService.createLease(req.body);
+      // Get admin info from authenticated user if available
+      const leaseData = { ...req.body };
+      if (req.user) {
+        (leaseData as any).admin_id = req.user.id;
+        // Get admin name from database
+        try {
+          const userQuery = `SELECT name FROM users WHERE id = $1`;
+          const userResult = await DatabaseService.query(userQuery, [req.user.id]);
+          if (userResult?.rows?.[0]?.name) {
+            (leaseData as any).admin_name = userResult.rows[0].name;
+          } else {
+            (leaseData as any).admin_name = req.user.email_or_phone || 'مدير النظام';
+          }
+        } catch (err) {
+          (leaseData as any).admin_name = req.user.email_or_phone || 'مدير النظام';
+        }
+      }
+      
+      const lease = await RenterService.createLease(leaseData);
       
       const response: ApiResponse = {
         success: true,

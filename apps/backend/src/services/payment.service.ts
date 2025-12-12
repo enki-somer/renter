@@ -598,6 +598,7 @@ export class PaymentService {
           SELECT 
             r.name as renter_name,
             r.phone as renter_phone,
+            r.user_id as renter_user_id,
             u.unit_number,
             u.building_id,
             b.name as building_name,
@@ -708,6 +709,65 @@ export class PaymentService {
                 amount: amount.toString(),
               },
             });
+          }
+
+          // Notify tenant if they have a user account
+          if (renterInfo.renter_user_id) {
+            try {
+              const paymentStatus = updatedPayment.status === 'paid' ? 'paid' : 'partial';
+              const paymentStatusEn = updatedPayment.status === 'paid' ? 'Full' : 'Partial';
+              
+              // Calculate remaining balance
+              const totalAmount = parseFloat(updatedPayment.amount.toString());
+              const paidAmount = parseFloat(updatedPayment.paid_amount.toString());
+              const remainingBalance = totalAmount - paidAmount;
+              
+              // Arabic month names
+              const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+              const monthNameAr = arabicMonths[month - 1];
+              
+              // Format notification message based on status
+              let bodyAr = '';
+              if (paymentStatus === 'paid') {
+                // Full payment: تم قبض الإيجار بالكامل للشهر (الشهر المعني) قيمة الايجار المدفوعة
+                bodyAr = `تم قبض الإيجار بالكامل لشهر ${monthNameAr} ${year} بقيمة ${formattedAmount} دينار`;
+              } else {
+                // Partial payment: تم قبض الايجار بشكل جزئي بقيمة ( القيمة المدفوعة ) والمتبقي (القيمة المتبقية) للشهر المعني
+                const formattedRemaining = new Intl.NumberFormat('en-US', {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                }).format(remainingBalance);
+                bodyAr = `تم قبض الإيجار بشكل جزئي بقيمة ${formattedAmount} دينار والمتبقي ${formattedRemaining} دينار لشهر ${monthNameAr} ${year}`;
+              }
+              
+              await FCMService.sendNotificationToUser(renterInfo.renter_user_id, {
+                type: 'payment_collected',
+                title: `${paymentStatusEn} Payment Collected`,
+                title_ar: paymentStatus === 'paid' ? 'تم قبض الإيجار بالكامل' : 'تم قبض الإيجار بشكل جزئي',
+                body: `${collectorName} collected ${formattedAmount} IQD for ${renterInfo.unit_number} (${paymentStatusEn})`,
+                body_ar: bodyAr,
+                data: {
+                  payment_id: updatedPayment.id,
+                  lease_id: leaseId,
+                  building_id: renterInfo.building_id,
+                  building_name: renterInfo.building_name_ar,
+                  unit_number: renterInfo.unit_number,
+                  collector_name: collectorName,
+                  amount: amount.toString(),
+                  total_amount: totalAmount.toString(),
+                  paid_amount: paidAmount.toString(),
+                  remaining_balance: remainingBalance.toString(),
+                  status: updatedPayment.status,
+                  status_ar: updatedPayment.status_ar,
+                  month: month.toString(),
+                  year: year.toString(),
+                  month_name_ar: monthNameAr,
+                },
+              });
+            } catch (error) {
+              console.error('Error sending tenant notification for payment collection:', error);
+              // Don't fail the payment if tenant notification fails
+            }
           }
         }
       } catch (error) {
@@ -1139,13 +1199,18 @@ export class PaymentService {
           SELECT 
             r.name as renter_name,
             r.phone as renter_phone,
+            r.user_id as renter_user_id,
             u.unit_number,
             u.building_id,
             b.name as building_name,
             b.name_ar as building_name_ar,
             p.balance,
             p.status,
-            p.status_ar
+            p.status_ar,
+            l.regular_rent_amount,
+            l.promotional_period_months,
+            l.lease_start_date,
+            l.payment_type
           FROM leases l
           JOIN renters r ON l.renter_id = r.id
           JOIN units u ON l.unit_id = u.id
@@ -1249,6 +1314,89 @@ export class PaymentService {
               },
             });
           }
+
+          // Notify tenant if they have a user account
+          if (renterInfo.renter_user_id) {
+            try {
+              // Advance payment: تم قبض (المبلغ المعني) للاشهر المعنية وسيتم تطبيق (الايجار المحدد بالعقد) بدءاً من تاريخ ( الشهر الذي يلي اخر شهر من العقد الترويجي )
+              const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+              
+              // Calculate when regular rent starts
+              // If there's a promotional period, regular rent starts after promotional period ends
+              // Otherwise, regular rent starts after the advance payment period ends
+              let regularRentStartMonth = startMonth;
+              let regularRentStartYear = startYear;
+              
+              // Get lease start date to calculate promotional period end
+              const leaseStartDate = new Date(renterInfo.lease_start_date);
+              const leaseStartMonth = leaseStartDate.getMonth() + 1;
+              const leaseStartYear = leaseStartDate.getFullYear();
+              
+              if (renterInfo.payment_type === 'promotional' && renterInfo.promotional_period_months) {
+                // If there's a promotional period, regular rent starts after promotional period ends
+                let currentMonth = leaseStartMonth;
+                let currentYear = leaseStartYear;
+                for (let i = 0; i < renterInfo.promotional_period_months; i++) {
+                  currentMonth++;
+                  if (currentMonth > 12) {
+                    currentMonth = 1;
+                    currentYear++;
+                  }
+                }
+                regularRentStartMonth = currentMonth;
+                regularRentStartYear = currentYear;
+              } else {
+                // No promotional period, regular rent starts after advance payment period ends
+                let currentMonth = startMonth;
+                let currentYear = startYear;
+                for (let i = 0; i < periodMonths; i++) {
+                  currentMonth++;
+                  if (currentMonth > 12) {
+                    currentMonth = 1;
+                    currentYear++;
+                  }
+                }
+                regularRentStartMonth = currentMonth;
+                regularRentStartYear = currentYear;
+              }
+              
+              const regularRentStartMonthName = arabicMonths[regularRentStartMonth - 1];
+              const regularRentStartDateFormatted = `${regularRentStartMonthName} ${regularRentStartYear}`;
+              
+              const formattedRegularRent = new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0,
+              }).format(parseFloat(renterInfo.regular_rent_amount.toString()));
+              
+              const bodyAr = `تم قبض ${formattedAmount} دينار للأشهر ${periodMonths} وسيتم تطبيق الإيجار المحدد بالعقد (${formattedRegularRent} دينار) بدءاً من تاريخ ${regularRentStartDateFormatted}`;
+              
+              await FCMService.sendNotificationToUser(renterInfo.renter_user_id, {
+                type: 'payment_collected',
+                title: 'Advance Payment Collected',
+                title_ar: 'تم قبض دفعة مقدمة',
+                body: `Advance payment collected: ${formattedAmount} IQD for ${periodMonths} months from ${renterInfo.unit_number}`,
+                body_ar: bodyAr,
+                data: {
+                  payment_id: advancePayment.id,
+                  lease_id: leaseId,
+                  building_id: renterInfo.building_id,
+                  building_name: renterInfo.building_name_ar,
+                  unit_number: renterInfo.unit_number,
+                  collector_name: collectorName,
+                  amount: totalAmount.toString(),
+                  is_advance: 'true',
+                  period_months: periodMonths.toString(),
+                  regular_rent_amount: renterInfo.regular_rent_amount.toString(),
+                  regular_rent_start_month: regularRentStartMonth.toString(),
+                  regular_rent_start_year: regularRentStartYear.toString(),
+                  regular_rent_start_date: regularRentStartDateFormatted,
+                },
+              });
+            } catch (error) {
+              console.error('Error sending tenant notification for advance payment:', error);
+              // Don't fail the payment if tenant notification fails
+            }
+          }
         }
       } catch (error) {
         console.error('Error sending WhatsApp receipt message for advance payment:', error);
@@ -1260,6 +1408,426 @@ export class PaymentService {
         receipt: receipt,
         transaction_id: transactionResult.rows[0].id,
         future_payments: futurePayments,
+      };
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Record promotional payments when a promotional lease is created
+   * Creates payment records for all promotional months and marks them as paid
+   */
+  static async recordPromotionalPayments(
+    leaseId: string,
+    adminId: string | null,
+    adminName: string
+  ): Promise<{ payments: PaymentRecord[]; receipt: ReceiptRecord; transaction_ids: string[] }> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      throw new Error('Payments table does not exist');
+    }
+
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      // Get lease information including promotional fields
+      const leaseQuery = `
+        SELECT 
+          id,
+          rent_amount,
+          rent_type,
+          rent_type_ar,
+          payment_day,
+          status,
+          payment_type,
+          promotional_rent_amount,
+          promotional_period_months,
+          regular_rent_amount,
+          lease_start_date
+        FROM leases
+        WHERE id = $1 AND status = 'active'
+      `;
+      const leaseResult = await client.query<Lease>(leaseQuery, [leaseId]);
+      if (leaseResult.rows.length === 0) {
+        throw new Error('Active lease not found');
+      }
+      const lease = leaseResult.rows[0];
+
+      // Validate promotional fields
+      if (lease.payment_type !== 'promotional' || !lease.promotional_rent_amount || !lease.promotional_period_months) {
+        throw new Error('Lease is not promotional or missing promotional fields');
+      }
+
+      const promotionalAmount = parseFloat(lease.promotional_rent_amount.toString());
+      const promotionalMonths = lease.promotional_period_months;
+      const leaseStartDate = new Date(lease.lease_start_date);
+      const leaseStartMonth = leaseStartDate.getMonth() + 1;
+      const leaseStartYear = leaseStartDate.getFullYear();
+
+      // Create payment records for each promotional month
+      const payments: PaymentRecord[] = [];
+      const paymentDetails: Array<{ month: number; year: number; amount: number; period_start: Date; period_end: Date }> = [];
+      let totalAmount = 0;
+
+      for (let i = 0; i < promotionalMonths; i++) {
+        let calcMonth = leaseStartMonth + i;
+        let calcYear = leaseStartYear;
+        
+        while (calcMonth > 12) {
+          calcMonth -= 12;
+          calcYear += 1;
+        }
+
+        const { period_start, period_end, due_date } = this.calculatePeriodDates(lease, calcMonth, calcYear);
+
+        const paymentQuery = `
+          INSERT INTO payments (
+            lease_id,
+            amount,
+            paid_amount,
+            payment_type,
+            payment_type_ar,
+            payment_method,
+            payment_method_ar,
+            payment_date,
+            due_date,
+            period_start,
+            period_end,
+            collector_id,
+            status,
+            status_ar,
+            notes,
+            notes_ar
+          )
+          VALUES ($1::UUID, $2::DECIMAL(10,2), $3::DECIMAL(10,2), $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, CURRENT_DATE, $8::DATE, $9::DATE, $10::DATE, $11::UUID, $12::VARCHAR, $13::VARCHAR, $14::TEXT, $15::TEXT)
+          RETURNING 
+            id,
+            lease_id,
+            amount,
+            paid_amount,
+            status,
+            status_ar,
+            period_start,
+            period_end,
+            due_date,
+            payment_date
+        `;
+
+        const paymentResult = await client.query<PaymentRecord>(paymentQuery, [
+          leaseId,
+          promotionalAmount,
+          promotionalAmount,
+          'rent',
+          'إيجار',
+          'promotional',
+          'ترويجي',
+          due_date,
+          period_start,
+          period_end,
+          adminId,
+          'paid',
+          'مدفوع (ترويجي)',
+          `دفعة ترويجية - شهر ${calcMonth}/${calcYear}`,
+          `دفعة ترويجية - شهر ${calcMonth}/${calcYear}`,
+        ]);
+
+        payments.push(paymentResult.rows[0]);
+        paymentDetails.push({
+          month: calcMonth,
+          year: calcYear,
+          amount: promotionalAmount,
+          period_start,
+          period_end,
+        });
+        totalAmount += promotionalAmount;
+      }
+
+      // Generate receipt number
+      const receiptNumber = await this.generateReceiptNumber();
+
+      // Create unified receipt for all promotional payments
+      const receiptData = {
+        lease_id: leaseId,
+        amount: totalAmount,
+        payment_method: 'promotional',
+        payment_method_ar: 'ترويجي',
+        collector_id: adminId,
+        collector_name: adminName,
+        is_promotional: true,
+        promotional_period_months: promotionalMonths,
+        promotional_rent_amount: promotionalAmount,
+        regular_rent_amount: parseFloat((lease.regular_rent_amount ?? lease.rent_amount).toString()),
+        payment_details: paymentDetails,
+        notes: `دفعة ترويجية لـ ${promotionalMonths} أشهر`,
+        notes_ar: `دفعة ترويجية لـ ${promotionalMonths} أشهر`,
+      };
+
+      // Link receipt to the first payment (we'll create one unified receipt)
+      const receiptQuery = `
+        INSERT INTO receipts (
+          payment_id,
+          receipt_number,
+          receipt_type,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+        )
+        VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::DECIMAL(10,2), $5::VARCHAR, $6::VARCHAR, $7::JSONB)
+        RETURNING 
+          id,
+          payment_id,
+          receipt_number,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+      `;
+
+      const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
+        payments[0].id,
+        receiptNumber,
+        'payment',
+        totalAmount,
+        adminName,
+        adminName,
+        JSON.stringify(receiptData),
+      ]);
+
+      const receipt = receiptResult.rows[0];
+
+      // Create payment transactions for each month and trigger owner distribution
+      const transactionIds: string[] = [];
+      for (let i = 0; i < payments.length; i++) {
+        const payment = payments[i];
+        const detail = paymentDetails[i];
+
+        // Create payment transaction (this enables owner share calculation)
+        const transactionQuery = `
+          INSERT INTO payment_transactions (
+            payment_id,
+            receipt_id,
+            amount,
+            transaction_date,
+            payment_method,
+            payment_method_ar,
+            collector_name,
+            collector_id,
+            notes,
+            notes_ar
+          )
+          VALUES ($1::UUID, $2::UUID, $3::DECIMAL, CURRENT_TIMESTAMP, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::UUID, $8::TEXT, $9::TEXT)
+          RETURNING id
+        `;
+
+        const transactionResult = await client.query<{ id: string }>(transactionQuery, [
+          payment.id,
+          receipt.id,
+          detail.amount,
+          'promotional',
+          'ترويجي',
+          adminName,
+          adminId,
+          `دفعة ترويجية - شهر ${detail.month}/${detail.year}`,
+          `دفعة ترويجية - شهر ${detail.month}/${detail.year}`,
+        ]);
+
+        const transactionId = transactionResult.rows[0].id;
+        transactionIds.push(transactionId);
+
+        // Update payment receipt_number
+        await client.query(
+          `UPDATE payments SET receipt_number = $1 WHERE id = $2`,
+          [receiptNumber, payment.id]
+        );
+
+        // Auto-settle owner advances if they exist (this is the loan settlement part)
+        if (adminId) {
+          try {
+            await this.autoSettleOwnerAdvances(
+              leaseId,
+              detail.amount,
+              transactionId,
+              adminId
+            );
+          } catch (error) {
+            console.error('Error auto-settling owner advances for promotional payment:', error);
+            // Don't fail the payment if advance settlement fails
+          }
+        }
+      }
+
+      await client.query('COMMIT');
+
+      // Get renter and building info for notifications
+      const renterInfoQuery = `
+        SELECT 
+          r.name as renter_name,
+          r.phone as renter_phone,
+          r.user_id as renter_user_id,
+          u.unit_number,
+          u.building_id,
+          b.name as building_name,
+          b.name_ar as building_name_ar
+        FROM leases l
+        JOIN renters r ON l.renter_id = r.id
+        JOIN units u ON l.unit_id = u.id
+        JOIN buildings b ON u.building_id = b.id
+        WHERE l.id = $1
+      `;
+      const renterInfoResult = await DatabaseService.query(renterInfoQuery, [leaseId]);
+      const renterInfo = renterInfoResult.rows[0];
+
+      // Format amounts
+      const formattedAmount = new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(totalAmount);
+
+      const formattedPromotionalAmount = new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(promotionalAmount);
+
+      const regularRentAmount = lease.regular_rent_amount ?? lease.rent_amount;
+      const formattedRegularAmount = new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(parseFloat(regularRentAmount.toString()));
+
+      // Calculate when regular rent starts (after promotional period)
+      const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      let regularRentStartMonth = leaseStartMonth;
+      let regularRentStartYear = leaseStartYear;
+      for (let i = 0; i < promotionalMonths; i++) {
+        regularRentStartMonth++;
+        if (regularRentStartMonth > 12) {
+          regularRentStartMonth = 1;
+          regularRentStartYear++;
+        }
+      }
+      const regularRentStartMonthName = arabicMonths[regularRentStartMonth - 1];
+      const regularRentStartDateFormatted = `${regularRentStartMonthName} ${regularRentStartYear}`;
+
+      // Send notifications (non-blocking)
+      try {
+        // Notify admin
+        await FCMService.sendNotificationToRole('admin', {
+          type: 'promotional_lease_created',
+          title: 'Promotional Lease Created',
+          title_ar: 'تم إنشاء عقد ترويجي',
+          body: `Promotional lease created - ${promotionalMonths} months paid (${formattedAmount} IQD)`,
+          body_ar: `تم إنشاء عقد ترويجي - ${promotionalMonths} أشهر مدفوعة مسبقاً (${formattedAmount} دينار)`,
+          data: {
+            lease_id: leaseId,
+            building_id: renterInfo.building_id,
+            amount: totalAmount.toString(),
+            promotional_months: promotionalMonths.toString(),
+          },
+        });
+
+        // Notify building owners
+        if (renterInfo.building_id) {
+          await FCMService.sendNotificationToOwners(renterInfo.building_id, {
+            type: 'promotional_payment_collected',
+            title: 'Promotional Payment Collected',
+            title_ar: 'تم تحصيل إيجار ترويجي',
+            body: `${formattedAmount} IQD promotional payment for ${promotionalMonths} months from ${renterInfo.unit_number}`,
+            body_ar: `تم تحصيل إيجار ترويجي ${formattedAmount} دينار لـ ${promotionalMonths} أشهر من ${renterInfo.unit_number}`,
+            data: {
+              lease_id: leaseId,
+              building_id: renterInfo.building_id,
+              amount: totalAmount.toString(),
+              promotional_months: promotionalMonths.toString(),
+            },
+          });
+        }
+
+        // Notify tenant if they have a user account
+        if (renterInfo.renter_user_id) {
+          // Use the notification phrase pattern: تم قبض (المبلغ المعني) للاشهر المعنية وسيتم تطبيق (الايجار المحدد بالعقد) بدءاً من تاريخ ( الشهر الذي يلي اخر شهر من العقد الترويجي )
+          const regularRentAmount = lease.regular_rent_amount ?? lease.rent_amount;
+          const formattedRegularAmount = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }).format(parseFloat(regularRentAmount.toString()));
+          const bodyAr = `تم قبض ${formattedAmount} دينار للأشهر ${promotionalMonths} (مبلغ ترويجي: ${formattedPromotionalAmount} دينار/شهر) وسيتم تطبيق الإيجار المحدد بالعقد (${formattedRegularAmount} دينار) بدءاً من تاريخ ${regularRentStartDateFormatted}`;
+          
+          await FCMService.sendNotificationToUser(renterInfo.renter_user_id, {
+            type: 'promotional_payment_collected',
+            title: 'Promotional Payment Collected',
+            title_ar: 'تم قبض دفعة ترويجية',
+            body: `Promotional payment collected: ${formattedAmount} IQD for ${promotionalMonths} months from ${renterInfo.unit_number}`,
+            body_ar: bodyAr,
+            data: {
+              lease_id: leaseId,
+              building_id: renterInfo.building_id,
+              building_name: renterInfo.building_name_ar,
+              unit_number: renterInfo.unit_number,
+              collector_name: adminName,
+              amount: totalAmount.toString(),
+              is_promotional: 'true',
+              promotional_months: promotionalMonths.toString(),
+              promotional_amount: promotionalAmount.toString(),
+              regular_rent_amount: (lease.regular_rent_amount ?? lease.rent_amount).toString(),
+              regular_rent_start_month: regularRentStartMonth.toString(),
+              regular_rent_start_year: regularRentStartYear.toString(),
+              regular_rent_start_date: regularRentStartDateFormatted,
+            },
+          });
+        }
+
+        // Send WhatsApp receipt message if renter has phone
+        if (renterInfo.renter_phone) {
+          await WhatsAppService.sendPaymentReceiptMessage(
+            renterInfo.renter_phone,
+            renterInfo.renter_name,
+            receipt.receipt_number,
+            totalAmount,
+            'promotional',
+            'ترويجي',
+            leaseStartMonth,
+            leaseStartYear,
+            adminName,
+            renterInfo.unit_number,
+            renterInfo.building_name || '',
+            renterInfo.building_name_ar || '',
+            undefined,
+            'paid',
+            'مدفوع (ترويجي)',
+            `دفعة ترويجية لـ ${promotionalMonths} أشهر - مبلغ ترويجي: ${formattedPromotionalAmount} دينار/شهر`
+          );
+        }
+
+        // Emit socket event
+        emitSocketEvent('promotional_payments_recorded', {
+          lease_id: leaseId,
+          admin_id: adminId,
+          admin_name: adminName,
+          total_amount: totalAmount,
+          promotional_months: promotionalMonths,
+          building_id: renterInfo.building_id,
+          building_name: renterInfo.building_name_ar,
+          unit_number: renterInfo.unit_number,
+          renter_name: renterInfo.renter_name,
+          receipt_number: receipt.receipt_number,
+          receipt_id: receipt.id,
+          transaction_ids: transactionIds,
+        });
+      } catch (error) {
+        console.error('Error sending notifications for promotional payments:', error);
+        // Don't fail the payment if notifications fail
+      }
+
+      return {
+        payments,
+        receipt,
+        transaction_ids: transactionIds,
       };
     } catch (error: any) {
       await client.query('ROLLBACK');
@@ -1462,10 +2030,12 @@ export class PaymentService {
             SELECT 
               u.building_id,
               u.unit_number,
-              b.name_ar as building_name_ar
+              b.name_ar as building_name_ar,
+              r.user_id as renter_user_id
             FROM leases l
             JOIN units u ON l.unit_id = u.id
             JOIN buildings b ON u.building_id = b.id
+            JOIN renters r ON l.renter_id = r.id
             WHERE l.id = $1
           `;
           const buildingInfoResult = await DatabaseService.query(buildingInfoQuery, [leaseId]);
@@ -1493,6 +2063,34 @@ export class PaymentService {
                 amount: amount.toString(),
               },
             });
+
+            // Notify tenant if they have a user account
+            if (buildingInfo.renter_user_id) {
+              try {
+                // Insurance: تم قبض التأمين بقيمة (القيمة المدفوعة)
+                const bodyAr = `تم قبض التأمين بقيمة ${formattedAmount} دينار`;
+                
+                await FCMService.sendNotificationToUser(buildingInfo.renter_user_id, {
+                  type: 'insurance_collected',
+                  title: 'Insurance Collected',
+                  title_ar: 'تم قبض التأمين',
+                  body: `${collectorName} collected insurance: ${formattedAmount} IQD for ${buildingInfo.unit_number}`,
+                  body_ar: bodyAr,
+                  data: {
+                    payment_id: updatedPayment.id,
+                    lease_id: leaseId,
+                    building_id: buildingInfo.building_id,
+                    building_name: buildingInfo.building_name_ar,
+                    unit_number: buildingInfo.unit_number,
+                    collector_name: collectorName,
+                    amount: amount.toString(),
+                  },
+                });
+              } catch (error) {
+                console.error('Error sending tenant notification for insurance collection:', error);
+                // Don't fail the payment if tenant notification fails
+              }
+            }
           }
         } catch (error) {
           console.error('Error sending FCM notification for insurance collection:', error);
@@ -1664,7 +2262,8 @@ export class PaymentService {
             u.building_id,
             u.unit_number,
             b.name_ar as building_name_ar,
-            r.name as renter_name
+            r.name as renter_name,
+            r.user_id as renter_user_id
           FROM leases l
           JOIN units u ON l.unit_id = u.id
           JOIN buildings b ON u.building_id = b.id
@@ -1697,6 +2296,34 @@ export class PaymentService {
               amount: amount.toString(),
             },
           });
+
+          // Notify tenant if they have a user account
+          if (buildingInfo.renter_user_id) {
+            try {
+              // Insurance: تم قبض التأمين بقيمة (القيمة المدفوعة)
+              const bodyAr = `تم قبض التأمين بقيمة ${formattedAmount} دينار`;
+              
+              await FCMService.sendNotificationToUser(buildingInfo.renter_user_id, {
+                type: 'insurance_collected',
+                title: 'Insurance Collected',
+                title_ar: 'تم قبض التأمين',
+                body: `${collectorName} collected insurance: ${formattedAmount} IQD for ${buildingInfo.unit_number}`,
+                body_ar: bodyAr,
+                data: {
+                  payment_id: payment.id,
+                  lease_id: leaseId,
+                  building_id: buildingInfo.building_id,
+                  building_name: buildingInfo.building_name_ar,
+                  unit_number: buildingInfo.unit_number,
+                  collector_name: collectorName,
+                  amount: amount.toString(),
+                },
+              });
+            } catch (error) {
+              console.error('Error sending tenant notification for insurance collection:', error);
+              // Don't fail the payment if tenant notification fails
+            }
+          }
         }
       } catch (error) {
         console.error('Error sending FCM notification for insurance collection:', error);
@@ -2196,10 +2823,13 @@ export class PaymentService {
           SELECT 
             r.name as renter_name,
             r.phone as renter_phone,
+            r.user_id as renter_user_id,
             u.unit_number,
             u.building_id,
             b.name as building_name,
-            b.name_ar as building_name_ar
+            b.name_ar as building_name_ar,
+            l.lease_start_date,
+            l.rent_amount
           FROM leases l
           JOIN renters r ON l.renter_id = r.id
           JOIN units u ON l.unit_id = u.id
@@ -2235,6 +2865,56 @@ export class PaymentService {
                 payment_type: 'prorata',
               },
             });
+          }
+
+          // Notify tenant if they have a user account
+          if (renterInfo.renter_user_id) {
+            try {
+              // Pro-rata: تم قبض بما قيمته (القيمة المدفوعة) للمدة (المدة المحددة) لشهر (الشهر المعني) وسيتم تطبيق الايجار المتفق عليه بدءاً من تاريخ ( تاريخ بداية العقد )
+              const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+              const monthNameAr = arabicMonths[month - 1];
+              
+              // Format lease start date
+              const leaseStartDate = new Date(renterInfo.lease_start_date);
+              const leaseStartDay = leaseStartDate.getDate();
+              const leaseStartMonth = arabicMonths[leaseStartDate.getMonth()];
+              const leaseStartYear = leaseStartDate.getFullYear();
+              const leaseStartDateFormatted = `${leaseStartDay} ${leaseStartMonth} ${leaseStartYear}`;
+              
+              const formattedRentAmount = new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0,
+              }).format(parseFloat(renterInfo.rent_amount.toString()));
+              
+              const bodyAr = `تم قبض بما قيمته ${formattedAmount} دينار للمدة ${prorataDays} يوم لشهر ${monthNameAr} ${year} وسيتم تطبيق الإيجار المتفق عليه بدءاً من تاريخ ${leaseStartDateFormatted}`;
+              
+              await FCMService.sendNotificationToUser(renterInfo.renter_user_id, {
+                type: 'prorata_collected',
+                title: 'Early Move-in Payment Collected',
+                title_ar: 'تم قبض دخول مبكر',
+                body: `Early move-in payment collected: ${formattedAmount} IQD for ${renterInfo.unit_number} (${prorataDays} days)`,
+                body_ar: bodyAr,
+                data: {
+                  payment_id: payment.id,
+                  lease_id: leaseId,
+                  building_id: renterInfo.building_id,
+                  building_name: renterInfo.building_name_ar,
+                  unit_number: renterInfo.unit_number,
+                  collector_name: adminName,
+                  amount: amount.toString(),
+                  prorata_days: prorataDays.toString(),
+                  payment_type: 'prorata',
+                  month: month.toString(),
+                  year: year.toString(),
+                  month_name_ar: monthNameAr,
+                  lease_start_date: renterInfo.lease_start_date,
+                  rent_amount: renterInfo.rent_amount.toString(),
+                },
+              });
+            } catch (error) {
+              console.error('Error sending tenant notification for pro-rata payment:', error);
+              // Don't fail the payment if tenant notification fails
+            }
           }
         }
       } catch (error) {

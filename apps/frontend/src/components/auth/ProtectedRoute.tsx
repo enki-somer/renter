@@ -7,7 +7,7 @@ import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: ('admin' | 'collector' | 'owner')[];
+  allowedRoles?: ('admin' | 'collector' | 'owner' | 'tenant')[];
 }
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
@@ -30,6 +30,8 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
           router.push('/collector');
         } else if (user.role === 'owner') {
           router.push('/owner');
+        } else if (user.role === 'tenant') {
+          router.push('/tenant');
         }
       }
     }

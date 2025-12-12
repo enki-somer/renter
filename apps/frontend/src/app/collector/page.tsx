@@ -90,9 +90,12 @@ const ProfileAvatar = ({ renter, size = 48 }: { renter?: { name?: string; profil
   );
 };
 
-const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null | undefined, advanceInfo?: any) => {
+const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' | null | undefined, advanceInfo?: any, isPromotional?: boolean) => {
   switch (status) {
     case 'paid':
+      if (isPromotional) {
+        return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">✓ مدفوع (ترويجي)</span>;
+      }
       return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-400 border border-green-500/30">✓ مدفوع</span>;
     case 'paid_advance':
       return (
@@ -765,7 +768,23 @@ export default function CollectorCollectionPage() {
                                       <span className="text-sm text-gray-300 font-medium">{unit.unit_number}</span>
                                     </div>
                                   </div>
-                                  {getStatusBadge(unit.payment_status, unit.advance_payment_info)}
+                                  {getStatusBadge(
+                                    unit.payment_status, 
+                                    unit.advance_payment_info,
+                                    !!(unit.lease?.payment_type === 'promotional' && 
+                                    unit.lease?.promotional_period_months && 
+                                    unit.lease?.lease_start_date && 
+                                    (() => {
+                                      const now = new Date();
+                                      const currentMonth = now.getMonth() + 1;
+                                      const currentYear = now.getFullYear();
+                                      const leaseStartDate = new Date(unit.lease.lease_start_date);
+                                      const leaseStartMonth = leaseStartDate.getMonth() + 1;
+                                      const leaseStartYear = leaseStartDate.getFullYear();
+                                      const monthsFromStart = (currentYear - leaseStartYear) * 12 + (currentMonth - leaseStartMonth);
+                                      return monthsFromStart >= 0 && monthsFromStart < unit.lease.promotional_period_months;
+                                    })())
+                                  )}
                                 </div>
 
                                 {/* Amount and Details */}
@@ -974,7 +993,23 @@ export default function CollectorCollectionPage() {
                                   <span className="text-sm text-gray-300 font-medium">{unit.unit_number}</span>
                                 </div>
                               </div>
-                              {getStatusBadge(unit.payment_status, unit.advance_payment_info)}
+                              {getStatusBadge(
+                                unit.payment_status, 
+                                unit.advance_payment_info,
+                                !!(unit.lease?.payment_type === 'promotional' && 
+                                unit.lease?.promotional_period_months && 
+                                unit.lease?.lease_start_date && 
+                                (() => {
+                                  const now = new Date();
+                                  const currentMonth = now.getMonth() + 1;
+                                  const currentYear = now.getFullYear();
+                                  const leaseStartDate = new Date(unit.lease.lease_start_date);
+                                  const leaseStartMonth = leaseStartDate.getMonth() + 1;
+                                  const leaseStartYear = leaseStartDate.getFullYear();
+                                  const monthsFromStart = (currentYear - leaseStartYear) * 12 + (currentMonth - leaseStartMonth);
+                                  return monthsFromStart >= 0 && monthsFromStart < unit.lease.promotional_period_months;
+                                })())
+                              )}
                             </div>
 
                             {/* Amount and Details */}

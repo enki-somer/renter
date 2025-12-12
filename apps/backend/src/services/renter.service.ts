@@ -34,49 +34,88 @@ export class RenterService {
 
   // Renter CRUD operations
   static async createRenter(data: CreateRenterRequest): Promise<RenterResponse> {
-    const query = `
-      INSERT INTO renters (
-        name, phone, email, national_id, 
-        address, address_ar, emergency_contact_name, 
-        emergency_contact_phone, notes, notes_ar,
-        profile_picture, profile_picture_mime_type
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-      RETURNING *
-    `;
+    const dbClient = await DatabaseService.getClient();
     
-    // Convert base64 to Buffer if profile picture is provided
-    let profilePictureBuffer = null;
-    if (data.profile_picture) {
-      profilePictureBuffer = this.base64ToBuffer(data.profile_picture);
-    }
-    
-    const values = [
-      data.name,
-      data.phone || null,
-      data.email || null,
-      data.national_id || null,
-      data.address || null,
-      data.address_ar || null,
-      data.emergency_contact_name || null,
-      data.emergency_contact_phone || null,
-      data.notes || null,
-      data.notes_ar || null,
-      profilePictureBuffer,
-      data.profile_picture_mime_type || null,
-    ];
+    try {
+      await dbClient.query('BEGIN');
 
-    const result = await DatabaseService.query<Renter>(query, values);
-    const renter = result.rows[0];
-    
-    // Convert Buffer to base64 for API response
-    return {
-      ...renter,
-      profile_picture: renter.profile_picture && renter.profile_picture_mime_type 
-        ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
-        : undefined,
-      profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
-    };
+      let userId: string | null = null;
+
+      // Create user account if username and password are provided
+      if (data.username && data.password) {
+        const bcrypt = require('bcryptjs');
+        const passwordHash = await bcrypt.hash(data.password, 10);
+
+        const createUserQuery = `
+          INSERT INTO users (email_or_phone, password_hash, role, status, name, phone)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          RETURNING id
+        `;
+        
+        const userResult = await dbClient.query(createUserQuery, [
+          data.username,
+          passwordHash,
+          'tenant',
+          'active',
+          data.name,
+          data.phone || null,
+        ]);
+
+        userId = userResult.rows[0].id;
+      }
+
+      const query = `
+        INSERT INTO renters (
+          name, phone, email, national_id, 
+          address, address_ar, emergency_contact_name, 
+          emergency_contact_phone, notes, notes_ar,
+          profile_picture, profile_picture_mime_type, user_id
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        RETURNING *
+      `;
+      
+      // Convert base64 to Buffer if profile picture is provided
+      let profilePictureBuffer = null;
+      if (data.profile_picture) {
+        profilePictureBuffer = this.base64ToBuffer(data.profile_picture);
+      }
+      
+      const values = [
+        data.name,
+        data.phone || null,
+        data.email || null,
+        data.national_id || null,
+        data.address || null,
+        data.address_ar || null,
+        data.emergency_contact_name || null,
+        data.emergency_contact_phone || null,
+        data.notes || null,
+        data.notes_ar || null,
+        profilePictureBuffer,
+        data.profile_picture_mime_type || null,
+        userId,
+      ];
+
+      const result = await dbClient.query<Renter>(query, values);
+      const renter = result.rows[0];
+
+      await dbClient.query('COMMIT');
+      
+      // Convert Buffer to base64 for API response
+      return {
+        ...renter,
+        profile_picture: renter.profile_picture && renter.profile_picture_mime_type 
+          ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
+          : undefined,
+        profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+      };
+    } catch (error) {
+      await dbClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      dbClient.release();
+    }
   }
 
   static async getAllRenters(): Promise<RenterResponse[]> {
@@ -138,6 +177,7 @@ export class RenterService {
         ? this.bufferToBase64(row.profile_picture, row.profile_picture_mime_type)
         : undefined,
       profile_picture_mime_type: row.profile_picture_mime_type || undefined,
+      user_id: row.user_id,
       created_at: row.created_at,
       updated_at: row.updated_at,
       // Active lease information
@@ -182,43 +222,142 @@ export class RenterService {
         ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
         : undefined,
       profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+      user_id: renter.user_id,
     };
   }
 
   static async updateRenter(id: string, data: UpdateRenterRequest): Promise<RenterResponse | null> {
-    const fields = [];
-    const values = [];
-    let paramCount = 1;
+    const dbClient = await DatabaseService.getClient();
+    
+    try {
+      await dbClient.query('BEGIN');
 
-    // Build dynamic update query
-    Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined) {
-        if (key === 'profile_picture' && value) {
-          // Convert base64 to Buffer for profile picture
-          fields.push(`profile_picture = $${paramCount++}`);
-          values.push(this.base64ToBuffer(value as string));
-        } else {
-          fields.push(`${key} = $${paramCount++}`);
-          values.push(value);
+      // Get current renter to check if user_id exists
+      const currentRenter = await this.getRenterById(id);
+      if (!currentRenter) {
+        await dbClient.query('ROLLBACK');
+        return null;
+      }
+
+      // Handle user account creation/update if username/password provided
+      const { username, password, ...renterData } = data;
+      let userId = currentRenter.user_id;
+
+      if (username || password) {
+        const bcrypt = require('bcryptjs');
+        
+        if (currentRenter.user_id) {
+          // Update existing user account
+          if (password) {
+            const passwordHash = await bcrypt.hash(password, 10);
+            await dbClient.query(
+              `UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+              [passwordHash, currentRenter.user_id]
+            );
+          }
+          if (username && username !== currentRenter.user_id) {
+            // Check if username already exists
+            const existingUser = await dbClient.query(
+              `SELECT id FROM users WHERE email_or_phone = $1 AND id != $2`,
+              [username, currentRenter.user_id]
+            );
+            if (existingUser.rows.length > 0) {
+              await dbClient.query('ROLLBACK');
+              throw new Error('Username already exists');
+            }
+            await dbClient.query(
+              `UPDATE users SET email_or_phone = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+              [username, currentRenter.user_id]
+            );
+          }
+        } else if (username && password) {
+          // Create new user account
+          const passwordHash = await bcrypt.hash(password, 10);
+          const createUserQuery = `
+            INSERT INTO users (email_or_phone, password_hash, role, status, name, phone)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING id
+          `;
+          
+          const userResult = await dbClient.query(createUserQuery, [
+            username,
+            passwordHash,
+            'tenant',
+            'active',
+            renterData.name || currentRenter.name,
+            renterData.phone || currentRenter.phone || null,
+          ]);
+
+          userId = userResult.rows[0].id;
         }
       }
-    });
 
-    if (fields.length === 0) {
+      // Update renter fields
+      const fields = [];
+      const values = [];
+      let paramCount = 1;
+
+      // Build dynamic update query (excluding username/password)
+      Object.entries(renterData).forEach(([key, value]) => {
+        if (value !== undefined && key !== 'username' && key !== 'password') {
+          if (key === 'profile_picture' && value) {
+            // Convert base64 to Buffer for profile picture
+            fields.push(`profile_picture = $${paramCount++}`);
+            values.push(this.base64ToBuffer(value as string));
+          } else {
+            fields.push(`${key} = $${paramCount++}`);
+            values.push(value);
+          }
+        }
+      });
+
+      // Add user_id if it was created/updated
+      if (userId !== currentRenter.user_id) {
+        fields.push(`user_id = $${paramCount++}`);
+        values.push(userId);
+      }
+
+      if (fields.length > 0) {
+        fields.push(`updated_at = CURRENT_TIMESTAMP`);
+        values.push(id);
+
+        const query = `
+          UPDATE renters 
+          SET ${fields.join(', ')}
+          WHERE id = $${paramCount}
+          RETURNING *
+        `;
+
+        const result = await dbClient.query<Renter>(query, values);
+        
+        if (!result.rows[0]) {
+          await dbClient.query('ROLLBACK');
+          return null;
+        }
+      }
+
+      await dbClient.query('COMMIT');
+      
+      // Return updated renter
       return this.getRenterById(id);
+    } catch (error) {
+      await dbClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      dbClient.release();
     }
+  }
 
-    fields.push(`updated_at = CURRENT_TIMESTAMP`);
-    values.push(id);
+  static async deleteRenter(id: string): Promise<boolean> {
+    const query = `DELETE FROM renters WHERE id = $1`;
+    const result = await DatabaseService.query(query, [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
 
-    const query = `
-      UPDATE renters 
-      SET ${fields.join(', ')}
-      WHERE id = $${paramCount}
-      RETURNING *
-    `;
-
-    const result = await DatabaseService.query<Renter>(query, values);
+  // Get renter by user_id (for tenant authentication)
+  static async getRenterByUserId(userId: string): Promise<RenterResponse | null> {
+    const query = `SELECT * FROM renters WHERE user_id = $1`;
+    const result = await DatabaseService.query<Renter>(query, [userId]);
     
     if (!result.rows[0]) {
       return null;
@@ -234,12 +373,6 @@ export class RenterService {
         : undefined,
       profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
     };
-  }
-
-  static async deleteRenter(id: string): Promise<boolean> {
-    const query = `DELETE FROM renters WHERE id = $1`;
-    const result = await DatabaseService.query(query, [id]);
-    return (result.rowCount ?? 0) > 0;
   }
 
   // Lease CRUD operations
@@ -325,6 +458,25 @@ export class RenterService {
     } catch (error) {
       console.error('Error generating contract data:', error);
       // Don't fail the lease creation if contract generation fails
+    }
+
+    // If promotional lease, create promotional payments automatically
+    if (paymentType === 'promotional' && data.promotional_rent_amount && data.promotional_period_months) {
+      try {
+        // Get admin info from request if available (passed via optional parameter)
+        const adminId = (data as any).admin_id || null;
+        const adminName = (data as any).admin_name || 'مدير النظام';
+        
+        await PaymentService.recordPromotionalPayments(
+          newLease.id,
+          adminId,
+          adminName
+        );
+      } catch (error) {
+        console.error('Error creating promotional payments:', error);
+        // Don't fail the lease creation if promotional payment creation fails
+        // Log the error but continue
+      }
     }
 
     // Send WhatsApp welcome message (non-blocking)

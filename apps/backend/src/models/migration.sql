@@ -83,16 +83,20 @@ CREATE TABLE IF NOT EXISTS renters (
     notes_ar TEXT,
     profile_picture BYTEA,
     profile_picture_mime_type VARCHAR(50),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Index for renter user_id
+CREATE INDEX IF NOT EXISTS idx_renters_user_id ON renters(user_id);
 
 -- Users table for authentication (collector system)
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     email_or_phone VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'collector' CHECK (role IN ('admin', 'collector', 'owner')),
+    role VARCHAR(20) NOT NULL DEFAULT 'collector' CHECK (role IN ('admin', 'collector', 'owner', 'tenant')),
     status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
     name VARCHAR(255),
     phone VARCHAR(20),
@@ -251,6 +255,31 @@ CREATE TABLE IF NOT EXISTS expense_receipts (
 );
 
 -- ===========================================
+-- BUILDING RULES TABLE
+-- ===========================================
+
+CREATE TABLE IF NOT EXISTS building_rules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    building_id UUID NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
+    section VARCHAR(50) NOT NULL CHECK (section IN (
+        'noise', 
+        'visitors', 
+        'parking', 
+        'pets', 
+        'procedures', 
+        'penalties', 
+        'payment_policy'
+    )),
+    title VARCHAR(255),
+    title_ar VARCHAR(255),
+    content TEXT,
+    content_ar TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(building_id, section)
+);
+
+-- ===========================================
 -- INDEXES FOR PERFORMANCE
 -- ===========================================
 
@@ -270,11 +299,16 @@ CREATE INDEX IF NOT EXISTS idx_units_display_name ON units(unit_display_name);
 -- Renters indexes
 CREATE INDEX IF NOT EXISTS idx_renters_name ON renters(name);
 CREATE INDEX IF NOT EXISTS idx_renters_phone ON renters(phone);
+CREATE INDEX IF NOT EXISTS idx_renters_user_id ON renters(user_id);
 
 -- Users indexes
 CREATE INDEX IF NOT EXISTS idx_users_email_or_phone ON users(email_or_phone);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
+
+-- Building rules indexes
+CREATE INDEX IF NOT EXISTS idx_building_rules_building_id ON building_rules(building_id);
+CREATE INDEX IF NOT EXISTS idx_building_rules_section ON building_rules(section);
 
 -- Leases indexes
 CREATE INDEX IF NOT EXISTS idx_leases_unit_id ON leases(unit_id);

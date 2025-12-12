@@ -39,3 +39,4 @@ COMMENT ON COLUMN owner_advance_receipts.receipt_data IS 'JSONB field storing al
 
 
 
+

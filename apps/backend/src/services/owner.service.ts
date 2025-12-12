@@ -1680,9 +1680,20 @@ export class OwnerService {
       LEFT JOIN floors f ON f.id = u.floor_id
       LEFT JOIN renters ren ON ren.id = l.renter_id
       WHERE u.building_id = ANY($1::uuid[])
-        AND EXTRACT(MONTH FROM p.period_start) = $2
-        AND EXTRACT(YEAR FROM p.period_start) = $3
-        AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata', 'insurance'))
+        AND (
+          -- Regular payments for this month
+          (EXTRACT(MONTH FROM p.period_start) = $2
+           AND EXTRACT(YEAR FROM p.period_start) = $3
+           AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata', 'insurance')))
+          OR
+          -- Promotional payments: check if receipt_data contains promotional info and if this month is in the promotional period
+          (r.receipt_data->>'is_promotional' = 'true'
+           AND EXISTS (
+             SELECT 1 FROM jsonb_array_elements(r.receipt_data->'payment_details') AS detail
+             WHERE (detail->>'month')::int = $2
+               AND (detail->>'year')::int = $3
+           ))
+        )
       ORDER BY p.period_start DESC, r.issued_date DESC
     `;
 

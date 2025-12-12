@@ -28,9 +28,11 @@ export default function ReceiptPrint({
 }: ReceiptPrintProps) {
   // Removed auto-print - user must click print button manually
 
-  const formatCurrency = (amount: number | undefined): string => {
+  const formatCurrency = (amount: number | string | undefined): string => {
     if (amount === undefined || amount === null) return '0';
-    return amount.toLocaleString('en-US', { 
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    if (isNaN(numAmount)) return '0';
+    return numAmount.toLocaleString('en-US', { 
       minimumFractionDigits: 0,
       maximumFractionDigits: 0 
     });

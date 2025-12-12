@@ -62,6 +62,7 @@ export interface Renter {
   notes_ar?: string;
   profile_picture?: Buffer;
   profile_picture_mime_type?: string;
+  user_id?: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -81,6 +82,7 @@ export interface RenterResponse {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  user_id?: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -220,6 +222,8 @@ export interface CreateRenterRequest {
   notes_ar?: string;
   profile_picture?: string; // base64 encoded image
   profile_picture_mime_type?: string;
+  username?: string; // For creating tenant user account
+  password?: string; // For creating tenant user account
 }
 
 export interface UpdateRenterRequest extends Partial<CreateRenterRequest> {}
@@ -293,7 +297,7 @@ export interface LeaseWithRenter extends Lease {
 }
 
 // User and Collector types
-export type UserRole = 'admin' | 'collector' | 'owner';
+export type UserRole = 'admin' | 'collector' | 'owner' | 'tenant';
 
 export interface User {
   id: string;
@@ -684,5 +688,70 @@ export interface OwnerAdvanceReceiptWithDetails extends OwnerAdvanceReceipt {
   };
   advance?: OwnerAdvance;
   settlement?: OwnerAdvanceSettlement;
+}
+
+// Building Rules types
+export type BuildingRuleSection = 'noise' | 'visitors' | 'parking' | 'pets' | 'procedures' | 'penalties' | 'payment_policy';
+
+export interface BuildingRule {
+  id: string;
+  building_id: string;
+  section: BuildingRuleSection;
+  title?: string;
+  title_ar?: string;
+  content?: string;
+  content_ar?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface CreateBuildingRuleRequest {
+  building_id: string;
+  section: BuildingRuleSection;
+  title?: string;
+  title_ar?: string;
+  content?: string;
+  content_ar?: string;
+}
+
+export interface UpdateBuildingRuleRequest extends Partial<Omit<CreateBuildingRuleRequest, 'building_id' | 'section'>> {}
+
+// Tenant-specific types
+export interface TenantDashboard {
+  renter: RenterResponse;
+  lease?: LeaseWithRenter;
+  unit?: Unit;
+  building?: Building;
+  current_payment?: {
+    id: string;
+    amount: number;
+    due_date: string;
+    status: string;
+    status_ar: string;
+    days_remaining: number;
+  };
+  next_payment_due_date?: string;
+  days_until_next_payment?: number;
+}
+
+export interface TenantPaymentHistory {
+  month: number;
+  year: number;
+  month_name: string;
+  month_name_ar: string;
+  payments: Array<{
+    id: string;
+    amount: number;
+    paid_amount: number;
+    status: string;
+    status_ar: string;
+    payment_date?: string;
+    due_date: string;
+    receipt_number?: string;
+    payment_method?: string;
+    receipt_data?: any;
+  }>;
+  total_amount: number;
+  total_paid: number;
 }
 

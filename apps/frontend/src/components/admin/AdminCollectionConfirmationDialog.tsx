@@ -1,60 +1,14 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Lease } from '@/types';
 import { collectorApi } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { X, AlertTriangle, CheckCircle, Tag } from 'lucide-react';
+import { X, AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
-
-// Helper function to calculate rent amount for a period considering promotions
-function calculateRentAmountForPeriod(
-  lease: Lease,
-  month: number,
-  year: number
-): { amount: number; isPromotional: boolean; promotionalAmount?: number; regularAmount: number } {
-  if (!lease.payment_type || lease.payment_type !== 'promotional') {
-    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
-    return {
-      amount: regularAmount,
-      isPromotional: false,
-      regularAmount: regularAmount,
-    };
-  }
-
-  if (
-    !lease.promotional_rent_amount ||
-    !lease.promotional_period_months ||
-    !lease.lease_start_date
-  ) {
-    const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
-    return {
-      amount: regularAmount,
-      isPromotional: false,
-      regularAmount: regularAmount,
-    };
-  }
-
-  const leaseStartDate = new Date(lease.lease_start_date);
-  const leaseStartMonth = leaseStartDate.getMonth() + 1;
-  const leaseStartYear = leaseStartDate.getFullYear();
-
-  const monthsFromStart = (year - leaseStartYear) * 12 + (month - leaseStartMonth);
-  const isPromotional = monthsFromStart >= 0 && monthsFromStart < lease.promotional_period_months;
-
-  const promotionalAmount = lease.promotional_rent_amount;
-  const regularAmount = lease.regular_rent_amount ?? lease.rent_amount;
-
-  return {
-    amount: isPromotional ? promotionalAmount : regularAmount,
-    isPromotional,
-    promotionalAmount: isPromotional ? promotionalAmount : undefined,
-    regularAmount,
-  };
-}
 
 interface AdminCollectionConfirmationDialogProps {
   lease: Lease;
@@ -146,34 +100,6 @@ export default function AdminCollectionConfirmationDialog({
       ? 'تحويل بنكي'
       : 'شيك';
 
-  // Calculate promotion info for current period
-  const currentPeriodPromo = useMemo(() => {
-    if (isInsuranceCollection) return null;
-    return calculateRentAmountForPeriod(lease, month, year);
-  }, [lease, month, year, isInsuranceCollection]);
-
-  // Calculate promotion details for advance payment
-  const advancePromoDetails = useMemo(() => {
-    if (!isAdvancePayment || !advancePeriodMonths || isInsuranceCollection) return null;
-    
-    const details: Array<{ month: number; year: number; isPromotional: boolean; amount: number; promotionalAmount?: number; regularAmount: number }> = [];
-    for (let i = 0; i < advancePeriodMonths; i++) {
-      let calcMonth = month + i;
-      let calcYear = year;
-      while (calcMonth > 12) {
-        calcMonth -= 12;
-        calcYear += 1;
-      }
-      const periodInfo = calculateRentAmountForPeriod(lease, calcMonth, calcYear);
-      details.push({
-        month: calcMonth,
-        year: calcYear,
-        ...periodInfo
-      });
-    }
-    return details;
-  }, [isAdvancePayment, advancePeriodMonths, month, year, lease, isInsuranceCollection]);
-
   if (showReceipt && receiptData) {
     return (
       <ReceiptPrint
@@ -255,25 +181,12 @@ export default function AdminCollectionConfirmationDialog({
                 <span className="mr-2 font-medium">
                   {formatCurrency(lease.regular_rent_amount ?? lease.rent_amount)} دينار
                 </span>
-                {currentPeriodPromo?.isPromotional && (
-                  <div className="mt-1 flex items-center gap-1 text-xs">
-                    <Tag className="w-3 h-3 text-purple-600" />
-                    <span className="text-purple-600 font-medium">
-                      ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
-                    </span>
-                  </div>
-                )}
               </div>
               <div>
                 <span className="text-gray-600">المبلغ المحصل:</span>
                 <span className="mr-2 font-medium text-lg text-primary">
                   {formatCurrency(amount)} دينار
                 </span>
-                {currentPeriodPromo?.isPromotional && (
-                  <div className="mt-1 text-xs text-purple-600">
-                    (مبلغ ترويجي مطبق)
-                  </div>
-                )}
               </div>
               <div>
                 <span className="text-gray-600">طريقة الدفع:</span>
@@ -289,43 +202,6 @@ export default function AdminCollectionConfirmationDialog({
                     <span className="text-gray-600">عدد الأشهر:</span>
                     <span className="mr-2 font-medium">{advancePeriodMonths} {advancePeriodMonths === 1 ? 'شهر' : 'أشهر'}</span>
                   </div>
-                  {advancePromoDetails && advancePromoDetails.some(p => p.isPromotional) && (
-                    <div className="col-span-2 bg-purple-50 border border-purple-200 rounded-lg p-3 mt-2">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Tag className="w-4 h-4 text-purple-600" />
-                        <span className="font-semibold text-purple-900">تفاصيل الفترات الترويجية:</span>
-                      </div>
-                      <div className="space-y-1 text-sm">
-                        {advancePromoDetails.map((promo, idx) => {
-                          let calcMonth = month + idx;
-                          let calcYear = year;
-                          while (calcMonth > 12) {
-                            calcMonth -= 12;
-                            calcYear += 1;
-                          }
-                          return (
-                            <div key={idx} className="flex justify-between items-center">
-                              <span className="text-gray-700">
-                                {calcMonth}/{calcYear}:
-                              </span>
-                              {promo.isPromotional ? (
-                                <span className="text-purple-600 font-medium">
-                                  {formatCurrency(promo.promotionalAmount)} دينار (ترويجي)
-                                  <span className="text-gray-500 mr-1 text-xs">
-                                    (العادي: {formatCurrency(promo.regularAmount)})
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="text-gray-700">
-                                  {formatCurrency(promo.amount)} دينار
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
               <div>

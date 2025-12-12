@@ -62,6 +62,8 @@ export const useAuth = () => {
         router.push('/collector');
       } else if (user.role === 'owner') {
         router.push('/owner');
+      } else if (user.role === 'tenant') {
+        router.push('/tenant');
       }
     },
   });

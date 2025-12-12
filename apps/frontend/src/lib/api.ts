@@ -42,6 +42,9 @@ import {
   UpdateAdvanceRequest,
   SettleAdvanceRequest,
   AdvanceSummary,
+  TenantDashboard,
+  TenantPaymentHistory,
+  BuildingRule,
 } from '../types';
 
 // Create axios instance with base configuration
@@ -1122,6 +1125,39 @@ export const advanceReceiptApi = {
   // Get all receipts created by an admin
   getByAdmin: async (adminId: string): Promise<any[]> => {
     const response = await api.get<ApiResponse<any[]>>(`/advance-receipts/admin/${adminId}`);
+    return response.data.data || [];
+  },
+};
+
+// Tenant API
+export const tenantApi = {
+  // Get tenant dashboard
+  getDashboard: async (): Promise<TenantDashboard> => {
+    const response = await api.get<ApiResponse<TenantDashboard>>('/tenant/dashboard');
+    if (!response.data.data) {
+      throw new Error('Failed to get dashboard');
+    }
+    return response.data.data;
+  },
+
+  // Get payment history
+  getPaymentHistory: async (): Promise<TenantPaymentHistory[]> => {
+    const response = await api.get<ApiResponse<TenantPaymentHistory[]>>('/tenant/payments');
+    return response.data.data || [];
+  },
+
+  // Get payment receipt
+  getPaymentReceipt: async (paymentId: string): Promise<any> => {
+    const response = await api.get<ApiResponse<any>>(`/tenant/payments/${paymentId}/receipt`);
+    if (!response.data.data) {
+      throw new Error('Receipt not found');
+    }
+    return response.data.data;
+  },
+
+  // Get building rules
+  getBuildingRules: async (): Promise<BuildingRule[]> => {
+    const response = await api.get<ApiResponse<BuildingRule[]>>('/tenant/building-rules');
     return response.data.data || [];
   },
 };

@@ -22,7 +22,8 @@ import {
   CreditCard,
   FileSpreadsheet,
   Shield,
-  Eye
+  Eye,
+  Lock
 } from 'lucide-react';
 import { renterApi, leaseApi, paymentApi } from '../../../lib/api';
 import { PaymentReceipt } from '../../../types';
@@ -164,9 +165,52 @@ export default function RenterDetailPage() {
       const date = new Date(dateStr);
       if (isNaN(date.getTime())) return false;
       
-      return date.getMonth() + 1 === filterMonth && date.getFullYear() === filterYear;
+      const matchesMonthYear = date.getMonth() + 1 === filterMonth && date.getFullYear() === filterYear;
+      
+      if (!matchesMonthYear) return false;
+      
+      // For promotional payments, only show the one with a receipt
+      if (payment.payment_method === 'promotional') {
+        const receipt = receipts.find(r => r.payment_id === payment.id);
+        return !!receipt;
+      }
+      
+      // For non-promotional payments, show all
+      return true;
     });
-  }, [payments, filterMonth, filterYear]);
+  }, [payments, filterMonth, filterYear, receipts]);
+
+  // Get active lease (before early returns to maintain hook order)
+  const activeLease = leases.find(l => l.status === 'active') || leases[0];
+  const activeLeaseWithUnit = activeLease as LeaseWithUnitInfo | undefined;
+
+  // Check if current month is within promotional period and already paid
+  const isPromotionalMonthPaid = useMemo(() => {
+    if (!activeLeaseWithUnit || activeLeaseWithUnit.payment_type !== 'promotional') return false;
+    if (!activeLeaseWithUnit.promotional_period_months || !activeLeaseWithUnit.lease_start_date) return false;
+    
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+    const leaseStartDate = new Date(activeLeaseWithUnit.lease_start_date);
+    const leaseStartMonth = leaseStartDate.getMonth() + 1;
+    const leaseStartYear = leaseStartDate.getFullYear();
+    
+    const monthsFromStart = (currentYear - leaseStartYear) * 12 + (currentMonth - leaseStartMonth);
+    const isWithinPromotionalPeriod = monthsFromStart >= 0 && monthsFromStart < activeLeaseWithUnit.promotional_period_months;
+    
+    if (!isWithinPromotionalPeriod) return false;
+    
+    // Check if payment exists for current month
+    return payments.some(p => {
+      if (!p.period_start) return false;
+      const paymentDate = new Date(p.period_start);
+      return paymentDate.getMonth() + 1 === currentMonth 
+        && paymentDate.getFullYear() === currentYear 
+        && p.status === 'paid'
+        && p.payment_method === 'promotional';
+    });
+  }, [activeLeaseWithUnit, payments]);
 
   // Export handler - uses filtered data
   const handleExportPayments = () => {
@@ -230,8 +274,6 @@ export default function RenterDetailPage() {
     );
   }
 
-  const activeLease = leases.find(l => l.status === 'active') || leases[0];
-  const activeLeaseWithUnit = activeLease as LeaseWithUnitInfo | undefined;
   const leasesWithUnit = leases as LeaseWithUnitInfo[];
 
   const hasUnpaidInsurance = activeLeaseWithUnit?.insurance_amount 
@@ -301,11 +343,16 @@ export default function RenterDetailPage() {
                   <Edit className="w-4 h-4 ml-2" />
                   تعديل
                 </Button>
-                {isAdmin && activeLeaseWithUnit && (
+                {isAdmin && activeLeaseWithUnit && !isPromotionalMonthPaid && (
                   <Button onClick={() => setShowCollectionModal(true)} size="sm">
                     <DollarSign className="w-4 h-4 ml-2" />
                     تحصيل
                   </Button>
+                )}
+                {isAdmin && activeLeaseWithUnit && isPromotionalMonthPaid && (
+                  <div className="text-xs text-purple-600 font-medium px-2 py-1 bg-purple-50 rounded border border-purple-200">
+                    مدفوع (ترويجي)
+                  </div>
                 )}
               </div>
             </div>
@@ -344,9 +391,14 @@ export default function RenterDetailPage() {
                       : activeLeaseWithUnit.rent_amount)} <span className="text-sm font-normal">د</span>
                   </p>
                   {activeLeaseWithUnit.payment_type === 'promotional' && (
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      بعد {activeLeaseWithUnit.promotional_period_months} شهر: {formatNumber(activeLeaseWithUnit.regular_rent_amount)} د
-                    </p>
+                    <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                      <p className="text-xs font-semibold text-amber-800 mb-1">
+                        بعد {activeLeaseWithUnit.promotional_period_months} شهر:
+                      </p>
+                      <p className="text-sm font-bold text-amber-900">
+                        {formatNumber(activeLeaseWithUnit.regular_rent_amount)} د
+                      </p>
+                    </div>
                   )}
                 </div>
                 <div>
@@ -388,6 +440,46 @@ export default function RenterDetailPage() {
                   )}
                 </div>
               )}
+            </motion.div>
+          )}
+
+          {/* Tenant Credentials Section (Admin Only) */}
+          {isAdmin && renter.user_id && (
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.03 }}
+              className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-primary" />
+                  بيانات تسجيل الدخول
+                </h2>
+                <Button 
+                  onClick={() => {
+                    // Get username from user_id - we'll need to fetch user details
+                    // For now, show a message
+                    toast.info('يمكن تعديل بيانات تسجيل الدخول من نموذج التعديل');
+                    setEditingRenter(renter);
+                  }} 
+                  variant="outline" 
+                  size="sm"
+                >
+                  <Edit className="w-4 h-4 ml-2" />
+                  تعديل
+                </Button>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span className="text-sm text-gray-600">معرف المستخدم</span>
+                  <span className="font-mono text-sm text-gray-900">{renter.user_id}</span>
+                </div>
+                <div className="text-xs text-gray-500 flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  كلمة المرور محمية ولا يمكن عرضها
+                </div>
+              </div>
             </motion.div>
           )}
 

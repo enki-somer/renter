@@ -164,7 +164,24 @@ export class CollectorService {
           CASE 
             WHEN l.id IS NOT NULL THEN
               CASE 
-                -- Check for advance payments first
+                -- Check for promotional payments first (if month is within promotional period and payment exists)
+                WHEN l.payment_type = 'promotional' 
+                  AND l.promotional_period_months IS NOT NULL
+                  AND l.lease_start_date IS NOT NULL
+                  AND (
+                    -- Calculate months from lease start
+                    (($3 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($2 - EXTRACT(MONTH FROM l.lease_start_date))) >= 0
+                    AND (($3 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($2 - EXTRACT(MONTH FROM l.lease_start_date))) < l.promotional_period_months
+                  )
+                  AND EXISTS (
+                    SELECT 1 FROM payments p 
+                    WHERE p.lease_id = l.id 
+                    AND EXTRACT(MONTH FROM p.period_start) = $2
+                    AND EXTRACT(YEAR FROM p.period_start) = $3
+                    AND p.status = 'paid'
+                    AND p.payment_method = 'promotional'
+                  ) THEN 'paid'
+                -- Check for advance payments
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 

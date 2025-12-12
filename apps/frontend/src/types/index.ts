@@ -213,6 +213,7 @@ export interface Renter {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  user_id?: string;
   created_at: string;
   updated_at: string;
   // Active lease information (if renter has an active lease)
@@ -267,6 +268,11 @@ export interface Lease {
   created_at: string;
   updated_at: string;
   renter?: Renter;
+}
+
+export interface LeaseWithRenter extends Lease {
+  renter: Renter;
+  unit: Unit;
 }
 
 // Request types
@@ -378,9 +384,62 @@ export interface CreateRenterRequest {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  username?: string; // For creating tenant user account
+  password?: string; // For creating tenant user account
 }
 
 export interface UpdateRenterRequest extends Partial<CreateRenterRequest> {}
+
+// Tenant-specific types
+export interface TenantDashboard {
+  renter: Renter;
+  lease?: LeaseWithRenter;
+  unit?: Unit;
+  building?: Building;
+  current_payment?: {
+    id: string;
+    amount: number;
+    due_date: string;
+    status: string;
+    status_ar: string;
+    days_remaining: number;
+  };
+  next_payment_due_date?: string;
+  days_until_next_payment?: number;
+}
+
+export interface TenantPaymentHistory {
+  month: number;
+  year: number;
+  month_name: string;
+  month_name_ar: string;
+  payments: Array<{
+    id: string;
+    amount: number;
+    paid_amount: number;
+    status: string;
+    status_ar: string;
+    payment_date?: string;
+    due_date: string;
+    receipt_number?: string;
+    payment_method?: string;
+    receipt_data?: any;
+  }>;
+  total_amount: number;
+  total_paid: number;
+}
+
+export interface BuildingRule {
+  id: string;
+  building_id: string;
+  section: 'noise' | 'visitors' | 'parking' | 'pets' | 'procedures' | 'penalties' | 'payment_policy';
+  title?: string;
+  title_ar?: string;
+  content?: string;
+  content_ar?: string;
+  created_at: string;
+  updated_at: string;
+}
 
 // Lease request types
 export interface CreateLeaseRequest {
@@ -424,6 +483,8 @@ export interface RenterFormData {
   notes_ar: string;
   profile_picture: string; // base64 data URL
   profile_picture_mime_type: string;
+  username?: string; // For creating tenant user account
+  password?: string; // For creating tenant user account
 }
 
 export interface LeaseFormData {
@@ -471,7 +532,7 @@ export const LEASE_STATUS = [
 ] as const;
 
 // User and Collector types
-export type UserRole = 'admin' | 'collector' | 'owner';
+export type UserRole = 'admin' | 'collector' | 'owner' | 'tenant';
 
 export interface User {
   id: string;

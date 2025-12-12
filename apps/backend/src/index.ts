@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
 import { Server } from 'socket.io';
+import cron from 'node-cron';
 import { initializeSocketIO } from './utils/socket';
 
 // Import database connection and services
@@ -23,6 +24,8 @@ import insuranceRoutes from './routes/insurance.routes';
 import fcmRoutes from './routes/fcm.routes';
 import advanceRoutes from './routes/advance.routes';
 import advanceReceiptRoutes from './routes/advance-receipt.routes';
+import tenantRoutes from './routes/tenant.routes';
+import { RentReminderService } from './services/rent-reminder.service';
 
 // Load environment variables
 dotenv.config();
@@ -167,6 +170,40 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// Test endpoint to manually trigger rent reminder notifications
+// Only available in development mode for security
+app.post('/api/test/rent-reminders', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({
+      success: false,
+      message: 'This endpoint is only available in development mode',
+      message_ar: 'هذه النقطة متاحة فقط في وضع التطوير',
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  try {
+    console.log('🧪 Manual rent reminder trigger requested');
+    await RentReminderService.sendRentReminders();
+    
+    res.status(200).json({
+      success: true,
+      message: 'Rent reminder job executed successfully',
+      message_ar: 'تم تنفيذ مهمة تذكير الإيجار بنجاح',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error: any) {
+    console.error('Error in manual rent reminder trigger:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to execute rent reminder job',
+      message_ar: 'فشل في تنفيذ مهمة تذكير الإيجار',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    });
+  }
+});
+
 // API routes
 app.use('/api', authRoutes);
 app.use('/api', buildingRoutes);
@@ -178,6 +215,7 @@ app.use('/api', insuranceRoutes);
 app.use('/api', fcmRoutes);
 app.use('/api/advances', advanceRoutes);
 app.use('/api/advance-receipts', advanceReceiptRoutes);
+app.use('/api/tenant', tenantRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {
@@ -197,6 +235,58 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
     timestamp: new Date().toISOString()
   });
 });
+
+// Initialize rent reminder cron job
+// Schedule can be set via environment variables:
+// - RENT_REMINDER_CRON: Full cron expression (e.g., '0 14 * * *' for 2:00 PM)
+// - RENT_REMINDER_TIME: Simple time format (e.g., '14:00' for 2:00 PM, '09:30' for 9:30 AM)
+// - RENT_REMINDER_TIMEZONE: Timezone (default: 'Asia/Baghdad')
+const getCronSchedule = (): string => {
+  // If full cron expression is provided, use it
+  if (process.env.RENT_REMINDER_CRON) {
+    return process.env.RENT_REMINDER_CRON;
+  }
+  
+  // If time format is provided (HH:MM), convert to cron expression
+  if (process.env.RENT_REMINDER_TIME) {
+    const timeMatch = process.env.RENT_REMINDER_TIME.match(/^(\d{1,2}):(\d{2})$/);
+    if (timeMatch) {
+      const hour = parseInt(timeMatch[1], 10);
+      const minute = parseInt(timeMatch[2], 10);
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+        return `${minute} ${hour} * * *`;
+      }
+    }
+    console.warn('⚠️  Invalid RENT_REMINDER_TIME format. Expected HH:MM (e.g., 14:00). Using default 2:00 PM.');
+  }
+  
+  // Default: 2:00 PM
+  return '0 14 * * *';
+};
+
+const cronSchedule = getCronSchedule();
+const timezone = process.env.RENT_REMINDER_TIMEZONE || 'Asia/Baghdad';
+
+// Parse and display the schedule in human-readable format
+const scheduleInfo = (() => {
+  if (process.env.RENT_REMINDER_CRON) {
+    return `Custom cron: ${process.env.RENT_REMINDER_CRON}`;
+  } else if (process.env.RENT_REMINDER_TIME) {
+    return `Time: ${process.env.RENT_REMINDER_TIME}`;
+  } else {
+    return 'Default: 14:00 (2:00 PM)';
+  }
+})();
+
+cron.schedule(cronSchedule, async () => {
+  console.log('⏰ Rent reminder cron job triggered at', new Date().toISOString());
+  await RentReminderService.sendRentReminders();
+}, {
+  scheduled: true,
+  timezone: timezone
+});
+
+console.log(`⏰ Rent reminder cron job scheduled: ${scheduleInfo} → ${cronSchedule} (timezone: ${timezone})`);
 
 // Start server
 server.listen(PORT, () => {

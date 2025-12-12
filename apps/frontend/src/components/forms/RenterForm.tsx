@@ -94,6 +94,8 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     notes_ar: renter?.notes_ar || '',
     profile_picture: renter?.profile_picture || '',
     profile_picture_mime_type: renter?.profile_picture_mime_type || '',
+    username: '',
+    password: '',
   });
 
   // Update form data when renter prop changes
@@ -112,6 +114,8 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
         notes_ar: renter.notes_ar || '',
         profile_picture: renter.profile_picture || '',
         profile_picture_mime_type: renter.profile_picture_mime_type || '',
+        username: '',
+        password: '',
       });
     }
   }, [renter]);
@@ -148,10 +152,10 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
     },
   });
 
-  const handleInputChange = (field: keyof RenterFormData, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+  const handleInputChange = (field: keyof RenterFormData | 'username' | 'password', value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value } as RenterFormData));
     // Clear error when user starts typing
-    if (errors[field]) {
+    if (errors[field as keyof RenterFormData]) {
       setErrors(prev => ({ ...prev, [field]: undefined }));
     }
   };
@@ -194,6 +198,18 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
       newErrors.emergency_contact_phone = 'رقم هاتف الطوارئ غير صحيح';
     }
 
+    // Username/password validation (if provided, both must be provided)
+    if (formData.username || formData.password) {
+      if (!formData.username?.trim()) {
+        newErrors.username = 'اسم المستخدم مطلوب عند إدخال كلمة المرور';
+      }
+      if (!formData.password?.trim()) {
+        newErrors.password = 'كلمة المرور مطلوبة عند إدخال اسم المستخدم';
+      } else if (formData.password.trim().length < 6) {
+        newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -219,6 +235,8 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
       ...(formData.notes_ar.trim() && { notes_ar: formData.notes_ar.trim() }),
       ...(formData.profile_picture && { profile_picture: formData.profile_picture }),
       ...(formData.profile_picture_mime_type && { profile_picture_mime_type: formData.profile_picture_mime_type }),
+      ...(formData.username?.trim() && { username: formData.username.trim() }),
+      ...(formData.password?.trim() && { password: formData.password.trim() }),
     };
 
     try {
@@ -386,6 +404,50 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
                 </div>
               </div>
             </SectionCard>
+
+            {/* Tenant Credentials (only for creating new tenant accounts) */}
+            {!isEditing && (
+              <SectionCard icon={Shield} title="بيانات تسجيل الدخول (اختياري)">
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4" />
+                    إضافة بيانات تسجيل الدخول تتيح للمستأجر الوصول إلى البوابة الإلكترونية
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <FieldLabel>اسم المستخدم</FieldLabel>
+                      <Input
+                        type="text"
+                        value={formData.username || ''}
+                        onChange={(e) => handleInputChange('username', e.target.value)}
+                        placeholder="اسم المستخدم أو البريد الإلكتروني"
+                        disabled={isLoading}
+                        dir="ltr"
+                        className={errors.username ? 'border-red-500' : ''}
+                      />
+                      <FieldError error={errors.username} />
+                    </div>
+
+                    <div>
+                      <FieldLabel>كلمة المرور</FieldLabel>
+                      <Input
+                        type="password"
+                        value={formData.password || ''}
+                        onChange={(e) => handleInputChange('password', e.target.value)}
+                        placeholder="كلمة المرور (6 أحرف على الأقل)"
+                        disabled={isLoading}
+                        dir="ltr"
+                        className={errors.password ? 'border-red-500' : ''}
+                      />
+                      <FieldError error={errors.password} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    ملاحظة: إذا تم إدخال اسم المستخدم وكلمة المرور، سيتم إنشاء حساب للمستأجر للوصول إلى البوابة
+                  </p>
+                </div>
+              </SectionCard>
+            )}
 
             {/* Notes */}
             <SectionCard icon={FileText} title="ملاحظات">

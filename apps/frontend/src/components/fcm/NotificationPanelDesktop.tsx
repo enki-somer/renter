@@ -262,6 +262,8 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'خصم سلفة', color: 'bg-indigo-500/90' };
       case 'advance_loan':
         return { label: 'سلفة', color: 'bg-indigo-500/90' };
+      case 'rent_reminder':
+        return { label: 'تذكير إيجار', color: 'bg-amber-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -314,6 +316,20 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       }
       
       return parts.join(' ');
+    } else if (notification.type === 'rent_reminder') {
+      // Rent reminder notification - use the formatted message from backend
+      // Backend already provides clear Arabic message with amount and balance
+      // Add additional context if available
+      let message = notification.body_ar;
+      
+      // Add due date if available
+      if (data.due_date) {
+        const dueDate = new Date(data.due_date);
+        const formattedDate = `${dueDate.getDate()}/${dueDate.getMonth() + 1}/${dueDate.getFullYear()}`;
+        message += ` (تاريخ الاستحقاق: ${formattedDate})`;
+      }
+      
+      return message;
     } else if (notification.type === 'insurance_deposited') {
       // Insurance deposit to owner by admin
       const isDepositOwner = data.owner_id && user?.id && data.owner_id === user.id;
@@ -416,18 +432,18 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }

@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import { useIsMobile, useIsTablet } from '@/hooks/useMediaQuery';
+import NotificationPanel from '@/components/fcm/NotificationPanel';
 
 interface TenantLayoutProps {
   children: ReactNode;
@@ -62,36 +63,39 @@ export default function TenantLayout({ children }: TenantLayoutProps) {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 pb-20">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-              <Lock className="w-5 h-5 text-white" />
+        <div className="px-4 md:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between max-w-7xl md:mx-auto">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+              <Lock className="w-5 h-5 md:w-6 md:h-6 text-white" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold text-gray-900">بوابة المستأجر</h1>
-              <p className="text-xs text-gray-500">عرض فقط</p>
-            </div>
+          <div>
+            <h1 className="text-lg md:text-xl font-bold text-gray-900">بوابة المستأجر</h1>
+            <p className="text-xs md:text-sm text-gray-500">عرض فقط</p>
           </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <NotificationPanel user={user} />
           <Button
             variant="ghost"
             size="sm"
             onClick={handleLogout}
-            className="text-gray-600"
+            className="text-gray-600 md:text-base"
           >
-            <LogOut className="w-4 h-4 ml-1" />
-            خروج
+            <LogOut className="w-4 h-4 md:w-5 md:h-5 ml-1" />
+            <span className="hidden md:inline">خروج</span>
           </Button>
+        </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="px-4 py-6">
+      <main className="px-4 md:px-6 lg:px-8 py-6 md:py-8 max-w-7xl md:mx-auto">
         {children}
       </main>
 
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 shadow-lg">
-        <div className="flex items-center justify-around px-2 py-2">
+        <div className="flex items-center justify-around px-2 md:px-4 py-2 md:py-3 max-w-2xl md:mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href === '/tenant' && pathname === '/tenant');
@@ -99,14 +103,14 @@ export default function TenantLayout({ children }: TenantLayoutProps) {
               <button
                 key={item.href}
                 onClick={() => router.push(item.href)}
-                className={`flex flex-col items-center justify-center gap-1 px-4 py-2 rounded-xl transition-all ${
+                className={`flex flex-col items-center justify-center gap-1 px-4 md:px-6 py-2 md:py-3 rounded-xl transition-all ${
                   isActive
                     ? 'text-blue-600 bg-blue-50'
                     : 'text-gray-500 hover:text-gray-700'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${isActive ? 'text-blue-600' : ''}`} />
-                <span className="text-xs font-medium">{item.label}</span>
+                <Icon className={`w-5 h-5 md:w-6 md:h-6 ${isActive ? 'text-blue-600' : ''}`} />
+                <span className="text-xs md:text-sm font-medium">{item.label}</span>
               </button>
             );
           })}

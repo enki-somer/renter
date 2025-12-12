@@ -212,6 +212,8 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
         return { label: 'إيجار', color: 'bg-blue-500/90' };
+      case 'promotional_payment_collected':
+        return { label: 'دفعة ترويجية', color: 'bg-amber-500/90' };
       case 'prorata_collected':
         return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
       case 'insurance_collected':
@@ -224,6 +226,8 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'خصم سلفة', color: 'bg-indigo-500/90' };
       case 'advance_loan':
         return { label: 'سلفة', color: 'bg-indigo-500/90' };
+      case 'rent_reminder':
+        return { label: 'تذكير إيجار', color: 'bg-amber-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -232,10 +236,38 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
   // Format notification text in Arabic with English numbers
   const formatNotificationText = (notification: Notification, data: any) => {
     const parts = [];
+    const isTenant = user?.role === 'tenant';
     
     // Main action based on type
-    if (notification.type === 'payment_collected') {
-      // Use backend formatted message directly
+    if (notification.type === 'promotional_payment_collected') {
+      // Promotional payment collection - clear message for owners
+      if (isTenant) {
+        // For tenants, use backend formatted message directly (already properly formatted)
+        return notification.body_ar;
+      }
+      
+      // For owners/admins, create a clear promotional payment message
+      const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
+      const promotionalMonths = data.promotional_months || '';
+      const formattedPromotionalAmount = data.promotional_amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.promotional_amount)) : '';
+      
+      if (data.unit_number && data.building_name) {
+        if (promotionalMonths && formattedPromotionalAmount) {
+          return `تم تحصيل دفعة ترويجية للشقة ${data.unit_number} في "${data.building_name}" - المبلغ الإجمالي: ${formattedAmount} دينار (${promotionalMonths} أشهر × ${formattedPromotionalAmount} دينار/شهر)`;
+        } else {
+          return `تم تحصيل دفعة ترويجية للشقة ${data.unit_number} في "${data.building_name}" بقيمة ${formattedAmount} دينار`;
+        }
+      }
+      // Fallback
+      return notification.body_ar || `تم تحصيل دفعة ترويجية بقيمة ${formattedAmount} دينار`;
+    } else if (notification.type === 'payment_collected') {
+      // For tenants, use backend formatted message directly (already properly formatted)
+      if (isTenant) {
+        // Backend already formats the message correctly, use it directly
+        return notification.body_ar;
+      }
+      
+      // For owners/admins, use backend formatted message directly
       if (data.unit_number && data.building_name) {
         const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
         return `تم تحصيل إيجار الشقة ${data.unit_number} في البناية ${data.building_name} بقيمة ${formattedAmount} دينار`;
@@ -244,7 +276,12 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       parts.push('تم تحصيل إيجار');
     } else if (notification.type === 'prorata_collected') {
       // Pro-rata (early move-in) payment collection
-      // Use backend formatted message directly
+      if (isTenant) {
+        // For tenants, use backend formatted message directly (already properly formatted)
+        return notification.body_ar;
+      }
+      
+      // For owners/admins, use backend formatted message directly
       if (data.unit_number && data.building_name && data.prorata_days) {
         const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
         return `تم تحصيل دخول مبكر للشقة ${data.unit_number} في  بناية ${data.building_name} بقيمة ${formattedAmount} دينار (${data.prorata_days} يوم)`;
@@ -252,7 +289,12 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       // Fallback to notification body_ar if data is missing
       return notification.body_ar || 'تم تحصيل دخول مبكر';
     } else if (notification.type === 'insurance_collected') {
-      // Insurance collection from renter by collector
+      if (isTenant) {
+        // For tenants, use backend formatted message directly (already properly formatted)
+        return notification.body_ar;
+      }
+      
+      // For owners/admins, show "تم تحصيل تأمين من المؤجر"
       if (data.renter_name) {
         parts.push(`تم تحصيل تأمين من المؤجر ${data.renter_name}`);
       } else {
@@ -276,6 +318,20 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       }
       
       return parts.join(' ');
+    } else if (notification.type === 'rent_reminder') {
+      // Rent reminder notification - use the formatted message from backend
+      // Backend already provides clear Arabic message with amount and balance
+      // Add additional context if available
+      let message = notification.body_ar;
+      
+      // Add due date if available
+      if (data.due_date) {
+        const dueDate = new Date(data.due_date);
+        const formattedDate = `${dueDate.getDate()}/${dueDate.getMonth() + 1}/${dueDate.getFullYear()}`;
+        message += ` (تاريخ الاستحقاق: ${formattedDate})`;
+      }
+      
+      return message;
     } else if (notification.type === 'insurance_deposited') {
       // Insurance deposit to owner by admin
       const isDepositOwner = data.owner_id && user?.id && data.owner_id === user.id;
