@@ -262,34 +262,30 @@ export default function InsurancesPage() {
   return (
     <ProtectedRoute allowedRoles={['admin']}>
       <AdminLayout>
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+        <div className="min-h-screen bg-[#FFF5F7]">
           {/* Premium Header with Glassmorphism */}
-          <div className="relative bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 shadow-2xl overflow-hidden">
+          <div className="relative bg-gradient-to-r from-[#732C3F] to-[#1A0B12] shadow-lg overflow-hidden">
             {/* Animated background elements */}
             <div className="absolute inset-0">
-              <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl -mr-48 -mt-48"></div>
-              <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl -ml-48 -mb-48"></div>
+              <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-[#C57C8A] opacity-20 blur-3xl"></div>
             </div>
             
             <div className="relative max-w-7xl mx-auto px-6 py-10">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                <div className="flex items-center gap-5">
-                  <div className="relative">
-                    <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center shadow-2xl ring-4 ring-white/20">
-                      <Shield className="w-10 h-10 text-white" />
-                    </div>
-                    <div className="absolute -top-1 -right-1 w-6 h-6 bg-yellow-400 rounded-full flex items-center justify-center shadow-lg">
-                      <Sparkles className="w-3 h-3 text-yellow-900" />
-                    </div>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-white mb-2 tracking-tight">إدارة التأمينات</h1>
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <p className="text-indigo-100 text-base">إدارة تأمينات الوحدات وإيداعها للملاك</p>
-                      <Badge variant="secondary" className="bg-white/25 text-white border-white/40 backdrop-blur-sm px-3 py-1">
+                <div className="flex items-center gap-4 text-right">
+                  <div className="flex flex-col items-end">
+                    <h1 className="text-2xl font-bold flex items-center gap-2 text-white">
+                      إدارة التأمينات
+                    </h1>
+                    <div className="flex items-center gap-2 text-sm text-pink-100/80">
+                      <span>إدارة تأمينات الوحدات وإيداعها للملاك</span>
+                      <Badge variant="secondary" className="bg-white/20 text-white border-0 px-2 py-0.5 rounded text-xs">
                         {filteredInsurances.length} تأمين
                       </Badge>
                     </div>
+                  </div>
+                  <div className="bg-white/10 p-3 rounded-xl backdrop-blur-md border border-white/20 shadow-inner">
+                    <Shield className="w-8 h-8 text-white" />
                   </div>
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
@@ -297,7 +293,7 @@ export default function InsurancesPage() {
                     variant="secondary"
                     size="sm"
                     onClick={handleRefresh}
-                    className="bg-white/15 hover:bg-white/25 text-white border-white/30 backdrop-blur-sm shadow-lg"
+                    className="bg-white/10 hover:bg-white/20 text-white border border-white/10 backdrop-blur-sm transition-colors px-4 py-2 rounded-lg text-sm"
                   >
                     <RefreshCw className="w-4 h-4 ml-2" />
                     تحديث
@@ -305,7 +301,7 @@ export default function InsurancesPage() {
                   {selectedBuilding !== 'all' && (
                     <Button
                       onClick={() => setDepositBuildingId(selectedBuilding)}
-                      className="bg-white text-indigo-600 hover:bg-indigo-50 shadow-xl font-semibold"
+                      className="bg-white text-[#732C3F] hover:bg-[#F7E8EC] shadow-xl font-semibold"
                     >
                       <ArrowUpCircle className="w-4 h-4 ml-2" />
                       إيداع جميع تأمينات المبنى
@@ -320,80 +316,92 @@ export default function InsurancesPage() {
             {/* Premium Summary Cards */}
             {summary && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                <Card className="group border-0 shadow-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-indigo-700 text-white overflow-hidden relative hover:shadow-2xl transition-all duration-300 hover:scale-105">
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl"></div>
-                  <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full -ml-16 -mb-16"></div>
+                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#1A0B12] to-[#3a1520] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
+                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
                   <CardHeader className="pb-3 relative z-10">
-                    <CardTitle className="text-sm font-semibold text-indigo-100 flex items-center gap-2">
-                      <DollarSign className="w-4 h-4" />
-                      إجمالي التأمينات
-                    </CardTitle>
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                        <DollarSign className="w-4 h-4" />
+                      </div>
+                      <CardTitle className="text-sm font-semibold text-pink-100">
+                        إجمالي التأمينات
+                      </CardTitle>
+                    </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-4xl font-bold mb-2 tracking-tight">{formatCurrency(summary.total_amount)}</div>
-                    <div className="flex items-center gap-2 text-indigo-100">
-                      <span className="text-sm">دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs">
+                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.total_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-pink-200">
+                      <span>دينار عراقي</span>
+                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.total_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-xl bg-gradient-to-br from-emerald-500 via-green-500 to-emerald-600 text-white overflow-hidden relative hover:shadow-2xl transition-all duration-300 hover:scale-105">
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl"></div>
-                  <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full -ml-16 -mb-16"></div>
+                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#732C3F] to-[#8f364e] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
+                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
                   <CardHeader className="pb-3 relative z-10">
-                    <CardTitle className="text-sm font-semibold text-green-100 flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4" />
-                      مدفوع
-                    </CardTitle>
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                        <TrendingUp className="w-4 h-4" />
+                      </div>
+                      <CardTitle className="text-sm font-semibold text-pink-100">
+                        مدفوع
+                      </CardTitle>
+                    </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-4xl font-bold mb-2 tracking-tight">{formatCurrency(summary.paid_amount)}</div>
-                    <div className="flex items-center gap-2 text-green-100">
-                      <span className="text-sm">دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs">
+                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.paid_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-pink-200">
+                      <span>دينار عراقي</span>
+                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.paid_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-xl bg-gradient-to-br from-rose-500 via-red-500 to-rose-600 text-white overflow-hidden relative hover:shadow-2xl transition-all duration-300 hover:scale-105">
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl"></div>
-                  <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full -ml-16 -mb-16"></div>
+                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#d64545] to-[#f06565] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
+                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
                   <CardHeader className="pb-3 relative z-10">
-                    <CardTitle className="text-sm font-semibold text-red-100 flex items-center gap-2">
-                      <TrendingDown className="w-4 h-4" />
-                      غير مدفوع
-                    </CardTitle>
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                        <TrendingDown className="w-4 h-4" />
+                      </div>
+                      <CardTitle className="text-sm font-semibold text-red-100">
+                        غير مدفوع
+                      </CardTitle>
+                    </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-4xl font-bold mb-2 tracking-tight">{formatCurrency(summary.unpaid_amount)}</div>
-                    <div className="flex items-center gap-2 text-red-100">
-                      <span className="text-sm">دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs">
+                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.unpaid_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-red-100">
+                      <span>دينار عراقي</span>
+                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.unpaid_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-xl bg-gradient-to-br from-purple-500 via-purple-600 to-purple-700 text-white overflow-hidden relative hover:shadow-2xl transition-all duration-300 hover:scale-105">
-                  <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl"></div>
-                  <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full -ml-16 -mb-16"></div>
+                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#C57C8A] to-[#a66371] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
+                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
                   <CardHeader className="pb-3 relative z-10">
-                    <CardTitle className="text-sm font-semibold text-purple-100 flex items-center gap-2">
-                      <ArrowUpCircle className="w-4 h-4" />
-                      مودع للمالك
-                    </CardTitle>
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                        <ArrowUpCircle className="w-4 h-4" />
+                      </div>
+                      <CardTitle className="text-sm font-semibold text-pink-50">
+                        مودع للمالك
+                      </CardTitle>
+                    </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-4xl font-bold mb-2 tracking-tight">{formatCurrency(summary.deposited_amount)}</div>
-                    <div className="flex items-center gap-2 text-purple-100">
-                      <span className="text-sm">دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs">
+                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.deposited_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-pink-100">
+                      <span>دينار عراقي</span>
+                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.deposited_count} وحدة
                       </Badge>
                     </div>
@@ -403,13 +411,11 @@ export default function InsurancesPage() {
             )}
 
             {/* Enhanced Filters Card */}
-            <Card className="border-0 shadow-xl bg-white/80 backdrop-blur-sm">
+            <Card className="border border-pink-100 shadow-md bg-white">
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2 text-xl">
-                    <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-                      <Filter className="w-5 h-5 text-indigo-600" />
-                    </div>
+                  <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#732C3F]">
+                    <Filter className="w-5 h-5" />
                     الفلاتر والبحث
                   </CardTitle>
                   {hasActiveFilters && (
@@ -417,7 +423,7 @@ export default function InsurancesPage() {
                       variant="ghost"
                       size="sm"
                       onClick={clearFilters}
-                      className="text-gray-600 hover:text-gray-900"
+                      className="text-[#732C3F] hover:text-[#1A0B12] hover:bg-[#C57C8A]/10"
                     >
                       <X className="w-4 h-4 ml-2" />
                       مسح الفلاتر
@@ -428,14 +434,14 @@ export default function InsurancesPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   {/* Search */}
-                  <div className="md:col-span-1">
+                  <div className="md:col-span-2">
                     <div className="relative">
-                      <Search className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                      <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                       <Input
                         placeholder="بحث في التأمينات..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pr-12 h-11 text-base border-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                        className="pr-10 pl-4 h-10 bg-[#FFF5F7] border-none focus:ring-2 focus:ring-[#732C3F] shadow-sm"
                       />
                     </div>
                   </div>
@@ -443,7 +449,7 @@ export default function InsurancesPage() {
                   {/* Building Filter */}
                   <div>
                     <Select value={selectedBuilding} onValueChange={setSelectedBuilding}>
-                      <SelectTrigger className="w-full h-11 bg-white text-gray-900 border-2 border-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                      <SelectTrigger className="w-full h-10 bg-[#FFF5F7] text-gray-700 border-none focus:ring-2 focus:ring-[#732C3F] shadow-sm">
                         <SelectValue placeholder="جميع المباني" />
                       </SelectTrigger>
                       <SelectContent>
@@ -458,12 +464,12 @@ export default function InsurancesPage() {
                   </div>
 
                   {/* Payment Status Filter */}
-                  <div>
+                  <div className="flex gap-2">
                     <Select 
                       value={paymentStatusFilter} 
                       onValueChange={(value) => setPaymentStatusFilter(value as PaymentStatus | 'all')}
                     >
-                      <SelectTrigger className="w-full h-11 bg-white text-gray-900 border-2 border-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                      <SelectTrigger className="w-full h-10 bg-[#FFF5F7] text-gray-700 border-none focus:ring-2 focus:ring-[#732C3F] shadow-sm">
                         <SelectValue placeholder="حالة الدفع" />
                       </SelectTrigger>
                       <SelectContent>
@@ -472,15 +478,13 @@ export default function InsurancesPage() {
                         <SelectItem value="unpaid">غير مدفوع</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
 
-                  {/* Insurance Status Filter */}
-                  <div>
+                    {/* Insurance Status Filter */}
                     <Select 
                       value={insuranceStatusFilter} 
                       onValueChange={(value) => setInsuranceStatusFilter(value as InsuranceStatus | 'all')}
                     >
-                      <SelectTrigger className="w-full h-11 bg-white text-gray-900 border-2 border-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                      <SelectTrigger className="w-full h-10 bg-[#FFF5F7] text-gray-700 border-none focus:ring-2 focus:ring-[#732C3F] shadow-sm">
                         <SelectValue placeholder="حالة التأمين" />
                       </SelectTrigger>
                       <SelectContent>
@@ -496,42 +500,42 @@ export default function InsurancesPage() {
             </Card>
 
             {/* Insurances Grid/List View */}
-            <Card className="border-0 shadow-xl bg-white/80 backdrop-blur-sm">
-              <CardHeader className="border-b">
+            <Card className="border border-pink-100 shadow-md bg-white">
+              <CardHeader className="border-b border-pink-100 pb-4">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-2xl mb-1">قائمة التأمينات</CardTitle>
-                    <CardDescription className="text-base">
-                      {filteredInsurances.length} تأمين متاح
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant={viewMode === 'grid' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setViewMode('grid')}
-                      className="h-9"
-                    >
-                      شبكة
-                    </Button>
+                  <div className="flex gap-2">
                     <Button
                       variant={viewMode === 'list' ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => setViewMode('list')}
-                      className="h-9"
+                      className={`h-7 text-sm ${viewMode === 'list' ? 'bg-[#1A0B12] text-white hover:bg-opacity-90 shadow' : 'bg-white text-gray-800 border border-gray-200 hover:bg-gray-50 hover:text-gray-800'}`}
                     >
                       قائمة
                     </Button>
+                    <Button
+                      variant={viewMode === 'grid' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setViewMode('grid')}
+                      className={`h-7 text-sm ${viewMode === 'grid' ? 'bg-[#1A0B12] text-white hover:bg-opacity-90 shadow' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 hover:text-gray-600'}`}
+                    >
+                      شبكة
+                    </Button>
+                  </div>
+                  <div>
+                    <CardTitle className="text-xl font-bold text-gray-800">قائمة التأمينات</CardTitle>
+                    <CardDescription className="text-sm text-gray-500">
+                      {filteredInsurances.length} تأمين متاح
+                    </CardDescription>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="p-6">
                 {filteredInsurances.length === 0 ? (
                   <div className="text-center py-20">
-                    <div className="w-24 h-24 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                      <Shield className="w-12 h-12 text-indigo-500" />
+                    <div className="w-24 h-24 bg-gradient-to-br from-[#F7E8EC] to-[#C57C8A] rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
+                      <Shield className="w-12 h-12 text-[#732C3F]" />
                     </div>
-                    <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                    <h3 className="text-2xl font-bold text-gray-800 mb-3">
                       {searchTerm ? 'لا توجد نتائج' : 'لا توجد تأمينات'}
                     </h3>
                     <p className="text-gray-600 text-lg mb-6 max-w-md mx-auto">
@@ -540,7 +544,7 @@ export default function InsurancesPage() {
                         : 'ابدأ بإضافة تأمينات من العقود'}
                     </p>
                     {searchTerm && (
-                      <Button variant="outline" onClick={() => setSearchTerm('')} size="lg">
+                      <Button variant="outline" onClick={() => setSearchTerm('')} size="lg" className="border-pink-200 text-gray-700 hover:bg-pink-50">
                         <X className="w-4 h-4 ml-2" />
                         مسح البحث
                       </Button>
@@ -551,28 +555,25 @@ export default function InsurancesPage() {
                     {filteredInsurances.map((insurance) => (
                       <Card
                         key={insurance.id}
-                        className="group border-2 border-gray-200 hover:border-indigo-300 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-white"
+                        className="group border border-pink-100 shadow-sm hover:shadow-md transition-shadow duration-300 bg-white flex flex-col"
                       >
                         <CardHeader className="pb-3">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-2">
-                                <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-                                  <Shield className="w-5 h-5 text-indigo-600" />
-                                </div>
-                                <div>
-                                  <CardTitle className="text-lg font-bold">
-                                    {insurance.unit?.unit_display_name || insurance.unit?.unit_number || 'غير محدد'}
-                                  </CardTitle>
-                                  <div className="flex items-center gap-1.5 mt-1">
-                                    <Building2 className="w-3.5 h-3.5 text-gray-400" />
-                                    <span className="text-sm text-gray-600">{insurance.building?.name_ar || '-'}</span>
-                                  </div>
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-full bg-[#F7E8EC] flex items-center justify-center text-[#732C3F]">
+                                <Shield className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <CardTitle className="text-lg font-bold text-gray-800">
+                                  {insurance.unit?.unit_display_name || insurance.unit?.unit_number || 'غير محدد'}
+                                </CardTitle>
+                                <div className="text-xs text-gray-500 mt-0.5">
+                                  {insurance.building?.name_ar || '-'}
                                 </div>
                               </div>
                             </div>
                             <div className="text-left">
-                              <div className="text-2xl font-bold text-indigo-600 mb-1">
+                              <div className="text-lg font-bold text-[#732C3F]" dir="ltr">
                                 {formatCurrency(insurance.insurance_amount)}
                               </div>
                               <div className="text-xs text-gray-500">دينار عراقي</div>
@@ -582,9 +583,11 @@ export default function InsurancesPage() {
                         <CardContent className="space-y-4">
                           {/* Renter Info */}
                           {insurance.renter && (
-                            <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-                              <User className="w-4 h-4 text-gray-500" />
-                              <span className="text-sm font-medium text-gray-700">{insurance.renter.name}</span>
+                            <div className="bg-[#FFF5F7] rounded-lg p-3 mb-4 flex justify-between items-center text-sm">
+                              <span className="text-gray-600 flex items-center gap-1">
+                                <User className="w-4 h-4" />
+                                {insurance.renter.name}
+                              </span>
                             </div>
                           )}
 
@@ -596,54 +599,48 @@ export default function InsurancesPage() {
 
                           {/* Deposit Info */}
                           {insurance.insurance_status === 'deposited_to_owner' && insurance.owner && (
-                            <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
-                              <div className="flex items-center gap-2">
-                                <ArrowUpCircle className="w-4 h-4 text-purple-600" />
-                                <div className="flex-1">
-                                  <div className="text-xs text-purple-600 font-medium">مودع لـ</div>
-                                  <div className="text-sm font-semibold text-purple-900">{insurance.owner.name}</div>
-                                  {insurance.deposit_date && (
-                                    <div className="text-xs text-purple-600 mt-1 flex items-center gap-1">
-                                      <Calendar className="w-3 h-3" />
-                                      {formatDate(insurance.deposit_date)}
-                                    </div>
-                                  )}
-                                  {insurance.deposit_receipt && (
-                                    <div className="mt-2 pt-2 border-t border-purple-200">
-                                      <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2 text-xs text-purple-700">
-                                          <FileText className="w-3 h-3" />
-                                          <span>رقم الإيصال: {insurance.deposit_receipt.receipt_number}</span>
-                                        </div>
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          onClick={() => setViewingReceipt(insurance)}
-                                          className="h-6 px-2 text-xs text-purple-600 hover:text-purple-700 hover:bg-purple-100"
-                                        >
-                                          <FileText className="w-3 h-3 ml-1" />
-                                          عرض
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
+                            <div className="mt-auto bg-pink-50 border border-pink-100 rounded-lg p-3">
+                              <div className="flex justify-between items-center mb-1">
+                                <span className="text-xs font-bold text-[#732C3F]">مودع لـ</span>
                               </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-gray-900">{insurance.owner.name}</span>
+                                {insurance.deposit_date && (
+                                  <span className="text-[10px] text-gray-500 flex items-center gap-1">
+                                    {formatDate(insurance.deposit_date)}
+                                    <Calendar className="w-3 h-3" />
+                                  </span>
+                                )}
+                              </div>
+                              {insurance.deposit_receipt && (
+                                <div className="mt-2 pt-2 border-t border-pink-200 flex justify-between text-[10px] text-gray-600">
+                                  <span>رقم الإيصال: {insurance.deposit_receipt.receipt_number}</span>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setViewingReceipt(insurance)}
+                                    className="h-auto p-0 text-[#732C3F] hover:underline flex items-center gap-1"
+                                  >
+                                    <FileText className="w-3 h-3" />
+                                    عرض
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           )}
 
                           {/* Actions */}
                           {insurance.insurance_status === 'held' && (
-                            <div className="flex gap-2 pt-2 border-t">
+                            <div className="mt-auto flex gap-3 pt-2">
                               <Button
                                 size="sm"
                                 onClick={() => {
                                   setSelectedInsurance(insurance);
                                   setShowDepositModal(true);
                                 }}
-                                className="flex-1 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white shadow-md"
+                                className="flex-1 bg-[#732C3F] hover:bg-[#5a2231]    text-white py-2 text-sm flex items-center justify-center gap-1 transition-colors cursor-pointer"
                               >
-                                <ArrowUpCircle className="w-4 h-4 ml-1" />
+                                <ArrowUpCircle className="w-4 h-4" />
                                 إيداع للمالك
                               </Button>
                               <Button
@@ -653,9 +650,9 @@ export default function InsurancesPage() {
                                   setSelectedInsurance(insurance);
                                   setShowReturnModal(true);
                                 }}
-                                className="flex-1 border-2"
+                                className="flex-1 bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 py-2 text-sm flex items-center justify-center gap-1 transition-colors hover:text-gray-700 cursor-pointer"
                               >
-                                <ArrowDownCircle className="w-4 h-4 ml-1" />
+                                <ArrowDownCircle className="w-4 h-4" />
                                 إرجاع
                               </Button>
                             </div>
@@ -683,42 +680,43 @@ export default function InsurancesPage() {
                     {filteredInsurances.map((insurance) => (
                       <Card
                         key={insurance.id}
-                        className="group border-2 border-gray-200 hover:border-indigo-300 shadow-sm hover:shadow-lg transition-all duration-200 bg-white"
+                        className="group border border-pink-100 shadow-sm hover:shadow-md transition-shadow duration-300 bg-white"
                       >
                         <CardContent className="p-5">
                           <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-4 flex-1">
-                              <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                                <Shield className="w-6 h-6 text-indigo-600" />
+                              <div className="w-12 h-12 bg-[#F7E8EC] rounded-full flex items-center justify-center flex-shrink-0 text-[#732C3F]">
+                                <Shield className="w-6 h-6" />
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-3 mb-2">
-                                  <h3 className="text-lg font-bold text-gray-900">
+                                  <h3 className="text-lg font-bold text-gray-800">
                                     {insurance.unit?.unit_display_name || insurance.unit?.unit_number || 'غير محدد'}
                                   </h3>
-                                  <div className="flex items-center gap-1.5 text-gray-500">
-                                    <Building2 className="w-4 h-4" />
-                                    <span className="text-sm">{insurance.building?.name_ar || '-'}</span>
+                                  <div className="text-xs text-gray-500">
+                                    {insurance.building?.name_ar || '-'}
                                   </div>
                                 </div>
                                 {insurance.renter && (
-                                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                                    <User className="w-4 h-4" />
-                                    <span>{insurance.renter.name}</span>
+                                  <div className="bg-[#FFF5F7] rounded-lg p-3 mb-4 flex justify-between items-center text-sm">
+                                    <span className="text-gray-600 flex items-center gap-1">
+                                      <User className="w-4 h-4" />
+                                      {insurance.renter.name}
+                                    </span>
+                                    <div className="flex gap-2">
+                                      {getPaymentStatusBadge(insurance.payment_status)}
+                                      {getInsuranceStatusBadge(insurance.insurance_status)}
+                                    </div>
                                   </div>
                                 )}
                               </div>
                             </div>
                             <div className="flex items-center gap-4">
                               <div className="text-right">
-                                <div className="text-2xl font-bold text-indigo-600">
+                                <div className="text-lg font-bold text-[#732C3F]" dir="ltr">
                                   {formatCurrency(insurance.insurance_amount)}
                                 </div>
                                 <div className="text-xs text-gray-500">دينار عراقي</div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {getPaymentStatusBadge(insurance.payment_status)}
-                                {getInsuranceStatusBadge(insurance.insurance_status)}
                               </div>
                               <div className="flex items-center gap-2">
                                 {insurance.insurance_status === 'held' && (
@@ -729,9 +727,9 @@ export default function InsurancesPage() {
                                         setSelectedInsurance(insurance);
                                         setShowDepositModal(true);
                                       }}
-                                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                                      className="bg-[#732C3F] hover:bg-[#5a2231] text-white text-sm flex items-center justify-center gap-1"
                                     >
-                                      <ArrowUpCircle className="w-4 h-4 ml-1" />
+                                      <ArrowUpCircle className="w-4 h-4" />
                                       إيداع
                                     </Button>
                                     <Button
@@ -741,28 +739,34 @@ export default function InsurancesPage() {
                                         setSelectedInsurance(insurance);
                                         setShowReturnModal(true);
                                       }}
+                                      className="bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 text-sm flex items-center justify-center gap-1"
                                     >
-                                      <ArrowDownCircle className="w-4 h-4 ml-1" />
+                                      <ArrowDownCircle className="w-4 h-4" />
                                       إرجاع
                                     </Button>
                                   </>
                                 )}
                                 {insurance.insurance_status === 'deposited_to_owner' && insurance.owner && (
-                                  <div className="flex flex-col gap-1">
-                                    <div className="text-sm text-gray-600 flex items-center gap-1 px-3 py-1.5 bg-purple-50 rounded-lg">
-                                      <ArrowUpCircle className="w-4 h-4 text-purple-600" />
-                                      <span>مودع لـ {insurance.owner.name}</span>
+                                  <div className="bg-pink-50 border border-pink-100 rounded-lg p-3">
+                                    <div className="flex justify-between items-center mb-1">
+                                      <span className="text-xs font-bold text-[#732C3F]">مودع لـ</span>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-sm text-gray-900">{insurance.owner.name}</span>
                                     </div>
                                     {insurance.deposit_receipt && (
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => setViewingReceipt(insurance)}
-                                        className="text-xs h-7 px-2"
-                                      >
-                                        <FileText className="w-3 h-3 ml-1" />
-                                        إيصال: {insurance.deposit_receipt.receipt_number}
-                                      </Button>
+                                      <div className="mt-2 pt-2 border-t border-pink-200 flex justify-between text-[10px] text-gray-600">
+                                        <span>رقم الإيصال: {insurance.deposit_receipt.receipt_number}</span>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setViewingReceipt(insurance)}
+                                          className="h-auto p-0 text-[#732C3F] hover:underline flex items-center gap-1"
+                                        >
+                                          <FileText className="w-3 h-3" />
+                                          عرض
+                                        </Button>
+                                      </div>
                                     )}
                                   </div>
                                 )}

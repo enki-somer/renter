@@ -71,3 +71,4 @@ COMMENT ON TABLE owner_advance_settlements IS 'Tracks settlements (partial or fu
 COMMENT ON COLUMN owner_advance_settlements.settlement_type IS 'auto (deducted during rent collection) or manual (settled outside the system)';
 
 
+

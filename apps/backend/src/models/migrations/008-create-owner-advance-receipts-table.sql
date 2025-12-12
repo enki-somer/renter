@@ -38,3 +38,4 @@ COMMENT ON COLUMN owner_advance_receipts.remaining_balance IS 'Remaining balance
 COMMENT ON COLUMN owner_advance_receipts.receipt_data IS 'JSONB field storing all receipt details for display';
 
 
+

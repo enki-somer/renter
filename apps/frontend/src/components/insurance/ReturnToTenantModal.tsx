@@ -77,7 +77,7 @@ export default function ReturnToTenantModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">ملاحظات (عربي)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">ملاحظات </label>
             <textarea
               value={notes_ar}
               onChange={(e) => setNotesAr(e.target.value)}
@@ -87,7 +87,7 @@ export default function ReturnToTenantModal({
             />
           </div>
 
-          <div>
+          {/*<div>
             <label className="block text-sm font-medium text-gray-700 mb-2">ملاحظات (إنجليزي)</label>
             <textarea
               value={notes}
@@ -96,7 +96,7 @@ export default function ReturnToTenantModal({
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
               placeholder="Notes in English..."
             />
-          </div>
+          </div>*/}
 
           <div className="flex gap-3 justify-end pt-4 border-t">
             <Button type="button" variant="outline" onClick={onClose}>

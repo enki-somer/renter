@@ -22,3 +22,4 @@ router.get('/admin/:adminId', requireRole('admin'), AdvanceReceiptController.get
 export default router;
 
 
+
