@@ -1682,6 +1682,7 @@ export class OwnerService {
       WHERE u.building_id = ANY($1::uuid[])
         AND EXTRACT(MONTH FROM p.period_start) = $2
         AND EXTRACT(YEAR FROM p.period_start) = $3
+        AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata', 'insurance'))
       ORDER BY p.period_start DESC, r.issued_date DESC
     `;
 

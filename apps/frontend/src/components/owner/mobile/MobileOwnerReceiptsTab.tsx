@@ -205,6 +205,13 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
                               </span>
                             </div>
                           )}
+                          {receipt.payment_type === 'prorata' && (
+                            <div className="mt-2">
+                              <span className="text-xs px-2 py-1 bg-purple-500/20 text-purple-400 rounded font-semibold">
+                                دخول مبكر
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">

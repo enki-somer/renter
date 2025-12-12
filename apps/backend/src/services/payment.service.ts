@@ -1887,6 +1887,375 @@ export class PaymentService {
   }
 
   /**
+   * Record a pro-rata move-in payment (auto-collected at lease creation)
+   */
+  static async recordProrataPayment(
+    leaseId: string,
+    amount: number,
+    paymentMethod: 'cash' | 'bank_transfer' | 'check',
+    adminId: string,
+    adminName: string,
+    month: number,
+    year: number,
+    prorataDays: number,
+    notes?: string
+  ): Promise<{ payment: PaymentRecord; receipt: ReceiptRecord; transaction_id: string }> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      throw new Error('Payments table does not exist');
+    }
+
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      // Get lease information
+      const leaseQuery = `
+        SELECT 
+          id,
+          rent_amount,
+          rent_type,
+          rent_type_ar,
+          payment_day,
+          status
+        FROM leases
+        WHERE id = $1 AND status = 'active'
+      `;
+      const leaseResult = await client.query<Lease>(leaseQuery, [leaseId]);
+      if (leaseResult.rows.length === 0) {
+        throw new Error('Active lease not found');
+      }
+      const lease = leaseResult.rows[0];
+
+      // Calculate payment method Arabic translation
+      const paymentMethodAr =
+        paymentMethod === 'cash'
+          ? 'نقدي'
+          : paymentMethod === 'bank_transfer'
+          ? 'تحويل بنكي'
+          : 'شيك';
+
+      // Create period dates based on move-in month/year
+      const periodStart = new Date(year, month - 1, 1);
+      const periodEnd = new Date(year, month, 0); // Last day of the month
+      const dueDate = new Date(periodStart);
+      dueDate.setDate(dueDate.getDate() + 5); // 5 days grace period
+
+      // Create pro-rata payment record
+      const paymentQuery = `
+        INSERT INTO payments (
+          lease_id,
+          amount,
+          paid_amount,
+          payment_type,
+          payment_type_ar,
+          payment_method,
+          payment_method_ar,
+          payment_date,
+          due_date,
+          period_start,
+          period_end,
+          collector_id,
+          status,
+          status_ar,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::DECIMAL(10,2), $3::DECIMAL(10,2), $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, CURRENT_DATE, $8::DATE, $9::DATE, $10::DATE, $11::UUID, $12::VARCHAR, $13::VARCHAR, $14::TEXT, $15::TEXT)
+        RETURNING 
+          id,
+          lease_id,
+          amount,
+          paid_amount,
+          status,
+          status_ar,
+          period_start,
+          period_end,
+          due_date,
+          payment_date
+      `;
+
+      const paymentResult = await client.query<PaymentRecord>(paymentQuery, [
+        leaseId,
+        amount,
+        amount, // paid_amount equals amount (auto-paid)
+        'prorata',
+        'دخول مبكر',
+        paymentMethod,
+        paymentMethodAr,
+        dueDate,
+        periodStart,
+        periodEnd,
+        adminId,
+        'paid',
+        'مدفوع',
+        notes || null,
+        notes || null,
+      ]);
+
+      const payment = paymentResult.rows[0];
+
+      // Also create/update the regular rent payment for this month and mark it as fully paid
+      // This ensures the month shows as fully paid in collector view
+      const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
+      
+      // Check if rent payment already exists for this period
+      const existingRentPaymentQuery = `
+        SELECT id, amount, paid_amount
+        FROM payments
+        WHERE lease_id = $1
+          AND EXTRACT(MONTH FROM period_start) = $2
+          AND EXTRACT(YEAR FROM period_start) = $3
+          AND (payment_type IS NULL OR payment_type = 'rent')
+        LIMIT 1
+      `;
+      const existingRentResult = await client.query(existingRentPaymentQuery, [leaseId, month, year]);
+
+      if (existingRentResult.rows.length > 0) {
+        // Update existing rent payment - mark as fully paid
+        // Update both amount and paid_amount to pro-rata amount
+        // This ensures the payment shows as fully paid (amount = paid_amount)
+        const updateRentPaymentQuery = `
+          UPDATE payments
+          SET 
+            amount = $1::DECIMAL(10,2),
+            paid_amount = $1::DECIMAL(10,2),
+            payment_method = $2::VARCHAR,
+            payment_method_ar = $3::VARCHAR,
+            payment_date = CURRENT_DATE,
+            collector_id = $4::UUID,
+            status = 'paid',
+            status_ar = 'مدفوع',
+            notes = CASE WHEN $5::TEXT IS NOT NULL THEN $5::TEXT ELSE notes END,
+            notes_ar = CASE WHEN $6::TEXT IS NOT NULL THEN $6::TEXT ELSE notes_ar END,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id = $7::UUID
+        `;
+
+        await client.query(updateRentPaymentQuery, [
+          amount, // amount = paid_amount = pro-rata amount (fully paid)
+          paymentMethod,
+          paymentMethodAr,
+          adminId,
+          null, // No auto-generated notes
+          null, // No auto-generated notes
+          existingRentResult.rows[0].id,
+        ]);
+      } else {
+        // Create new rent payment record for this month, marked as fully paid
+        // The amount should equal the pro-rata amount (what they owe for this month)
+        const rentPaymentQuery = `
+          INSERT INTO payments (
+            lease_id,
+            amount,
+            paid_amount,
+            payment_type,
+            payment_type_ar,
+            payment_method,
+            payment_method_ar,
+            payment_date,
+            due_date,
+            period_start,
+            period_end,
+            collector_id,
+            status,
+            status_ar,
+            notes,
+            notes_ar
+          )
+          VALUES ($1::UUID, $2::DECIMAL(10,2), $3::DECIMAL(10,2), $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, CURRENT_DATE, $8::DATE, $9::DATE, $10::DATE, $11::UUID, $12::VARCHAR, $13::VARCHAR, $14::TEXT, $15::TEXT)
+          RETURNING id
+        `;
+
+        await client.query(rentPaymentQuery, [
+          leaseId,
+          amount, // amount = pro-rata amount (what they owe for this month)
+          amount, // paid_amount = pro-rata amount (fully paid)
+          'rent',
+          'إيجار',
+          paymentMethod,
+          paymentMethodAr,
+          dueDate,
+          periodStart,
+          periodEnd,
+          adminId,
+          'paid',
+          'مدفوع',
+          null, // No auto-generated notes
+          null, // No auto-generated notes
+        ]);
+      }
+
+      // Generate receipt number
+      const receiptNumber = await this.generateReceiptNumber();
+
+      // Create receipt
+      const receiptData = {
+        lease_id: leaseId,
+        amount: amount,
+        payment_method: paymentMethod,
+        payment_method_ar: paymentMethodAr,
+        collector_id: adminId,
+        collector_name: adminName,
+        payment_type: 'prorata',
+        payment_type_ar: 'دخول مبكر',
+        prorata_days: prorataDays,
+        period_month: month,
+        period_year: year,
+        notes: notes || null,
+      };
+
+      const receiptQuery = `
+        INSERT INTO receipts (
+          payment_id,
+          receipt_number,
+          receipt_type,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+        )
+        VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::DECIMAL(10,2), $5::VARCHAR, $6::VARCHAR, $7::JSONB)
+        RETURNING 
+          id,
+          payment_id,
+          receipt_number,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+      `;
+
+      const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
+        payment.id,
+        receiptNumber,
+        'payment',
+        amount,
+        adminName,
+        adminName,
+        JSON.stringify(receiptData),
+      ]);
+
+      const receipt = receiptResult.rows[0];
+
+      // Create payment transaction (this is what triggers owner distribution)
+      const transactionQuery = `
+        INSERT INTO payment_transactions (
+          payment_id,
+          receipt_id,
+          amount,
+          transaction_date,
+          payment_method,
+          payment_method_ar,
+          collector_name,
+          collector_id,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::UUID, $3::DECIMAL, CURRENT_TIMESTAMP, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::UUID, $8::TEXT, $9::TEXT)
+        RETURNING id
+      `;
+
+      const transactionResult = await client.query<{ id: string }>(transactionQuery, [
+        payment.id,
+        receipt.id,
+        amount,
+        paymentMethod,
+        paymentMethodAr,
+        adminName,
+        adminId,
+        notes || null,
+        notes || null,
+      ]);
+
+      // Update payment receipt_number
+      await client.query(
+        `UPDATE payments SET receipt_number = $1 WHERE id = $2`,
+        [receiptNumber, payment.id]
+      );
+
+      await client.query('COMMIT');
+
+      // Auto-settle owner advances from this collection (same as regular rent)
+      const transactionId = transactionResult.rows[0].id;
+      try {
+        await this.autoSettleOwnerAdvances(
+          leaseId,
+          amount,
+          transactionId,
+          adminId
+        );
+      } catch (error) {
+        console.error('Error auto-settling advances for pro-rata payment:', error);
+        // Don't fail the payment if advance settlement fails
+      }
+
+      // Send FCM notifications (non-blocking)
+      try {
+        const renterInfoQuery = `
+          SELECT 
+            r.name as renter_name,
+            r.phone as renter_phone,
+            u.unit_number,
+            u.building_id,
+            b.name as building_name,
+            b.name_ar as building_name_ar
+          FROM leases l
+          JOIN renters r ON l.renter_id = r.id
+          JOIN units u ON l.unit_id = u.id
+          JOIN buildings b ON u.building_id = b.id
+          WHERE l.id = $1
+        `;
+        const renterInfoResult = await DatabaseService.query(renterInfoQuery, [leaseId]);
+
+        if (renterInfoResult.rows.length > 0) {
+          const renterInfo = renterInfoResult.rows[0];
+          const formattedAmount = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }).format(parseFloat(amount.toString()));
+
+          // Notify building owners (admin doesn't need notification since they are the one collecting)
+          if (renterInfo.building_id) {
+            await FCMService.sendNotificationToOwners(renterInfo.building_id, {
+              type: 'prorata_collected',
+              title: 'Early Move-in Payment Collected',
+              title_ar: 'تحصيل دخول مبكر',
+              body: `Early move-in payment: ${renterInfo.unit_number} - ${formattedAmount} IQD (${prorataDays} days)`,
+              body_ar: `تم تحصيل دخول مبكر للشقة ${renterInfo.unit_number} - ${formattedAmount} دينار (${prorataDays} يوم)`,
+              data: {
+                payment_id: payment.id,
+                lease_id: leaseId,
+                building_id: renterInfo.building_id,
+                building_name: renterInfo.building_name_ar,
+                unit_number: renterInfo.unit_number,
+                collector_name: adminName,
+                amount: amount.toString(),
+                prorata_days: prorataDays.toString(),
+                payment_type: 'prorata',
+              },
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error sending FCM notification for pro-rata payment:', error);
+        // Don't fail the payment if notification fails
+      }
+
+      return {
+        payment: payment,
+        receipt: receipt,
+        transaction_id: transactionResult.rows[0].id,
+      };
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
    * Get receipts for a renter (all leases)
    */
   static async getReceiptsByRenterId(renterId: string): Promise<ReceiptRecord[]> {

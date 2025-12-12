@@ -3,6 +3,7 @@ import { ContractService } from './contract.service';
 import { WhatsAppService } from './whatsapp.service';
 import { InsuranceService } from './insurance.service';
 import { FCMService } from './fcm.service';
+import { PaymentService } from './payment.service';
 import { emitSocketEvent } from '../utils/socket';
 import {
   Renter,
@@ -249,14 +250,43 @@ export class RenterService {
     // For backward compatibility, rent_amount should equal regular_rent_amount
     const rentAmount = regularRentAmount;
     
+    // Calculate pro-rata if actual_move_in_date is provided
+    let prorataAmount: number | null = null;
+    let prorataDays: number | null = null;
+    
+    if (data.actual_move_in_date) {
+      const moveInDate = new Date(data.actual_move_in_date);
+      const leaseStartDate = new Date(data.lease_start_date);
+      
+      // Only calculate if move-in is before lease start
+      if (moveInDate < leaseStartDate) {
+        // Use provided values if available, otherwise auto-calculate
+        if (data.prorata_days !== undefined && data.prorata_days !== null) {
+          prorataDays = data.prorata_days;
+        } else {
+          const diffTime = leaseStartDate.getTime() - moveInDate.getTime();
+          prorataDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+        
+        if (data.prorata_amount !== undefined && data.prorata_amount !== null) {
+          prorataAmount = data.prorata_amount;
+        } else {
+          // Calculate daily rate (assuming 30 days per month)
+          const dailyRate = rentAmount / 30;
+          prorataAmount = Math.round((dailyRate * prorataDays) * 100) / 100; // Round to 2 decimals
+        }
+      }
+    }
+    
     const query = `
       INSERT INTO leases (
         unit_id, renter_id, rent_amount, rent_type, rent_type_ar,
         security_deposit, insurance_amount, lease_start_date, lease_end_date, 
         payment_day, status, status_ar, contract_file, notes, notes_ar,
-        payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount
+        payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount,
+        actual_move_in_date, prorata_amount, prorata_days
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
       RETURNING *
     `;
     
@@ -280,6 +310,9 @@ export class RenterService {
       data.promotional_rent_amount || null,
       data.promotional_period_months || null,
       regularRentAmount,
+      data.actual_move_in_date || null,
+      prorataAmount,
+      prorataDays,
     ];
 
     const result = await DatabaseService.query<Lease>(query, values);
@@ -400,6 +433,43 @@ export class RenterService {
     } catch (error) {
       console.error('Error syncing insurance from lease:', error);
       // Don't fail the lease creation if insurance sync fails
+    }
+
+    // Record pro-rata payment if applicable (non-blocking)
+    if (prorataAmount && prorataAmount > 0 && prorataDays && prorataDays > 0) {
+      try {
+        // Get an admin user for the payment (use first active admin)
+        const adminQuery = `
+          SELECT id, name
+          FROM users
+          WHERE role = 'admin' AND status = 'active'
+          LIMIT 1
+        `;
+        const adminResult = await DatabaseService.query<{ id: string; name?: string }>(adminQuery);
+        const admin = adminResult.rows[0];
+        
+        if (admin) {
+          // Get move-in date month/year for the payment period
+          const moveInDate = new Date(data.actual_move_in_date!);
+          const moveInMonth = moveInDate.getMonth() + 1;
+          const moveInYear = moveInDate.getFullYear();
+          
+          await PaymentService.recordProrataPayment(
+            newLease.id,
+            prorataAmount, // Use calculated or provided amount
+            'cash', // Default payment method for auto-collected pro-rata
+            admin.id,
+            admin.name || 'Admin',
+            moveInMonth,
+            moveInYear,
+            prorataDays, // Use calculated or provided days
+            undefined // No auto-generated notes - admin can add notes manually if needed
+          );
+        }
+      } catch (error) {
+        console.error('Error recording pro-rata payment:', error);
+        // Don't fail the lease creation if pro-rata payment fails
+      }
     }
 
     // Send FCM notification to building owners (non-blocking)

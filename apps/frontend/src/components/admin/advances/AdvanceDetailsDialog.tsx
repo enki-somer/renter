@@ -1,16 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { X, DollarSign, Calendar, FileText, CheckCircle2, Clock, Receipt } from 'lucide-react';
+import { X, DollarSign, Calendar, FileText, ToggleLeft, ToggleRight, CheckCircle2, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { advanceApi, advanceReceiptApi } from '@/lib/api';
-import { OwnerAdvance, OwnerAdvanceSettlement, OwnerAdvanceReceipt } from '@/types';
+import { advanceApi } from '@/lib/api';
+import { OwnerAdvance, OwnerAdvanceSettlement } from '@/types';
 import { formatCurrency } from '@/utils/formatters';
 import { toast } from 'sonner';
 import SettleAdvanceDialog from './SettleAdvanceDialog';
-import LoanCreationReceipt from '@/components/advances/LoanCreationReceipt';
-import DeductionReceipt from '@/components/advances/DeductionReceipt';
 
 interface AdvanceDetailsDialogProps {
   advance: OwnerAdvance;
@@ -21,7 +20,6 @@ interface AdvanceDetailsDialogProps {
 
 export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate }: AdvanceDetailsDialogProps) {
   const [isSettleDialogOpen, setIsSettleDialogOpen] = useState(false);
-  const [selectedReceipt, setSelectedReceipt] = useState<OwnerAdvanceReceipt | null>(null);
 
   // Fetch settlements
   const { data: settlements = [], refetch: refetchSettlements } = useQuery<OwnerAdvanceSettlement[]>({
@@ -30,38 +28,15 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
     enabled: open,
   });
 
-  // Fetch receipts
-  const { data: receipts = [] } = useQuery<OwnerAdvanceReceipt[]>({
-    queryKey: ['advance-receipts', advance.id],
-    queryFn: () => advanceReceiptApi.getByAdvance(advance.id),
-    enabled: open,
-  });
-
-  const [autoDeductUI, setAutoDeductUI] = useState(advance.auto_deduct);
-
-  useEffect(() => {
-    setAutoDeductUI(advance.auto_deduct);
-  }, [advance.auto_deduct]);
-
   // Toggle auto-deduct mutation with optimistic update
   const toggleAutoDeductMutation = useMutation({
-    mutationFn: (nextValue: boolean) => advanceApi.update(advance.id, { auto_deduct: nextValue }),
-    onMutate: async (nextValue: boolean) => {
-      const previous = autoDeductUI;
-      setAutoDeductUI(nextValue);
-      return { previous };
-    },
+    mutationFn: () => advanceApi.update(advance.id, { auto_deduct: !advance.auto_deduct }),
     onSuccess: () => {
       toast.success('تم تحديث الإعدادات بنجاح');
       onUpdate();
       refetchSettlements();
     },
-    onError: (error: any, _variables, context: any) => {
-      if (context?.previous !== undefined) {
-        setAutoDeductUI(context.previous);
-      } else {
-        setAutoDeductUI(advance.auto_deduct);
-      }
+    onError: (error: any) => {
       toast.error(error.response?.data?.message_ar || 'فشل في تحديث الإعدادات');
     },
   });
@@ -120,19 +95,19 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
             {/* Auto-deduct Settings - Enhanced Design */}
             <div className="relative bg-gradient-to-br from-white via-gray-50/30 to-gray-100/50 border border-gray-200/60 rounded-2xl px-6 py-4 shadow-lg shadow-gray-100/50 backdrop-blur-sm">
               {/* Subtle background pattern */}
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.04)_1px,transparent_0)] bg-[size:18px_18px] rounded-2xl pointer-events-none"></div>
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.05)_1px,transparent_0)] bg-[size:20px_20px] rounded-2xl"></div>
 
               <div className="relative flex items-center justify-between gap-6">
                 <div className="flex items-center gap-4">
                   {/* Enhanced status indicator */}
                   <div className="relative">
                     <div className={`w-3 h-3 rounded-full transition-all duration-500 ${
-                      autoDeductUI
+                      advance.auto_deduct
                         ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-emerald-200 shadow-lg animate-pulse'
                         : 'bg-gradient-to-br from-gray-300 to-gray-400 shadow-gray-200 shadow-md'
                     }`} />
-                    {autoDeductUI && (
-                      <div className="absolute inset-0 w-3 h-3 rounded-full bg-emerald-400 animate-ping opacity-40"></div>
+                    {advance.auto_deduct && (
+                      <div className="absolute inset-0 w-3 h-3 rounded-full bg-emerald-400 animate-ping opacity-75"></div>
                     )}
                   </div>
                   <div className="flex flex-col">
@@ -144,11 +119,11 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
                 {/* Enhanced Toggle Button */}
                 <div className="flex items-center gap-4">
                   <button
-                    onClick={() => toggleAutoDeductMutation.mutate(!autoDeductUI)}
+                    onClick={() => toggleAutoDeductMutation.mutate()}
                     disabled={toggleAutoDeductMutation.isPending || advance.status === 'fully_settled'}
                     className={`
-                      group relative inline-flex h-8 w-16 items-center rounded-full transition-all duration-300 ease-out transform overflow-hidden
-                      ${autoDeductUI
+                      group relative inline-flex h-8 w-16 items-center rounded-full transition-all duration-500 ease-out transform
+                      ${advance.auto_deduct
                         ? 'bg-gradient-to-r from-emerald-400 via-emerald-500 to-emerald-600 shadow-emerald-200 shadow-xl hover:shadow-emerald-300 hover:shadow-2xl'
                         : 'bg-gradient-to-r from-gray-200 via-gray-300 to-gray-400 shadow-gray-200 shadow-lg hover:shadow-gray-300 hover:shadow-xl'
                       }
@@ -162,26 +137,32 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
                     {/* Toggle knob with enhanced styling */}
                     <span
                       className={`
-                        relative inline-flex h-6 w-6 transform rounded-full bg-white shadow-md transition-all duration-300 ease-out
-                        ${autoDeductUI ? 'translate-x-16' : 'translate-x-0'}
-                        group-hover:shadow-lg
+                        relative inline-flex h-6 w-6 transform rounded-full bg-white shadow-xl transition-all duration-500 ease-out
+                        ${advance.auto_deduct ? 'translate-x-9' : 'translate-x-1'}
+                        ${toggleAutoDeductMutation.isPending ? 'animate-spin' : ''}
+                        group-hover:shadow-2xl
                       `}
                     >
                       {/* Inner glow effect */}
                       <span className={`absolute inset-0 rounded-full transition-opacity duration-300 ${
-                        autoDeductUI ? 'bg-emerald-200/60 opacity-40' : 'bg-gray-200/60 opacity-30'
+                        advance.auto_deduct ? 'bg-emerald-200 opacity-30' : 'bg-gray-200 opacity-20'
                       }`} />
                     </span>
+
+                    {/* Loading indicator */}
+                    {toggleAutoDeductMutation.isPending && (
+                      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-white animate-spin"></div>
+                    )}
                   </button>
 
                   {/* Enhanced status badge */}
                   <div className={`relative px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 ${
-                    autoDeductUI
+                    advance.auto_deduct
                       ? 'bg-gradient-to-r from-emerald-50 to-green-50 text-emerald-700 border border-emerald-200/50 shadow-emerald-100 shadow-sm'
                       : 'bg-gradient-to-r from-gray-50 to-gray-100 text-gray-600 border border-gray-200/50 shadow-gray-100 shadow-sm'
                   }`}>
                     <span className="flex items-center gap-1.5">
-                      {autoDeductUI ? (
+                      {advance.auto_deduct ? (
                         <>
                           <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div>
                           مفعّل
@@ -270,35 +251,6 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
                     <p className="text-xs font-medium text-blue-700 uppercase tracking-wide mb-1">ملاحظات</p>
                     <p className="text-sm text-gray-700 leading-relaxed">{advance.notes_ar}</p>
                   </div>
-                </div>
-              </div>
-            )}
-
-            {/* Receipts Section */}
-            {receipts.length > 0 && (
-              <div className="border-t border-gray-200 pt-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                  <Receipt className="h-5 w-5 text-gray-600" />
-                  الإيصالات ({receipts.length})
-                </h3>
-                <div className="space-y-2 mb-4">
-                  {receipts.map((receipt) => (
-                    <button
-                      key={receipt.id}
-                      onClick={() => setSelectedReceipt(receipt)}
-                      className="w-full text-right p-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
-                    >
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            {receipt.receipt_type === 'loan_creation' ? 'إيصال إنشاء سلفة' : 'إيصال خصم سلفة'}
-                          </p>
-                          <p className="text-sm text-gray-500">{receipt.receipt_number}</p>
-                        </div>
-                        <Receipt className="h-5 w-5 text-gray-400" />
-                      </div>
-                    </button>
-                  ))}
                 </div>
               </div>
             )}
@@ -400,20 +352,6 @@ export default function AdvanceDetailsDialog({ advance, open, onClose, onUpdate 
           setIsSettleDialogOpen(false);
         }}
       />
-
-      {/* Receipt Modals */}
-      {selectedReceipt && selectedReceipt.receipt_type === 'loan_creation' && (
-        <LoanCreationReceipt
-          receipt={selectedReceipt}
-          onClose={() => setSelectedReceipt(null)}
-        />
-      )}
-      {selectedReceipt && selectedReceipt.receipt_type === 'deduction' && (
-        <DeductionReceipt
-          receipt={selectedReceipt}
-          onClose={() => setSelectedReceipt(null)}
-        />
-      )}
     </>
   );
 }

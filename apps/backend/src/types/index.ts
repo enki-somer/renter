@@ -106,6 +106,9 @@ export interface Lease {
   promotional_rent_amount?: number;
   promotional_period_months?: number;
   regular_rent_amount?: number;
+  actual_move_in_date?: Date;
+  prorata_amount?: number;
+  prorata_days?: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -241,6 +244,9 @@ export interface CreateLeaseRequest {
   promotional_rent_amount?: number;
   promotional_period_months?: number;
   regular_rent_amount?: number;
+  actual_move_in_date?: string; // ISO date string
+  prorata_days?: number;
+  prorata_amount?: number;
 }
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}

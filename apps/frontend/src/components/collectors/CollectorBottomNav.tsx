@@ -1,108 +1,126 @@
 'use client';
 
-import { Users, Receipt, DollarSign, Building2, Clock } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { LayoutDashboard, Receipt, Wallet, Building2, Clock } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { glassStyles } from './tokens';
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
 interface CollectorBottomNavProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
+  pendingExpensesCount?: number;
 }
+
+const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
+  { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
+  { id: 'collections', label: 'الإيصالات', icon: Receipt },
+  { id: 'expenses', label: 'المصروفات', icon: Wallet },
+  { id: 'buildings', label: 'المباني', icon: Building2 },
+  { id: 'activities', label: 'الأنشطة', icon: Clock },
+];
 
 export default function CollectorBottomNav({
   activeTab,
   onTabChange,
+  pendingExpensesCount = 0,
 }: CollectorBottomNavProps) {
-  const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'نظرة عامة', icon: <Users className="w-[18px] h-[18px]" /> },
-    { id: 'collections', label: 'الإيصالات', icon: <Receipt className="w-[18px] h-[18px]" /> },
-    { id: 'expenses', label: 'المصروفات', icon: <DollarSign className="w-[18px] h-[18px]" /> },
-    { id: 'buildings', label: 'المباني', icon: <Building2 className="w-[18px] h-[18px]" /> },
-    { id: 'activities', label: 'الأنشطة', icon: <Clock className="w-[18px] h-[18px]" /> },
-  ];
-
   return (
     <div 
-      className="fixed bottom-0 left-0 right-0 z-50 ios-safe-area"
+      className="fixed bottom-0 left-0 right-0 z-50"
       style={{
-        paddingBottom: 'env(safe-area-inset-bottom)'
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)'
       }}
     >
-      {/* iPhone-style glassmorphism container */}
+      {/* Glassmorphism container */}
       <div 
-        className="mx-4 mb-4 rounded-3xl overflow-hidden"
+        className="mx-3 mb-3 rounded-2xl overflow-hidden"
         style={{
-          background: 'rgba(255, 255, 255, 0.08)',
-          backdropFilter: 'blur(40px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-          border: '1px solid rgba(255, 255, 255, 0.18)',
-          boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',
+          ...glassStyles.frost,
+          boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
         }}
       >
-        <div className="flex items-center justify-around h-[68px] px-1.5">
+        <div className="flex items-center justify-around h-16 px-1">
           {tabs.map((tab) => {
+            const Icon = tab.icon;
             const isActive = activeTab === tab.id;
+            const showBadge = tab.id === 'expenses' && pendingExpensesCount > 0;
+            
             return (
-              <button
+              <motion.button
                 key={tab.id}
                 onClick={() => onTabChange(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-0.5 min-w-[70px] ${
-                  isActive
-                    ? 'text-blue-500'
-                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
-                }`}
-                style={{
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-                }}
+                whileTap={{ scale: 0.92 }}
+                className={cn(
+                  'relative flex flex-col items-center justify-center flex-1 h-full transition-colors rounded-xl mx-0.5',
+                  isActive ? 'text-violet-400' : 'text-slate-400/70'
+                )}
               >
-                <div 
-                  className={`relative transition-all duration-300 ${
-                    isActive 
-                      ? 'text-blue-500 scale-105' 
-                      : 'text-gray-300/70'
-                  }`}
-                  style={{
-                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-                  }}
-                >
-                  {tab.icon}
+                {/* Icon container */}
+                <div className="relative">
+                  <motion.div
+                    animate={{ 
+                      scale: isActive ? 1.1 : 1,
+                      y: isActive ? -2 : 0 
+                    }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </motion.div>
+                  
+                  {/* Active glow */}
                   {isActive && (
-                    <div 
+                    <motion.div 
+                      layoutId="navGlow"
                       className="absolute inset-0 rounded-full"
                       style={{
-                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        background: 'radial-gradient(circle, rgba(139, 92, 246, 0.4) 0%, transparent 70%)',
                         filter: 'blur(8px)',
-                        transform: 'scale(1.5)',
+                        transform: 'scale(2)',
                         zIndex: -1
                       }}
                     />
                   )}
+                  
+                  {/* Badge */}
+                  {showBadge && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-amber-500 text-[10px] font-bold text-white rounded-full flex items-center justify-center"
+                    >
+                      {pendingExpensesCount > 99 ? '99+' : pendingExpensesCount}
+                    </motion.span>
+                  )}
                 </div>
-                <span 
-                  className={`text-[11px] font-medium transition-all duration-300 text-center whitespace-nowrap ${
-                    isActive ? 'text-blue-500 font-semibold' : 'text-gray-300/70'
-                  }`}
-                  style={{
-                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                    maxWidth: '100%',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
+                
+                {/* Label */}
+                <motion.span 
+                  animate={{ 
+                    opacity: isActive ? 1 : 0.7,
+                    y: isActive ? 0 : 2
                   }}
+                  className={cn(
+                    'text-[10px] font-medium mt-1 transition-colors',
+                    isActive ? 'text-violet-400' : 'text-slate-400/70'
+                  )}
                 >
                   {tab.label}
-                </span>
+                </motion.span>
+                
+                {/* Active indicator pill */}
                 {isActive && (
-                  <div 
-                    className="absolute bottom-1.5 left-1/2 transform -translate-x-1/2 rounded-full"
+                  <motion.div 
+                    layoutId="activeNavIndicator"
+                    className="absolute bottom-1.5 w-6 h-1 bg-violet-500 rounded-full"
+                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                     style={{
-                      width: '32px',
-                      height: '4px',
-                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
-                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                      boxShadow: '0 0 8px rgba(139, 92, 246, 0.6)'
                     }}
                   />
                 )}
-              </button>
+              </motion.button>
             );
           })}
         </div>

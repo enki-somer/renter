@@ -250,6 +250,8 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
         return { label: 'إيجار', color: 'bg-blue-500/90' };
+      case 'prorata_collected':
+        return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
       case 'insurance_collected':
         return { label: 'تحصيل تأمين', color: 'bg-teal-500/90' };
       case 'insurance_deposited':
@@ -278,6 +280,15 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       }
       // Fallback to old format if data is missing
       parts.push('تم تحصيل إيجار');
+    } else if (notification.type === 'prorata_collected') {
+      // Pro-rata (early move-in) payment collection
+      // Use backend formatted message directly
+      if (data.unit_number && data.building_name && data.prorata_days) {
+        const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
+        return `تم تحصيل دخول مبكر للشقة ${data.unit_number} في "${data.building_name}" بقيمة ${formattedAmount} دينار (${data.prorata_days} يوم)`;
+      }
+      // Fallback to notification body_ar if data is missing
+      return notification.body_ar || 'تم تحصيل دخول مبكر';
     } else if (notification.type === 'insurance_collected') {
       // Insurance collection from renter by collector
       if (data.renter_name) {
@@ -405,18 +416,18 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }
@@ -444,14 +455,14 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         <>
           {/* Backdrop */}
           <div
-            className="fixed inset-0 z-40"
+            className="fixed inset-0 z-[100]"
             onClick={() => setIsOpen(false)}
           />
 
           {/* Panel - Desktop Style */}
           <div 
             ref={panelRef}
-            className={`absolute w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-50 overflow-hidden ${
+            className={`absolute w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-[110] overflow-hidden ${
               positionAbove ? 'bottom-full mb-2 right-0' : 'top-full mt-2 right-0'
             }`}
             style={{

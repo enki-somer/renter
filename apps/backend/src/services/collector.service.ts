@@ -188,14 +188,18 @@ export class CollectorService {
                     )
                   )
                 ) THEN 'paid_advance'
-                -- Check actual payment amounts for current period
+                -- Check actual payment amounts for current period (including pro-rata)
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
                   AND EXTRACT(MONTH FROM p.period_start) = $2
                   AND EXTRACT(YEAR FROM p.period_start) = $3
-                  AND (p.payment_type IS NULL OR p.payment_type = 'rent')
-                  AND p.paid_amount >= (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
+                  AND (p.payment_type IS NULL OR p.payment_type = 'rent' OR p.payment_type = 'prorata')
+                  AND (
+                    (p.payment_type = 'prorata' AND p.status = 'paid')
+                    OR (p.payment_type IS NULL OR p.payment_type = 'rent')
+                    AND p.paid_amount >= (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
+                  )
                 ) THEN 'paid'
                 -- Check for partial payments based on actual amounts
                 WHEN EXISTS (

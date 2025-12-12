@@ -19,6 +19,9 @@ interface Receipt {
   receipt_data?: {
     period_month?: number;
     period_year?: number;
+    payment_type?: string;
+    payment_type_ar?: string;
+    prorata_days?: number;
     notes?: string;
   };
 }
@@ -201,10 +204,34 @@ export default function OwnerCollectionReceiptPrint({
           {/* Payment Details */}
           <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
-              <p className="text-xs font-bold text-black">تفاصيل الدفع</p>
+              <p className="text-xs font-bold text-black">
+                {receipt.receipt_data?.payment_type === 'insurance' ? 'تفاصيل دفع التأمين' : receipt.receipt_data?.payment_type === 'prorata' ? 'تفاصيل الدخول المبكر' : 'تفاصيل الدفع'}
+              </p>
             </div>
             <div className="text-xs text-black space-y-1">
-              {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+              {/* Pro-rata payment details */}
+              {receipt.receipt_data?.payment_type === 'prorata' && receipt.receipt_data?.prorata_days && (
+                <div className="mb-2 p-2 bg-purple-50 border border-purple-200 rounded">
+                  <div className="flex justify-between mb-1">
+                    <span className="font-bold text-purple-700">نوع الدفع:</span>
+                    <span className="font-medium text-purple-700">دخول مبكر</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-xs text-purple-600">عدد الأيام:</span>
+                    <span className="text-xs font-medium text-purple-700">{receipt.receipt_data.prorata_days} يوم</span>
+                  </div>
+                  {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+                    <div className="flex justify-between mt-1">
+                      <span className="text-xs text-purple-600">الفترة:</span>
+                      <span className="text-xs font-medium text-purple-700">
+                        {getMonthName(receipt.receipt_data.period_month)} {receipt.receipt_data.period_year}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              {/* Period information - only show for rent payments (not pro-rata, not insurance) */}
+              {receipt.receipt_data?.payment_type !== 'prorata' && receipt.receipt_data?.payment_type !== 'insurance' && receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                 <div className="flex justify-between">
                   <span className="font-bold">الفترة:</span>
                   <span className="font-medium">
@@ -212,16 +239,29 @@ export default function OwnerCollectionReceiptPrint({
                   </span>
                 </div>
               )}
+              {/* Insurance amount - only show for insurance payments */}
+              {receipt.receipt_data?.payment_type === 'insurance' && (
+                <div className="flex justify-between">
+                  <span className="font-bold">مبلغ التأمين:</span>
+                  <span className="font-medium">{formatCurrency(receipt.amount)} د.ع</span>
+                </div>
+              )}
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
-                  <span className="font-bold">المبلغ المحصل:</span>
+                  <span className="font-bold">
+                    {receipt.receipt_data?.payment_type === 'insurance' ? 'المبلغ المحصل (تأمين):' : receipt.receipt_data?.payment_type === 'prorata' ? 'المبلغ المحصل (دخول مبكر):' : 'المبلغ المحصل:'}
+                  </span>
                   <span className="text-base font-bold text-black">{formatCurrency(receipt.amount)} د.ع</span>
                 </div>
                 <div className="text-xs text-black mt-1">
-                  <span className="font-medium">فقط {numberToArabicWords(Math.floor(receipt.amount))} دينار عراقي لا غير</span>
+                  <span className="font-medium">
+                    فقط {numberToArabicWords(Math.floor(receipt.amount))} دينار عراقي لا غير
+                    {receipt.receipt_data?.payment_type === 'insurance' && ' (تأمين)'}
+                    {receipt.receipt_data?.payment_type === 'prorata' && ' (دخول مبكر)'}
+                  </span>
                 </div>
               </div>
-              {receipt.payment_type_ar && (
+              {receipt.payment_type_ar && receipt.receipt_data?.payment_type !== 'prorata' && (
                 <div className="flex justify-between">
                   <span>طريقة الدفع:</span>
                   <span className="font-medium">{receipt.payment_type_ar}</span>

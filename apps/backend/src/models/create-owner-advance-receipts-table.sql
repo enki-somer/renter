@@ -37,3 +37,4 @@ COMMENT ON COLUMN owner_advance_receipts.receipt_type IS 'Type of receipt: loan_
 COMMENT ON COLUMN owner_advance_receipts.remaining_balance IS 'Remaining balance after deduction (NULL for loan creation receipts)';
 COMMENT ON COLUMN owner_advance_receipts.receipt_data IS 'JSONB field storing all receipt details for display';
 
+

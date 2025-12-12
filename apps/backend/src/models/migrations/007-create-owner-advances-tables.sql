@@ -70,3 +70,4 @@ COMMENT ON COLUMN owner_advances.auto_deduct IS 'Whether to automatically deduct
 COMMENT ON TABLE owner_advance_settlements IS 'Tracks settlements (partial or full) of owner advances';
 COMMENT ON COLUMN owner_advance_settlements.settlement_type IS 'auto (deducted during rent collection) or manual (settled outside the system)';
 
+

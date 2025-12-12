@@ -171,7 +171,7 @@ export default function CollectorsPage() {
     return (
       <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
           {/* Top Header - Enhanced */}
-          <div className="sticky top-0 z-40 bg-gradient-to-r from-gray-900/98 via-gray-800/98 to-gray-900/98 backdrop-blur-xl border-b border-gray-700/50 ios-safe-area shadow-xl">
+          <div className="sticky top-0 z-30 bg-gradient-to-r from-gray-900/98 via-gray-800/98 to-gray-900/98 backdrop-blur-xl border-b border-gray-700/50 ios-safe-area shadow-xl">
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2">

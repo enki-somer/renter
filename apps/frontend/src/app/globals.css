@@ -407,6 +407,161 @@ body {
   }
 }
 
+/* React Day Picker Calendar Styles */
+.rdp {
+  --rdp-cell-size: 36px;
+  --rdp-accent-color: var(--primary);
+  --rdp-background-color: var(--primary);
+  margin: 0;
+}
+
+.rdp-months {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rdp-month {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rdp-month_caption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  padding: 0.5rem 0;
+}
+
+.rdp-caption_label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.rdp-nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.rdp-button_previous,
+.rdp-button_next {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  opacity: 0.7;
+  transition: opacity 0.2s, background-color 0.2s;
+  cursor: pointer;
+  border: none;
+  color: var(--foreground);
+}
+
+.rdp-button_previous:hover,
+.rdp-button_next:hover {
+  opacity: 1;
+  background-color: var(--muted);
+}
+
+.rdp-button_previous {
+  right: 0.25rem;
+}
+
+.rdp-button_next {
+  left: 0.25rem;
+}
+
+.rdp-month_grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rdp-weekdays {
+  display: flex;
+}
+
+.rdp-weekday {
+  width: var(--rdp-cell-size);
+  height: var(--rdp-cell-size);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rdp-week {
+  display: flex;
+  margin-top: 0.5rem;
+}
+
+.rdp-day {
+  width: var(--rdp-cell-size);
+  height: var(--rdp-cell-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0;
+}
+
+.rdp-day_button {
+  width: var(--rdp-cell-size);
+  height: var(--rdp-cell-size);
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  border-radius: 0.5rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--foreground);
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.rdp-day_button:hover:not(:disabled) {
+  background-color: var(--muted);
+}
+
+.rdp-day_button:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(109, 22, 37, 0.3);
+}
+
+.rdp-day_button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.rdp-selected .rdp-day_button {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.rdp-selected .rdp-day_button:hover {
+  background-color: var(--primary);
+}
+
+.rdp-today .rdp-day_button {
+  background-color: var(--muted);
+  font-weight: 600;
+}
+
+.rdp-outside .rdp-day_button {
+  opacity: 0.4;
+}
+
+.rdp-hidden {
+  visibility: hidden;
+}
+
 /* Modern UI Utilities */
 .glass-card {
   background: rgba(255, 255, 255, 0.8);

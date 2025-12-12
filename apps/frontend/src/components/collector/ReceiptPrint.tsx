@@ -123,10 +123,13 @@ export default function ReceiptPrint({
 
   // Check if this is an insurance payment
   const isInsurancePayment = receipt.receipt_data?.payment_type === 'insurance';
+  // Check if this is a pro-rata payment
+  const isProrataPayment = receipt.receipt_data?.payment_type === 'prorata';
   
   const rentAmount = unit.lease?.rent_amount || 0;
   const remainingBalance = calculateRemainingBalance(unit, amount);
-  const isPartialPayment = !isInsurancePayment && amount < rentAmount;
+  // Pro-rata payments are always fully paid, so don't show as partial
+  const isPartialPayment = !isInsurancePayment && !isProrataPayment && amount < rentAmount;
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
@@ -223,8 +226,29 @@ export default function ReceiptPrint({
               </p>
             </div>
             <div className="text-xs text-black space-y-1">
-              {/* Period information - only show for rent payments */}
-              {!isInsurancePayment && receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+              {/* Pro-rata payment details */}
+              {isProrataPayment && receipt.receipt_data?.prorata_days && (
+                <div className="mb-2 p-2 bg-purple-50 border border-purple-200 rounded">
+                  <div className="flex justify-between mb-1">
+                    <span className="font-bold text-purple-700">نوع الدفع:</span>
+                    <span className="font-medium text-purple-700">دخول مبكر</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-xs text-purple-600">عدد الأيام:</span>
+                    <span className="text-xs font-medium text-purple-700">{receipt.receipt_data.prorata_days} يوم</span>
+                  </div>
+                  {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
+                    <div className="flex justify-between mt-1">
+                      <span className="text-xs text-purple-600">الفترة:</span>
+                      <span className="text-xs font-medium text-purple-700">
+                        {getMonthName(receipt.receipt_data.period_month)} {receipt.receipt_data.period_year}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              {/* Period information - only show for rent payments (not pro-rata) */}
+              {!isInsurancePayment && !isProrataPayment && receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                 <div className="flex justify-between">
                   <span className="font-bold">الفترة:</span>
                   <span className="font-medium">
@@ -232,8 +256,8 @@ export default function ReceiptPrint({
                   </span>
                 </div>
               )}
-              {/* Rent amount - only show for rent payments */}
-              {!isInsurancePayment && unit.lease && (
+              {/* Rent amount - only show for rent payments (not pro-rata) */}
+              {!isInsurancePayment && !isProrataPayment && unit.lease && (
                 <div className="flex justify-between">
                   <span>مبلغ الإيجار:</span>
                   <span className="font-medium">{formatCurrency(rentAmount)} د.ع</span>
@@ -249,7 +273,7 @@ export default function ReceiptPrint({
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
                   <span className="font-bold">
-                    {isInsurancePayment ? 'المبلغ المحصل (تأمين):' : 'المبلغ المحصل:'}
+                    {isInsurancePayment ? 'المبلغ المحصل (تأمين):' : isProrataPayment ? 'المبلغ المحصل (دخول مبكر):' : 'المبلغ المحصل:'}
                   </span>
                   <span className="text-base font-bold text-black">{formatCurrency(amount)} د.ع</span>
                 </div>
@@ -257,6 +281,7 @@ export default function ReceiptPrint({
                   <span className="font-medium">
                     فقط {numberToArabicWords(Math.floor(amount))} دينار عراقي لا غير
                     {isInsurancePayment && ' (تأمين)'}
+                    {isProrataPayment && ' (دخول مبكر)'}
                   </span>
                 </div>
               </div>

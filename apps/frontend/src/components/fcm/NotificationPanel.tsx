@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import axios from 'axios';
 import { formatDistanceToNow } from 'date-fns';
@@ -34,15 +35,26 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(false);
   const [platform, setPlatform] = useState<'ios' | 'android' | 'web'>('web');
+  const [mounted, setMounted] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
-  // Detect platform
+  // Detect platform, mobile, and mount state
   useEffect(() => {
+    setMounted(true);
     const userAgent = navigator.userAgent.toLowerCase();
     if (/iphone|ipad|ipod/.test(userAgent)) {
       setPlatform('ios');
     } else if (/android/.test(userAgent)) {
       setPlatform('android');
     }
+    
+    // Check if mobile viewport
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
   // Fetch notifications
@@ -200,6 +212,8 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
         return { label: 'إيجار', color: 'bg-blue-500/90' };
+      case 'prorata_collected':
+        return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
       case 'insurance_collected':
         return { label: 'تحصيل تأمين', color: 'bg-teal-500/90' };
       case 'insurance_deposited':
@@ -224,10 +238,19 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       // Use backend formatted message directly
       if (data.unit_number && data.building_name) {
         const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
-        return `تم تحصيل إيجار الشقة ${data.unit_number} في "${data.building_name}" بقيمة ${formattedAmount} دينار`;
+        return `تم تحصيل إيجار الشقة ${data.unit_number} في البناية ${data.building_name} بقيمة ${formattedAmount} دينار`;
       }
       // Fallback to old format if data is missing
       parts.push('تم تحصيل إيجار');
+    } else if (notification.type === 'prorata_collected') {
+      // Pro-rata (early move-in) payment collection
+      // Use backend formatted message directly
+      if (data.unit_number && data.building_name && data.prorata_days) {
+        const formattedAmount = data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : '';
+        return `تم تحصيل دخول مبكر للشقة ${data.unit_number} في  بناية ${data.building_name} بقيمة ${formattedAmount} دينار (${data.prorata_days} يوم)`;
+      }
+      // Fallback to notification body_ar if data is missing
+      return notification.body_ar || 'تم تحصيل دخول مبكر';
     } else if (notification.type === 'insurance_collected') {
       // Insurance collection from renter by collector
       if (data.renter_name) {
@@ -355,18 +378,18 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }
@@ -376,34 +399,21 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
 
   if (!user) return null;
 
-  return (
-    <div className="relative">
-      {/* Bell Icon with Badge */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-        aria-label="الإشعارات"
+  const panelContent = (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-[100]"
+        onClick={() => setIsOpen(false)}
+      />
+
+      {/* Panel - iOS Native Style */}
+      <div 
+        className="fixed inset-4 md:inset-auto md:absolute md:left-auto md:right-0 md:top-auto md:mt-2 md:w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-[110] overflow-hidden flex flex-col"
+        style={{
+          animation: 'slideInWithBounce 0.3s ease-out'
+        }}
       >
-        <Bell className="w-6 h-6 text-gray-700 dark:text-gray-300" />
-        <NotificationBadge count={unreadCount} platform={platform} />
-      </button>
-
-      {/* Dropdown Panel */}
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
-
-          {/* Panel - iOS Native Style */}
-          <div 
-            className="fixed md:absolute left-4 right-4 md:left-0 md:right-auto top-16 md:top-auto md:mt-2 md:w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-50 overflow-hidden"
-            style={{
-              animation: 'slideInWithBounce 0.3s ease-out'
-            }}
-          >
             <style jsx>{`
               @keyframes slideInWithBounce {
                 0% {
@@ -422,7 +432,7 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
             `}</style>
             
             {/* Header */}
-            <div className="px-4 py-3 border-b border-gray-200/50 dark:border-gray-700/50">
+            <div className="flex-shrink-0 px-4 py-3 border-b border-gray-200/50 dark:border-gray-700/50">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-[17px] font-semibold text-gray-900 dark:text-white" style={{ letterSpacing: '-0.3px' }}>
                   الإشعارات
@@ -480,7 +490,7 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
             </div>
 
             {/* Notifications List - iOS Native Style */}
-            <div className="max-h-[calc(100vh-200px)] md:max-h-[500px] overflow-y-auto">
+            <div className="flex-1 overflow-y-auto md:max-h-[500px]">
               {loading ? (
                 <div className="p-8 text-center text-gray-500">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
@@ -586,8 +596,31 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
             </div>
           </div>
         </>
+  );
+
+  return (
+    <>
+      <div className="relative">
+        {/* Bell Icon with Badge */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          aria-label="الإشعارات"
+        >
+          <Bell className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+          <NotificationBadge count={unreadCount} platform={platform} />
+        </button>
+        
+        {/* Render inline for desktop */}
+        {!isMobile && isOpen && panelContent}
+      </div>
+      
+      {/* Render panel in portal for mobile only */}
+      {mounted && isMobile && isOpen && typeof window !== 'undefined' && createPortal(
+        panelContent,
+        document.body
       )}
-    </div>
+    </>
   );
 }
 
