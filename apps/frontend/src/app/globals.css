@@ -763,6 +763,44 @@ body {
   }
 }
 
+/* Tablet optimizations (768px - 1024px) */
+@media (min-width: 768px) and (max-width: 1024px) {
+  /* Ensure login page and cards scale properly on tablets */
+  .login-container {
+    padding: 2rem;
+  }
+  
+  /* Tablet-friendly card sizing */
+  .tablet-card {
+    max-width: 32rem;
+  }
+  
+  /* Ensure proper spacing on tablets */
+  .tablet-spacing {
+    padding: 1.5rem;
+  }
+  
+  /* Tablet-optimized form inputs */
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* Prevents zoom on focus */
+    min-height: 44px; /* Touch-friendly */
+  }
+  
+  /* Tablet button sizing */
+  button,
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  /* Ensure proper scaling for tablet viewports */
+  body {
+    font-size: 16px;
+  }
+}
+
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {
   .hover-lift,

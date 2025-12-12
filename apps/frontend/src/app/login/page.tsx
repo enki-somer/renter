@@ -49,13 +49,13 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4"
+      className="min-h-screen flex items-center justify-center p-4 md:p-8 lg:p-12"
       dir="rtl"
       style={{
         background: 'linear-gradient(135deg, #0F0F23 0%, #1A1A2E 50%, #16213E 100%)',
       }}
     >
-      <Card className="w-full max-w-md shadow-2xl">
+      <Card className="w-full max-w-md md:max-w-lg lg:max-w-xl shadow-2xl">
         <CardHeader className="text-center space-y-4">
           <div className="mx-auto mb-4">
             <div className="w-20 h-20 bg-gradient-to-br from-primary to-primary/70 rounded-full flex items-center justify-center shadow-lg">
