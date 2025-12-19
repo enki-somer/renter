@@ -28,6 +28,13 @@ interface Receipt {
   payment_type?: string;
   payment_type_ar?: string;
   is_insurance?: boolean;
+  receipt_data?: {
+    rent_amount?: number;
+    services_fee?: number;
+    total_amount?: number;
+    rent_amount_for_period?: number;
+    total_due_for_period?: number;
+  };
 }
 
 export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId }: MobileOwnerReceiptsTabProps) {
@@ -210,6 +217,18 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
                               <span className="text-xs px-2 py-1 bg-purple-500/20 text-purple-400 rounded font-semibold">
                                 دخول مبكر
                               </span>
+                            </div>
+                          )}
+                          {!receipt.is_insurance && receipt.payment_type !== 'prorata' && receipt.receipt_data?.rent_amount !== undefined && (
+                            <div className="flex items-center gap-2 text-sm mt-1">
+                              <span className="text-gray-400">الإيجار:</span>
+                              <span className="text-gray-300">{formatCurrency(receipt.receipt_data.rent_amount)} د.ع</span>
+                            </div>
+                          )}
+                          {!receipt.is_insurance && receipt.payment_type !== 'prorata' && receipt.receipt_data?.services_fee !== undefined && receipt.receipt_data.services_fee > 0 && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <span className="text-gray-400">رسوم الخدمات:</span>
+                              <span className="text-gray-300">{formatCurrency(receipt.receipt_data.services_fee)} د.ع</span>
                             </div>
                           )}
                         </div>

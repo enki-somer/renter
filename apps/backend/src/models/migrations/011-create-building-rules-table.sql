@@ -29,3 +29,6 @@ CREATE INDEX IF NOT EXISTS idx_building_rules_section ON building_rules(section)
 -- Add comment to table
 COMMENT ON TABLE building_rules IS 'Stores building rules, procedures, penalties, and payment policies per building';
 
+
+
+

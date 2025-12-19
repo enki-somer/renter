@@ -127,6 +127,20 @@ export default function CollectionConfirmationDialog({
     return calculateRentAmountForPeriod(unit.lease, month, year);
   }, [unit.lease, month, year]);
 
+  // Calculate rent amount and services_fee
+  const rentAmount = useMemo(() => {
+    if (!unit.lease) return 0;
+    if (currentPeriodPromo) {
+      return currentPeriodPromo.amount;
+    }
+    return unit.lease.rent_amount || 0;
+  }, [unit.lease, currentPeriodPromo]);
+
+  const servicesFee = useMemo(() => {
+    if (!unit.lease) return 0;
+    return unit.lease.services_fee || 0;
+  }, [unit.lease]);
+
   if (showReceipt && receiptData) {
     return (
       <ReceiptPrint
@@ -206,10 +220,22 @@ export default function CollectionConfirmationDialog({
                 <span className="mr-2 font-medium">{unit.renter?.phone || '-'}</span>
               </div>
               <div>
-                <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
+                <span className="text-gray-600">مبلغ الإيجار:</span>
                 <span className="mr-2 font-medium">
-                  {formatCurrency(unit.lease?.regular_rent_amount ?? unit.lease?.rent_amount)} دينار
+                  {formatCurrency(rentAmount)} دينار
                 </span>
+                {servicesFee > 0 && (
+                  <div className="mt-1">
+                    <span className="text-xs text-gray-600">
+                      + رسوم الخدمات: {formatCurrency(servicesFee)} دينار
+                    </span>
+                  </div>
+                )}
+                <div className="mt-1">
+                  <span className="text-sm font-semibold text-primary">
+                    الإجمالي: {formatCurrency(rentAmount + servicesFee)} دينار
+                  </span>
+                </div>
                 {currentPeriodPromo?.isPromotional && (
                   <div className="mt-1 flex items-center gap-1 text-xs">
                     <Tag className="w-3 h-3 text-purple-600" />

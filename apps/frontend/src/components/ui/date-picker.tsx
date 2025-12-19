@@ -82,7 +82,14 @@ export function DatePicker({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start" sideOffset={8}>
+      <PopoverContent 
+        className="w-[360px] p-0" 
+        align="start" 
+        side="bottom"
+        sideOffset={8}
+        collisionPadding={16}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <Calendar
           mode="single"
           selected={selectedDate}

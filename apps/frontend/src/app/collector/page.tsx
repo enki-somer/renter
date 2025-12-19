@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
-import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle, ChevronDown, ChevronUp, Phone, X, Home, User, Building2, ArrowRight } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Package, Search, Filter, Calendar, LogOut, Receipt, Upload, AlertCircle, ChevronDown, ChevronUp, Phone, X, Home, User, Building2, ArrowRight, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import CollectionModal from '@/components/collector/CollectionModal';
 import { useAuth } from '@/hooks/useAuth';
@@ -21,6 +21,8 @@ import ExpenseList from '@/components/collector/ExpenseList';
 import ReceiptPrint from '@/components/collector/ReceiptPrint';
 import { useSocket } from '@/hooks/useSocket';
 import NotificationPanel from '@/components/fcm/NotificationPanel';
+import TenantsPortalTab from '@/components/collector/TenantsPortalTab';
+import CollectorBillsTab from '@/components/collector/CollectorBillsTab';
 
 const formatCurrency = (amount: number | undefined): string => {
   if (amount === undefined || amount === null) return '0';
@@ -133,7 +135,7 @@ export default function CollectorCollectionPage() {
   const [selectedLeaseForReceipts, setSelectedLeaseForReceipts] = useState<{ leaseId: string; unitNumber: string; renterName?: string; buildingName?: string; rentAmount?: number } | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<{ receipt: PaymentReceipt; unit: UnitWithRenter } | null>(null);
   const [showExpenseUpload, setShowExpenseUpload] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'payments' | 'expenses'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'payments' | 'expenses' | 'tenants-portal' | 'bills'>('dashboard');
 
   // Read tab from URL query parameter (client-side only)
   useEffect(() => {
@@ -141,7 +143,7 @@ export default function CollectorCollectionPage() {
     
     const urlParams = new URLSearchParams(window.location.search);
     const tab = urlParams.get('tab');
-    if (tab === 'expenses' || tab === 'payments' || tab === 'dashboard') {
+    if (tab === 'expenses' || tab === 'payments' || tab === 'dashboard' || tab === 'tenants-portal' || tab === 'bills') {
       setActiveTab(tab);
     }
   }, []);
@@ -282,10 +284,12 @@ export default function CollectorCollectionPage() {
         building.paidAdvanceCount++;
       }
 
-      // Calculate expected and collected amounts
-      building.totalExpected += unit.lease.rent_amount || 0;
+      // Calculate expected and collected amounts (including services_fee)
+      const servicesFee = unit.lease.services_fee || 0;
+      const totalAmount = (unit.lease.rent_amount || 0) + servicesFee;
+      building.totalExpected += totalAmount;
       if (unit.payment_status === 'paid' || unit.payment_status === 'paid_advance') {
-        building.totalCollected += unit.lease.rent_amount || 0;
+        building.totalCollected += totalAmount;
       } else if (unit.payment_status === 'partial' && unit.payment_details) {
         building.totalCollected += unit.payment_details.paid_amount || 0;
       }
@@ -609,6 +613,17 @@ export default function CollectorCollectionPage() {
                       <Receipt className="w-5 h-5 ml-2" />
                       عرض المصروفات
                     </Button>
+                    <Button
+                      onClick={() => {
+                        setActiveTab('bills');
+                        setSelectedBuildingId(null);
+                      }}
+                      variant="outline"
+                      className="w-full border-gray-600 text-white hover:bg-gray-700/50 h-12 text-base font-semibold touch-target"
+                    >
+                      <FileText className="w-5 h-5 ml-2" />
+                      فواتير الخدمات
+                    </Button>
                   </div>
 
                   {/* Building Cards */}
@@ -791,7 +806,21 @@ export default function CollectorCollectionPage() {
                                 {unit.lease && (
                                   <div className="flex items-center justify-between mt-3">
                                     <div>
-                                      <p className="text-lg font-bold text-white">{formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span></p>
+                                      <div>
+                                        <p className="text-lg font-bold text-white">
+                                          {formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span>
+                                        </p>
+                                        {unit.lease.services_fee && unit.lease.services_fee > 0 && (
+                                          <p className="text-sm text-gray-300">
+                                            + رسوم الخدمات: {formatCurrency(unit.lease.services_fee)} د.ع
+                                          </p>
+                                        )}
+                                        {(unit.lease.services_fee && unit.lease.services_fee > 0) && (
+                                          <p className="text-base font-semibold text-primary mt-0.5">
+                                            الإجمالي: {formatCurrency((unit.lease.rent_amount || 0) + (unit.lease.services_fee || 0))} د.ع
+                                          </p>
+                                        )}
+                                      </div>
                                       {unit.payment_status === 'partial' && unit.payment_details && (
                                         <div className="mt-1 space-y-0.5 text-xs">
                                           <p className="text-yellow-400">
@@ -1016,7 +1045,21 @@ export default function CollectorCollectionPage() {
                             {unit.lease && (
                               <div className="flex items-center justify-between mt-3">
                                 <div>
-                                  <p className="text-lg font-bold text-white">{formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span></p>
+                                  <div>
+                                    <p className="text-lg font-bold text-white">
+                                      {formatCurrency(unit.lease.rent_amount)} <span className="text-sm text-gray-400 font-normal">د.ع</span>
+                                    </p>
+                                    {unit.lease.services_fee && unit.lease.services_fee > 0 && (
+                                      <p className="text-sm text-gray-300">
+                                        + رسوم الخدمات: {formatCurrency(unit.lease.services_fee)} د.ع
+                                      </p>
+                                    )}
+                                    {(unit.lease.services_fee && unit.lease.services_fee > 0) && (
+                                      <p className="text-base font-semibold text-primary mt-0.5">
+                                        الإجمالي: {formatCurrency((unit.lease.rent_amount || 0) + (unit.lease.services_fee || 0))} د.ع
+                                      </p>
+                                    )}
+                                  </div>
                                   {unit.payment_status === 'partial' && unit.payment_details && (
                                     <div className="mt-1 space-y-0.5 text-xs">
                                       <p className="text-yellow-400">
@@ -1081,6 +1124,18 @@ export default function CollectorCollectionPage() {
           {activeTab === 'expenses' && (
             <div className="pb-4">
               <ExpenseList onUploadClick={() => setShowExpenseUpload(true)} />
+            </div>
+          )}
+
+          {activeTab === 'tenants-portal' && (
+            <div className="pb-4">
+              <TenantsPortalTab />
+            </div>
+          )}
+
+          {activeTab === 'bills' && (
+            <div className="pb-4">
+              <CollectorBillsTab collectorId={user?.id || ''} />
             </div>
           )}
         </div>
@@ -1300,6 +1355,142 @@ export default function CollectorCollectionPage() {
                   المصروفات
                 </span>
                 {activeTab === 'expenses' && (
+                  <div 
+                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    style={{
+                      width: '32px',
+                      height: '4px',
+                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                    }}
+                  />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('bills');
+                  setSelectedBuildingId(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
+                  activeTab === 'bills'
+                    ? 'text-blue-500'
+                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
+                }`}
+                style={{
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {activeTab === 'bills' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 60%)',
+                      borderRadius: '1rem',
+                    }}
+                  />
+                )}
+                <div 
+                  className={`relative transition-all duration-300 ${
+                    activeTab === 'bills' 
+                      ? 'text-blue-500 scale-110' 
+                      : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <FileText className="w-6 h-6 md:w-7 md:h-7" />
+                  {activeTab === 'bills' && (
+                    <div 
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        filter: 'blur(8px)',
+                        transform: 'scale(1.5)',
+                        zIndex: -1
+                      }}
+                    />
+                  )}
+                </div>
+                <span 
+                  className={`text-xs md:text-sm font-medium transition-all duration-300 relative z-10 ${
+                    activeTab === 'bills' ? 'text-white font-semibold' : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  الفواتير
+                </span>
+                {activeTab === 'bills' && (
+                  <div 
+                    className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
+                    style={{
+                      width: '32px',
+                      height: '4px',
+                      background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.8) 0%, rgba(59, 130, 246, 1) 50%, rgba(59, 130, 246, 0.8) 100%)',
+                      boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                    }}
+                  />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('tenants-portal');
+                  setSelectedBuildingId(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
+                  activeTab === 'tenants-portal'
+                    ? 'text-blue-500'
+                    : 'text-gray-300/70 hover:text-gray-200 active:scale-95'
+                }`}
+                style={{
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
+              >
+                {activeTab === 'tenants-portal' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 60%)',
+                      borderRadius: '1rem',
+                    }}
+                  />
+                )}
+                <div 
+                  className={`relative transition-all duration-300 ${
+                    activeTab === 'tenants-portal' 
+                      ? 'text-blue-500 scale-110' 
+                      : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <User className="w-6 h-6 md:w-7 md:h-7" />
+                  {activeTab === 'tenants-portal' && (
+                    <div 
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%)',
+                        filter: 'blur(8px)',
+                        transform: 'scale(1.5)',
+                        zIndex: -1
+                      }}
+                    />
+                  )}
+                </div>
+                <span 
+                  className={`text-xs md:text-sm font-medium transition-all duration-300 relative z-10 ${
+                    activeTab === 'tenants-portal' ? 'text-white font-semibold' : 'text-gray-300/70'
+                  }`}
+                  style={{
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  بوابة المستأجرين
+                </span>
+                {activeTab === 'tenants-portal' && (
                   <div 
                     className="absolute bottom-1 left-1/2 transform -translate-x-1/2 rounded-full"
                     style={{

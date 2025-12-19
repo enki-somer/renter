@@ -31,10 +31,16 @@ export default function AdminCollectionModal({
   const now = new Date();
   const [startMonth, setStartMonth] = useState<number>(now.getMonth() + 1);
   const [startYear, setStartYear] = useState<number>(now.getFullYear());
+  
+  // Calculate rent amount and services_fee
+  const rentAmount = Number(lease.rent_amount) || 0;
+  const servicesFee = lease.services_fee ? Number(lease.services_fee) : 0;
+  const totalAmount = rentAmount + servicesFee;
+  
   const [amount, setAmount] = useState<string>(
     isInsuranceCollection 
       ? (lease.insurance_amount?.toString() || '0')
-      : (lease.rent_amount?.toString() || '0')
+      : totalAmount.toString()
   );
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'check'>('cash');
   const [notes, setNotes] = useState('');
@@ -43,7 +49,7 @@ export default function AdminCollectionModal({
   // Calculate base amount
   const baseAmount = isInsuranceCollection 
     ? (Number(lease.insurance_amount) || 0)
-    : (Number(lease.rent_amount) || 0);
+    : totalAmount;
 
   const amountNum = parseFloat(amount) || 0;
 
@@ -129,11 +135,31 @@ export default function AdminCollectionModal({
               </div>
               <div>
                 <span className="text-gray-600">
-                  {isInsuranceCollection ? 'مبلغ التأمين:' : 'مبلغ الإيجار الأساسي:'}
+                  {isInsuranceCollection ? 'مبلغ التأمين:' : 'مبلغ الإيجار:'}
                 </span>
-                <span className="mr-2 font-medium text-primary">
-                  {formatCurrency(baseAmount)} دينار
-                </span>
+                {isInsuranceCollection ? (
+                  <span className="mr-2 font-medium text-primary">
+                    {formatCurrency(baseAmount)} دينار
+                  </span>
+                ) : (
+                  <>
+                    <span className="mr-2 font-medium text-primary">
+                      {formatCurrency(rentAmount)} دينار
+                    </span>
+                    {servicesFee > 0 && (
+                      <div className="mt-1">
+                        <span className="text-xs text-gray-600">
+                          + رسوم الخدمات: {formatCurrency(servicesFee)} دينار
+                        </span>
+                      </div>
+                    )}
+                    <div className="mt-1">
+                      <span className="text-sm font-semibold text-primary">
+                        الإجمالي: {formatCurrency(totalAmount)} دينار
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -151,7 +177,17 @@ export default function AdminCollectionModal({
               dir="rtl"
             />
             <div className="text-xs text-gray-500 mt-1">
-              <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+              {isInsuranceCollection ? (
+                <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+              ) : (
+                <>
+                  <p>الإيجار: {formatCurrency(rentAmount)} دينار</p>
+                  {servicesFee > 0 && (
+                    <p>رسوم الخدمات: {formatCurrency(servicesFee)} دينار</p>
+                  )}
+                  <p className="font-semibold text-primary">الإجمالي: {formatCurrency(totalAmount)} دينار</p>
+                </>
+              )}
             </div>
           </div>
 

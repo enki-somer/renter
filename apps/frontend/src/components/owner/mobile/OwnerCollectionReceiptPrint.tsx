@@ -23,6 +23,9 @@ interface Receipt {
     payment_type_ar?: string;
     prorata_days?: number;
     notes?: string;
+    rent_amount?: number;
+    services_fee?: number;
+    total_amount?: number;
   };
 }
 
@@ -245,6 +248,27 @@ export default function OwnerCollectionReceiptPrint({
                   <span className="font-bold">مبلغ التأمين:</span>
                   <span className="font-medium">{formatCurrency(receipt.amount)} د.ع</span>
                 </div>
+              )}
+              {/* Rent amount and services_fee breakdown - only show for rent payments (not pro-rata, not insurance) */}
+              {receipt.receipt_data?.payment_type !== 'prorata' && receipt.receipt_data?.payment_type !== 'insurance' && (
+                <>
+                  {receipt.receipt_data?.rent_amount !== undefined && (
+                    <div className="flex justify-between">
+                      <span>مبلغ الإيجار:</span>
+                      <span className="font-medium">
+                        {formatCurrency(receipt.receipt_data.rent_amount)} د.ع
+                      </span>
+                    </div>
+                  )}
+                  {receipt.receipt_data?.services_fee !== undefined && receipt.receipt_data.services_fee > 0 && (
+                    <div className="flex justify-between">
+                      <span>رسوم الخدمات:</span>
+                      <span className="font-medium">
+                        {formatCurrency(receipt.receipt_data.services_fee)} د.ع
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">

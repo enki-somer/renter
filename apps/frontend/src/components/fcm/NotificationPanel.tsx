@@ -228,6 +228,18 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'سلفة', color: 'bg-indigo-500/90' };
       case 'rent_reminder':
         return { label: 'تذكير إيجار', color: 'bg-amber-500/90' };
+      case 'lease_expiring_soon':
+        return { label: 'انتهاء عقد', color: 'bg-orange-500/90' };
+      case 'complaint_created':
+        return { label: 'شكوى', color: 'bg-red-500/90' };
+      case 'complaint_resolved':
+        return { label: 'تم حل الشكوى', color: 'bg-green-500/90' };
+      case 'utility_bill_uploaded':
+        return { label: 'فاتورة خدمات', color: 'bg-blue-500/90' };
+      case 'utility_bill_updated':
+        return { label: 'تحديث فاتورة', color: 'bg-indigo-500/90' };
+      case 'bill_acknowledged':
+        return { label: 'تأكيد فاتورة', color: 'bg-green-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -332,6 +344,40 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       }
       
       return message;
+    } else if (notification.type === 'lease_expiring_soon') {
+      // Lease expiration notification - format with tenant name, unit, building, and days remaining
+      parts.push('عقد إيجار المستأجر');
+      
+      // Add tenant name
+      if (data.renter_name) {
+        parts.push(data.renter_name);
+      }
+      
+      // Add unit number
+      if (data.unit_number) {
+        parts.push(`في الشقة ${data.unit_number}`);
+      }
+      
+      // Add building name
+      if (data.building_name_ar) {
+        parts.push(`(${data.building_name_ar})`);
+      }
+      
+      // Add days remaining
+      if (data.days_remaining) {
+        const days = parseInt(data.days_remaining);
+        if (days === 0) {
+          parts.push('ينتهي اليوم');
+        } else if (days === 1) {
+          parts.push('سينتهي غداً');
+        } else {
+          parts.push(`سينتهي خلال ${days} أيام`);
+        }
+      } else {
+        parts.push('سينتهي قريباً');
+      }
+      
+      return parts.join(' ');
     } else if (notification.type === 'insurance_deposited') {
       // Insurance deposit to owner by admin
       const isDepositOwner = data.owner_id && user?.id && data.owner_id === user.id;
@@ -389,6 +435,33 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     } else if (notification.type === 'advance_loan') {
       // Use backend formatted message directly (already properly formatted)
       return notification.body_ar;
+    } else if (notification.type === 'complaint_created') {
+      // Complaint created notification - for collectors
+      // Format: "شكوى جديدة من [tenant_name] - [building_name] - [unit_number]"
+      parts.push(' شكوى جديدة من المستأجر'); 
+      
+      // Add tenant name
+      if (data.tenant_name) {
+        parts.push(data.tenant_name);
+      }
+      
+      // Add unit number
+      if (data.unit_number) {
+        parts.push(`- الشقة ${data.unit_number}`);
+      }
+      
+      // Add building name
+      if (data.building_name) {
+        parts.push(`- ${data.building_name}`);
+      }
+      
+    
+      
+      return parts.join(' ');
+    } else if (notification.type === 'complaint_resolved') {
+      // Complaint resolved notification - for tenants
+      // Use backend formatted message directly (already properly formatted)
+      return notification.body_ar;
     } else if (notification.type === 'advance_settled') {
       // For owner notifications, use body_ar directly from backend (already properly formatted)
       // For admin notifications, format it
@@ -432,20 +505,119 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       }
       
       return parts.join(' ');
+    } else if (notification.type === 'utility_bill_uploaded') {
+      // Utility bill uploaded notification - for tenants
+      // Use backend formatted message directly (already properly formatted)
+      if (isTenant) {
+        return notification.body_ar;
+      }
+      
+      // For collectors/admins (if they receive this somehow)
+      parts.push('تم رفع فاتورة خدمات');
+      
+      // Add unit if exists
+      if (data.unit_number) {
+        parts.push(`للشقة ${data.unit_number}`);
+      }
+      
+      // Add building if exists
+      if (data.building_name_ar) {
+        parts.push(`في ${data.building_name_ar}`);
+      }
+      
+      // Add amount if exists
+      if (data.amount) {
+        const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+        parts.push(`بقيمة ${formattedAmount} دينار`);
+      }
+      
+      // Add bill type
+      if (data.bill_type) {
+        const billTypeText = data.bill_type === 'electric' ? 'كهرباء' : data.bill_type === 'water' ? 'مياه' : 'مشتركة';
+        parts.push(`(${billTypeText})`);
+      }
+      
+      return parts.join(' ');
+    } else if (notification.type === 'utility_bill_updated') {
+      // Utility bill updated notification - for tenants
+      // Use backend formatted message directly (already properly formatted)
+      if (isTenant) {
+        return notification.body_ar;
+      }
+      
+      // For collectors/admins (if they receive this somehow)
+      parts.push('تم تحديث فاتورة خدمات');
+      
+      // Add unit if exists
+      if (data.unit_number) {
+        parts.push(`للشقة ${data.unit_number}`);
+      }
+      
+      // Add building if exists
+      if (data.building_name_ar) {
+        parts.push(`في ${data.building_name_ar}`);
+      }
+      
+      // Add amount if exists
+      if (data.amount) {
+        const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
+        parts.push(`بقيمة ${formattedAmount} دينار`);
+      }
+      
+      // Add bill type
+      if (data.bill_type) {
+        const billTypeText = data.bill_type === 'electric' ? 'كهرباء' : data.bill_type === 'water' ? 'مياه' : 'مشتركة';
+        parts.push(`(${billTypeText})`);
+      }
+      
+      return parts.join(' ');
+    } else if (notification.type === 'bill_acknowledged') {
+      // Bill acknowledged notification - for collectors
+      // Use backend formatted message directly (already properly formatted)
+      if (user?.role === 'collector') {
+        return notification.body_ar;
+      }
+      
+      // For other roles (if they receive this somehow)
+      parts.push('تم تأكيد فاتورة خدمات');
+      
+      // Add tenant name if exists
+      if (data.tenant_name) {
+        parts.push(`من المستأجر ${data.tenant_name}`);
+      }
+      
+      // Add unit if exists
+      if (data.unit_number) {
+        parts.push(`الشقة ${data.unit_number}`);
+      }
+      
+      // Add building if exists
+      if (data.building_name_ar) {
+        parts.push(`في ${data.building_name_ar}`);
+      }
+      
+      // Add tenant response if exists
+      if (data.tenant_response_ar) {
+        parts.push(`- التعليق: ${data.tenant_response_ar}`);
+      } else if (data.tenant_response) {
+        parts.push(`- Comment: ${data.tenant_response}`);
+      }
+      
+      return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, lease_expiring_soon, complaint_created, complaint_resolved, utility_bill_uploaded, utility_bill_updated, and bill_acknowledged as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && notification.type !== 'complaint_created' && notification.type !== 'complaint_resolved' && notification.type !== 'utility_bill_uploaded' && notification.type !== 'utility_bill_updated' && notification.type !== 'bill_acknowledged' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, lease_expiring_soon, complaint_created, complaint_resolved, utility_bill_uploaded, utility_bill_updated, and bill_acknowledged as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && notification.type !== 'complaint_created' && notification.type !== 'complaint_resolved' && notification.type !== 'utility_bill_uploaded' && notification.type !== 'utility_bill_updated' && notification.type !== 'bill_acknowledged' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, and advance_loan as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, lease_expiring_soon, complaint_created, complaint_resolved, utility_bill_uploaded, utility_bill_updated, and bill_acknowledged as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && notification.type !== 'complaint_created' && notification.type !== 'complaint_resolved' && notification.type !== 'utility_bill_uploaded' && notification.type !== 'utility_bill_updated' && notification.type !== 'bill_acknowledged' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }

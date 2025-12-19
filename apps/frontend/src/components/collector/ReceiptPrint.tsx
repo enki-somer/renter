@@ -258,12 +258,24 @@ export default function ReceiptPrint({
                   </span>
                 </div>
               )}
-              {/* Rent amount - only show for rent payments (not pro-rata) */}
+              {/* Rent amount and services_fee breakdown - only show for rent payments (not pro-rata) */}
               {!isInsurancePayment && !isProrataPayment && unit.lease && (
-                <div className="flex justify-between">
-                  <span>مبلغ الإيجار:</span>
-                  <span className="font-medium">{formatCurrency(rentAmount)} د.ع</span>
-                </div>
+                <>
+                  <div className="flex justify-between">
+                    <span>مبلغ الإيجار:</span>
+                    <span className="font-medium">
+                      {formatCurrency(receipt.receipt_data?.rent_amount ?? rentAmount)} د.ع
+                    </span>
+                  </div>
+                  {receipt.receipt_data?.services_fee && receipt.receipt_data.services_fee > 0 && (
+                    <div className="flex justify-between">
+                      <span>رسوم الخدمات:</span>
+                      <span className="font-medium">
+                        {formatCurrency(receipt.receipt_data.services_fee)} د.ع
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
               {/* Insurance amount - only show for insurance payments */}
               {isInsurancePayment && (

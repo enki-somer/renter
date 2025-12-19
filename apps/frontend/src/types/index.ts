@@ -228,6 +228,7 @@ export interface Renter {
     status_ar: string;
     insurance_amount?: number;
     has_unpaid_insurance?: boolean;
+    lease_ending_soon?: boolean;
     unit: {
       unit_number: string;
       unit_display_name?: string;
@@ -250,6 +251,7 @@ export interface Lease {
   rent_type_ar: string;
   security_deposit?: number;
   insurance_amount?: number;
+  services_fee?: number;
   lease_start_date: string;
   lease_end_date?: string;
   payment_day: number;
@@ -450,6 +452,7 @@ export interface CreateLeaseRequest {
   rent_type_ar: string;
   security_deposit?: number;
   insurance_amount?: number;
+  services_fee?: number;
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;
@@ -495,6 +498,7 @@ export interface LeaseFormData {
   rent_type_ar: string;
   security_deposit: number | '';
   insurance_amount: number | '';
+  services_fee: number | '';
   lease_start_date: string;
   lease_end_date: string;
   payment_day: number | '';
@@ -670,6 +674,11 @@ export interface PaymentReceipt {
   receipt_data: {
     lease_id: string;
     amount: number;
+    rent_amount?: number;
+    rent_amount_for_period?: number;
+    services_fee?: number;
+    total_amount?: number;
+    total_due_for_period?: number;
     payment_method: string;
     payment_method_ar: string;
     collector_id: string;
@@ -680,6 +689,10 @@ export interface PaymentReceipt {
     payment_type_ar?: string;
     prorata_days?: number;
     notes?: string;
+    is_promotional?: boolean;
+    promotional_amount?: number;
+    regular_amount?: number;
+    promotion_info?: string;
   };
   issued_date: string;
 }

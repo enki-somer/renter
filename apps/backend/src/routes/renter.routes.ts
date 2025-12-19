@@ -232,6 +232,15 @@ router.post(
       .isNumeric({ no_symbols: false })
       .isFloat({ min: 0 })
       .withMessage('Regular rent amount must be a positive number'),
+    body('services_fee')
+      .optional()
+      .custom((value) => {
+        if (value === null || value === undefined) return true;
+        if (isNaN(value) || parseFloat(value) < 0) {
+          throw new Error('Services fee must be a positive number or null');
+        }
+        return true;
+      }),
   ],
   validateRequest,
   RenterController.createLease
@@ -380,6 +389,15 @@ router.put(
       .isNumeric({ no_symbols: false })
       .isFloat({ min: 0 })
       .withMessage('Regular rent amount must be a positive number'),
+    body('services_fee')
+      .optional()
+      .custom((value) => {
+        if (value === null || value === undefined) return true;
+        if (isNaN(value) || parseFloat(value) < 0) {
+          throw new Error('Services fee must be a positive number or null');
+        }
+        return true;
+      }),
   ],
   validateRequest,
   RenterController.updateLease

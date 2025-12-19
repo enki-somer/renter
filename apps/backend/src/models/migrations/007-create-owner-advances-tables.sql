@@ -73,3 +73,6 @@ COMMENT ON COLUMN owner_advance_settlements.settlement_type IS 'auto (deducted d
 
 
 
+
+
+

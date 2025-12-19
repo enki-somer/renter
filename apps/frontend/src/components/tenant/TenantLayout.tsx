@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Receipt, FileText, User, LogOut, Lock } from 'lucide-react';
+import { Home, Receipt, FileText, User, LogOut, Lock, MessageSquare, FileCheck } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
@@ -34,6 +34,8 @@ export default function TenantLayout({ children }: TenantLayoutProps) {
   const navItems = [
     { href: '/tenant', icon: Home, label: 'الرئيسية' },
     { href: '/tenant/payments', icon: Receipt, label: 'المدفوعات' },
+    { href: '/tenant/bills', icon: FileCheck, label: 'الفواتير' },
+    { href: '/tenant/complaints', icon: MessageSquare, label: 'الشكاوى' },
     { href: '/tenant/rules', icon: FileText, label: 'القواعد' },
     { href: '/tenant/profile', icon: User, label: 'الملف الشخصي' },
   ];

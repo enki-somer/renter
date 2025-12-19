@@ -316,6 +316,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     rent_type_ar: lease?.rent_type_ar || 'شهري',
     security_deposit: lease?.security_deposit || '',
     insurance_amount: lease?.insurance_amount || '',
+    services_fee: lease?.services_fee || '',
     lease_start_date: lease?.lease_start_date ? lease.lease_start_date.split('T')[0] : '',
     lease_end_date: lease?.lease_end_date ? lease.lease_end_date.split('T')[0] : '',
     payment_day: lease?.payment_day || 1,
@@ -571,6 +572,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
       rent_type_ar: formData.rent_type_ar,
       security_deposit: formData.security_deposit ? Number(formData.security_deposit) : undefined,
       insurance_amount: formData.insurance_amount ? Number(formData.insurance_amount) : undefined,
+      services_fee: formData.services_fee ? Number(formData.services_fee) : undefined,
       lease_start_date: formData.lease_start_date,
       lease_end_date: formData.lease_end_date || undefined,
       payment_day: Number(formData.payment_day),
@@ -808,6 +810,16 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                         dir="ltr"
                       />
                     </div>
+                    <div>
+                      <FieldLabel>رسوم الخدمات</FieldLabel>
+                      <FormattedCurrencyInput
+                        value={formData.services_fee}
+                        onChange={(value) => handleInputChange('services_fee', value)}
+                        placeholder="بلا"
+                        disabled={isLoading}
+                        dir="ltr"
+                      />
+                    </div>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -862,6 +874,16 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                         value={formData.insurance_amount}
                         onChange={(value) => handleInputChange('insurance_amount', value)}
                         placeholder="0"
+                        disabled={isLoading}
+                        dir="ltr"
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel>رسوم الخدمات</FieldLabel>
+                      <FormattedCurrencyInput
+                        value={formData.services_fee}
+                        onChange={(value) => handleInputChange('services_fee', value)}
+                        placeholder="بلا"
                         disabled={isLoading}
                         dir="ltr"
                       />

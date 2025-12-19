@@ -20,24 +20,26 @@ function Calendar({
       dir="rtl"
       locale={ar}
       showOutsideDays={showOutsideDays}
-      className={cn('p-3', className)}
+      className={cn('p-4', className)}
       classNames={{
         months: 'flex flex-col sm:flex-row gap-4',
-        month: 'flex flex-col gap-4',
-        month_caption: 'flex justify-center pt-1 relative items-center mb-2',
+        month: 'flex flex-col gap-4 px-2 h-[380px]',
+        month_caption: 'flex justify-center pt-1 relative items-center mb-3 px-14 flex-shrink-0',
         caption_label: 'text-sm font-semibold text-foreground',
         nav: 'flex items-center gap-1',
         button_previous: cn(
-          'absolute right-1 h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100',
-          'hover:bg-muted rounded-lg transition-colors',
-          'flex items-center justify-center'
+          'absolute right-0 h-10 w-10 bg-background/80 backdrop-blur-sm p-0 opacity-90 hover:opacity-100',
+          'hover:bg-muted rounded-lg transition-all duration-200',
+          'flex items-center justify-center z-10 shadow-sm hover:shadow-md',
+          'border border-border/50 hover:border-border'
         ),
         button_next: cn(
-          'absolute left-1 h-8 w-8 bg-transparent p-0 opacity-70 hover:opacity-100',
-          'hover:bg-muted rounded-lg transition-colors',
-          'flex items-center justify-center'
+          'absolute left-0 h-10 w-10 bg-background/80 backdrop-blur-sm p-0 opacity-90 hover:opacity-100',
+          'hover:bg-muted rounded-lg transition-all duration-200',
+          'flex items-center justify-center z-10 shadow-sm hover:shadow-md',
+          'border border-border/50 hover:border-border'
         ),
-        month_grid: 'w-full border-collapse',
+        month_grid: 'w-full border-collapse px-1 flex-1',
         weekdays: 'flex',
         weekday: 'text-muted-foreground rounded-md w-9 font-medium text-[0.8rem] text-center',
         week: 'flex w-full mt-2',
@@ -46,9 +48,10 @@ function Calendar({
           'h-9 w-9 flex items-center justify-center'
         ),
         day_button: cn(
-          'h-9 w-9 p-0 font-normal rounded-lg transition-colors',
-          'hover:bg-muted hover:text-foreground',
-          'focus:outline-none focus:ring-2 focus:ring-primary/50'
+          'h-9 w-9 p-0 font-normal rounded-lg transition-all duration-200',
+          'hover:bg-muted hover:text-foreground hover:scale-105',
+          'focus:outline-none focus:ring-2 focus:ring-primary/50',
+          'active:scale-95'
         ),
         range_start: 'day-range-start',
         range_end: 'day-range-end',
@@ -67,7 +70,7 @@ function Calendar({
       components={{
         Chevron: ({ orientation }) => {
           const Icon = orientation === 'left' ? ChevronLeft : ChevronRight;
-          return <Icon className="h-4 w-4" />;
+          return <Icon className="h-5 w-5" />;
         },
       }}
       {...props}

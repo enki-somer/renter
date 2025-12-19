@@ -76,13 +76,18 @@ export default function CollectionModal({
     return calculateRentAmountForPeriod(unit.lease, month, year);
   }, [unit.lease, month, year]);
 
-  // Calculate base amount (considering promotions and partial payments)
-  const baseAmount = useMemo(() => {
+  // Calculate rent amount (without services_fee)
+  const rentAmount = useMemo(() => {
     if (!unit.lease) return 0;
     
-    // If payment is partial, use remaining balance instead of full amount
+    // If payment is partial, calculate rent portion of remaining balance
     if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
-      return unit.payment_details.balance;
+      // For partial payments, we need to calculate the rent portion
+      // This is a simplified approach - in reality, we'd need to track rent vs services_fee in partial payments
+      const servicesFee = unit.lease.services_fee || 0;
+      const totalDue = (currentPeriodPromo?.amount || unit.lease.rent_amount || 0) + servicesFee;
+      const rentPortion = totalDue > 0 ? (unit.payment_details.balance * (currentPeriodPromo?.amount || unit.lease.rent_amount || 0)) / totalDue : 0;
+      return rentPortion;
     }
     
     // Otherwise use promotional amount or regular rent amount
@@ -91,6 +96,25 @@ export default function CollectionModal({
     }
     return unit.lease.rent_amount || 0;
   }, [unit.lease, unit.payment_status, unit.payment_details, currentPeriodPromo]);
+
+  // Calculate services_fee
+  const servicesFee = useMemo(() => {
+    if (!unit.lease) return 0;
+    return unit.lease.services_fee || 0;
+  }, [unit.lease]);
+
+  // Calculate base amount (rent + services_fee, considering promotions and partial payments)
+  const baseAmount = useMemo(() => {
+    if (!unit.lease) return 0;
+    
+    // If payment is partial, use remaining balance instead of full amount
+    if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
+      return unit.payment_details.balance;
+    }
+    
+    // Otherwise calculate total: rent + services_fee
+    return rentAmount + servicesFee;
+  }, [rentAmount, servicesFee, unit.lease, unit.payment_status, unit.payment_details]);
 
   // Format number with commas for display
   const formatNumberWithCommas = (num: number): string => {
@@ -206,24 +230,40 @@ export default function CollectionModal({
                 <span className="text-gray-600">الهاتف:</span>
                 <span className="mr-2 font-medium">{unit.renter?.phone || '-'}</span>
               </div>
-              <div>
-                <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
-                <span className="mr-2 font-medium text-primary">
-                  {formatCurrency(baseAmount)} دينار
-                </span>
-                {currentPeriodPromo?.isPromotional && (
-                  <div className="mt-1 flex items-center gap-1">
-                    <Tag className="w-3 h-3 text-purple-600" />
-                    <span className="text-xs text-purple-600 font-medium">
-                      ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
-                      {currentPeriodPromo.regularAmount !== currentPeriodPromo.promotionalAmount && (
-                        <span className="text-gray-500 mr-1">
-                          (العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
-                        </span>
-                      )}
+              <div className="md:col-span-2">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">مبلغ الإيجار:</span>
+                    <span className="mr-2 font-medium text-primary">
+                      {formatCurrency(rentAmount)} دينار
                     </span>
                   </div>
-                )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">رسوم الخدمات:</span>
+                    <span className="mr-2 font-medium">
+                      {servicesFee > 0 ? formatCurrency(servicesFee) : 'بلا'} دينار
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-gray-200">
+                    <span className="text-gray-700 font-semibold">الإجمالي:</span>
+                    <span className="mr-2 font-bold text-primary text-lg">
+                      {formatCurrency(baseAmount)} دينار
+                    </span>
+                  </div>
+                  {currentPeriodPromo?.isPromotional && (
+                    <div className="mt-1 flex items-center gap-1">
+                      <Tag className="w-3 h-3 text-purple-600" />
+                      <span className="text-xs text-purple-600 font-medium">
+                        ترويجي: {formatCurrency(currentPeriodPromo.promotionalAmount)} دينار
+                        {currentPeriodPromo.regularAmount !== currentPeriodPromo.promotionalAmount && (
+                          <span className="text-gray-500 mr-1">
+                            (العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
               <div>
                 <span className="text-gray-600">الفترة:</span>
@@ -259,7 +299,9 @@ export default function CollectionModal({
                 </>
               ) : (
                 <>
-                  <p>المبلغ الأساسي: {formatCurrency(baseAmount)} دينار</p>
+                  <p>الإيجار: {formatCurrency(rentAmount)} دينار</p>
+                  <p>رسوم الخدمات: {servicesFee > 0 ? formatCurrency(servicesFee) : 'بلا'} دينار</p>
+                  <p className="font-semibold text-primary">الإجمالي: {formatCurrency(baseAmount)} دينار</p>
                   {currentPeriodPromo?.isPromotional && (
                     <div className="flex items-center gap-1 text-purple-600">
                       <Tag className="w-3 h-3" />

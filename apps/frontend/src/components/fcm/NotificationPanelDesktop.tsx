@@ -264,6 +264,8 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'سلفة', color: 'bg-indigo-500/90' };
       case 'rent_reminder':
         return { label: 'تذكير إيجار', color: 'bg-amber-500/90' };
+      case 'lease_expiring_soon':
+        return { label: 'انتهاء عقد', color: 'bg-orange-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -330,6 +332,40 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       }
       
       return message;
+    } else if (notification.type === 'lease_expiring_soon') {
+      // Lease expiration notification - format with tenant name, unit, building, and days remaining
+      parts.push('عقد إيجار المستأجر');
+      
+      // Add tenant name
+      if (data.renter_name) {
+        parts.push(data.renter_name);
+      }
+      
+      // Add unit number
+      if (data.unit_number) {
+        parts.push(`في الشقة ${data.unit_number}`);
+      }
+      
+      // Add building name
+      if (data.building_name_ar) {
+        parts.push(`(${data.building_name_ar})`);
+      }
+      
+      // Add days remaining
+      if (data.days_remaining) {
+        const days = parseInt(data.days_remaining);
+        if (days === 0) {
+          parts.push('ينتهي اليوم');
+        } else if (days === 1) {
+          parts.push('سينتهي غداً');
+        } else {
+          parts.push(`سينتهي خلال ${days} أيام`);
+        }
+      } else {
+        parts.push('سينتهي قريباً');
+      }
+      
+      return parts.join(' ');
     } else if (notification.type === 'insurance_deposited') {
       // Insurance deposit to owner by admin
       const isDepositOwner = data.owner_id && user?.id && data.owner_id === user.id;
@@ -432,18 +468,18 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       return parts.join(' ');
     }
     
-    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.unit_number) {
+    // Add unit if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, and lease_expiring_soon as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && data.unit_number) {
       parts.push(`الشقة ${data.unit_number}`);
     }
     
-    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.building_name) {
+    // Add building if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, and lease_expiring_soon as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && data.building_name) {
       parts.push(`في ${data.building_name}`);
     }
     
-    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, and rent_reminder as they're already handled above)
-    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && data.amount) {
+    // Add amount if exists (skip for insurance_collected, prorata_collected, advance_settled, advance_loan, rent_reminder, and lease_expiring_soon as they're already handled above)
+    if (notification.type !== 'insurance_collected' && notification.type !== 'prorata_collected' && notification.type !== 'advance_settled' && notification.type !== 'advance_loan' && notification.type !== 'rent_reminder' && notification.type !== 'lease_expiring_soon' && data.amount) {
       const formattedAmount = new Intl.NumberFormat('en-US').format(parseFloat(data.amount));
       parts.push(`بقيمة ${formattedAmount} IQD`);
     }

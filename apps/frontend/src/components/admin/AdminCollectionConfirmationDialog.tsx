@@ -100,6 +100,14 @@ export default function AdminCollectionConfirmationDialog({
       ? 'تحويل بنكي'
       : 'شيك';
 
+  // Calculate rent amount and services_fee (only for non-insurance collections)
+  const rentAmount = isInsuranceCollection 
+    ? 0 
+    : (lease.regular_rent_amount ?? lease.rent_amount ?? 0);
+  const servicesFee = isInsuranceCollection 
+    ? 0 
+    : (lease.services_fee ? Number(lease.services_fee) : 0);
+
   if (showReceipt && receiptData) {
     return (
       <ReceiptPrint
@@ -177,10 +185,32 @@ export default function AdminCollectionConfirmationDialog({
                 <span className="mr-2 font-medium text-lg">{renterName || 'لا يوجد'}</span>
               </div>
               <div>
-                <span className="text-gray-600">مبلغ الإيجار الأساسي:</span>
-                <span className="mr-2 font-medium">
-                  {formatCurrency(lease.regular_rent_amount ?? lease.rent_amount)} دينار
+                <span className="text-gray-600">
+                  {isInsuranceCollection ? 'مبلغ التأمين:' : 'مبلغ الإيجار:'}
                 </span>
+                {isInsuranceCollection ? (
+                  <span className="mr-2 font-medium">
+                    {formatCurrency(lease.insurance_amount ?? 0)} دينار
+                  </span>
+                ) : (
+                  <>
+                    <span className="mr-2 font-medium">
+                      {formatCurrency(rentAmount)} دينار
+                    </span>
+                    {servicesFee > 0 && (
+                      <div className="mt-1">
+                        <span className="text-xs text-gray-600">
+                          + رسوم الخدمات: {formatCurrency(servicesFee)} دينار
+                        </span>
+                      </div>
+                    )}
+                    <div className="mt-1">
+                      <span className="text-sm font-semibold text-primary">
+                        الإجمالي: {formatCurrency(rentAmount + servicesFee)} دينار
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
               <div>
                 <span className="text-gray-600">المبلغ المحصل:</span>

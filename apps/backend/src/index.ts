@@ -25,7 +25,10 @@ import fcmRoutes from './routes/fcm.routes';
 import advanceRoutes from './routes/advance.routes';
 import advanceReceiptRoutes from './routes/advance-receipt.routes';
 import tenantRoutes from './routes/tenant.routes';
+import complaintRoutes from './routes/complaint.routes';
+import utilityBillRoutes from './routes/utility-bill.routes';
 import { RentReminderService } from './services/rent-reminder.service';
+import { LeaseExpirationService } from './services/lease-expiration.service';
 
 // Load environment variables
 dotenv.config();
@@ -136,6 +139,26 @@ console.log(`📁 Serving advance receipts from: ${advancesUploadDir}`);
 app.use('/api/uploads/advances', express.static(advancesUploadDir));
 app.use('/uploads/advances', express.static(advancesUploadDir));
 
+// Serve complaint images
+const complaintsUploadDir = process.env.UPLOAD_DIR 
+  ? path.join(process.env.UPLOAD_DIR, 'complaints')
+  : path.join(process.cwd(), 'uploads', 'complaints');
+
+console.log(`📁 Serving complaint images from: ${complaintsUploadDir}`);
+
+app.use('/api/uploads/complaints', express.static(complaintsUploadDir));
+app.use('/uploads/complaints', express.static(complaintsUploadDir));
+
+// Serve utility bill images
+const billsUploadDir = process.env.UPLOAD_DIR 
+  ? path.join(process.env.UPLOAD_DIR, 'bills')
+  : path.join(process.cwd(), 'uploads', 'bills');
+
+console.log(`📁 Serving utility bill images from: ${billsUploadDir}`);
+
+app.use('/api/uploads/bills', express.static(billsUploadDir));
+app.use('/uploads/bills', express.static(billsUploadDir));
+
 // Logging middleware
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('combined'));
@@ -216,6 +239,8 @@ app.use('/api', fcmRoutes);
 app.use('/api/advances', advanceRoutes);
 app.use('/api/advance-receipts', advanceReceiptRoutes);
 app.use('/api/tenant', tenantRoutes);
+app.use('/api', complaintRoutes);
+app.use('/api', utilityBillRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {
@@ -287,6 +312,18 @@ cron.schedule(cronSchedule, async () => {
 });
 
 console.log(`⏰ Rent reminder cron job scheduled: ${scheduleInfo} → ${cronSchedule} (timezone: ${timezone})`);
+
+// Initialize lease expiration cron job
+// Uses same schedule as rent reminders
+cron.schedule(cronSchedule, async () => {
+  console.log('⏰ Lease expiration cron job triggered at', new Date().toISOString());
+  await LeaseExpirationService.sendAdminNotifications();
+}, {
+  scheduled: true,
+  timezone: timezone
+});
+
+console.log(`⏰ Lease expiration cron job scheduled: ${scheduleInfo} → ${cronSchedule} (timezone: ${timezone})`);
 
 // Start server
 server.listen(PORT, () => {

@@ -11,7 +11,8 @@ import {
   CheckCircle,
   Clock,
   MapPin,
-  Building2
+  Building2,
+  MessageSquare
 } from 'lucide-react';
 // Date formatting helper
 const formatDate = (dateStr: string): string => {
@@ -50,6 +51,29 @@ export default function TenantDashboardPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      {/* Complaint Button Card */}
+      <a 
+        href="/tenant/complaints"
+        className="block bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-5 md:p-6 shadow-lg border border-blue-400 cursor-pointer hover:shadow-xl transition-all duration-200 active:scale-[0.98]"
+      >
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 md:w-14 md:h-14 bg-white/20 rounded-xl flex items-center justify-center">
+            <MessageSquare className="w-6 h-6 md:w-7 md:h-7 text-white" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-lg md:text-xl font-bold text-white mb-1">الشكاوى</h3>
+            <p className="text-sm md:text-base text-blue-100">
+              عرض ورفع الشكاوى
+            </p>
+          </div>
+          <div className="text-white">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </div>
+        </div>
+      </a>
+
       {/* Profile Header */}
       <div className="bg-white rounded-2xl p-4 md:p-6 shadow-sm border border-gray-200">
         <div className="flex items-center gap-4">

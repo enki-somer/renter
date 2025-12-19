@@ -149,7 +149,14 @@ export class RenterService {
                    ELSE true
                  END
                ELSE false
-             END as has_unpaid_insurance
+             END as has_unpaid_insurance,
+             CASE 
+               WHEN l.id IS NOT NULL AND l.lease_end_date IS NOT NULL 
+                 AND l.lease_end_date >= CURRENT_DATE 
+                 AND l.lease_end_date <= CURRENT_DATE + INTERVAL '3 days' 
+               THEN true 
+               ELSE false 
+             END as lease_ending_soon
       FROM renters r
       LEFT JOIN leases l ON r.id = l.renter_id AND l.status = 'active'
       LEFT JOIN units u ON l.unit_id = u.id
@@ -192,6 +199,7 @@ export class RenterService {
         status_ar: row.lease_status_ar,
         insurance_amount: row.insurance_amount,
         has_unpaid_insurance: row.has_unpaid_insurance,
+        lease_ending_soon: row.lease_ending_soon || false,
         unit: {
           unit_number: row.unit_number,
           unit_display_name: row.unit_display_name,
@@ -414,12 +422,12 @@ export class RenterService {
     const query = `
       INSERT INTO leases (
         unit_id, renter_id, rent_amount, rent_type, rent_type_ar,
-        security_deposit, insurance_amount, lease_start_date, lease_end_date, 
+        security_deposit, insurance_amount, services_fee, lease_start_date, lease_end_date, 
         payment_day, status, status_ar, contract_file, notes, notes_ar,
         payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount,
         actual_move_in_date, prorata_amount, prorata_days
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
       RETURNING *
     `;
     
@@ -431,6 +439,7 @@ export class RenterService {
       data.rent_type_ar || 'شهري',
       data.security_deposit || 0,
       data.insurance_amount || 0,
+      data.services_fee || null,
       data.lease_start_date,
       data.lease_end_date || null,
       data.payment_day || 1,

@@ -85,6 +85,28 @@ export interface RenterResponse {
   user_id?: string;
   created_at: Date;
   updated_at: Date;
+  active_lease?: {
+    id: string;
+    rent_amount: number;
+    rent_type: 'monthly' | 'annual';
+    rent_type_ar: string;
+    lease_start_date: Date | string;
+    lease_end_date?: Date | string;
+    status: 'active' | 'expired' | 'terminated';
+    status_ar: string;
+    insurance_amount?: number;
+    has_unpaid_insurance?: boolean;
+    lease_ending_soon?: boolean;
+    unit: {
+      unit_number: string;
+      unit_display_name?: string;
+      unit_type: 'apartment' | 'shop' | 'office';
+      unit_type_ar: string;
+      floor_number: number;
+      building_name: string;
+      building_name_ar: string;
+    };
+  } | null;
 }
 
 export interface Lease {
@@ -96,6 +118,7 @@ export interface Lease {
   rent_type_ar: string;
   security_deposit?: number;
   insurance_amount?: number;
+  services_fee?: number;
   lease_start_date: Date;
   lease_end_date?: Date;
   payment_day: number;
@@ -236,6 +259,7 @@ export interface CreateLeaseRequest {
   rent_type_ar: string;
   security_deposit?: number;
   insurance_amount?: number;
+  services_fee?: number;
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;

@@ -648,6 +648,25 @@ export const collectorApi = {
     const response = await api.get<ApiResponse<any[]>>(url);
     return response.data.data || [];
   },
+
+  // Get all complaints (for collector)
+  getComplaints: async (status?: string): Promise<any[]> => {
+    const params = status ? `?status=${status}` : '';
+    const response = await api.get<ApiResponse<any[]>>(`/admin/complaints${params}`);
+    return response.data.data || [];
+  },
+
+  // Resolve complaint
+  resolveComplaint: async (id: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/resolve`);
+    return response.data.data;
+  },
+
+  // Update complaint status
+  updateComplaintStatus: async (id: string, status: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/update-status`, { status });
+    return response.data.data;
+  },
 };
 
 // Expense API
@@ -1159,6 +1178,137 @@ export const tenantApi = {
   getBuildingRules: async (): Promise<BuildingRule[]> => {
     const response = await api.get<ApiResponse<BuildingRule[]>>('/tenant/building-rules');
     return response.data.data || [];
+  },
+
+  // Create complaint
+  createComplaint: async (formData: FormData): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>('/tenant/complaints', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    if (!response.data.data) {
+      throw new Error('Failed to create complaint');
+    }
+    return response.data.data;
+  },
+
+  // Get complaints
+  getComplaints: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/tenant/complaints');
+    return response.data.data || [];
+  },
+};
+
+// Admin API
+export const adminApi = {
+  // Get all complaints
+  getComplaints: async (status?: string): Promise<any[]> => {
+    const params = status ? `?status=${status}` : '';
+    const response = await api.get<ApiResponse<any[]>>(`/admin/complaints${params}`);
+    return response.data.data || [];
+  },
+
+  // Resolve complaint
+  resolveComplaint: async (id: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/resolve`);
+    return response.data.data;
+  },
+
+  // Update complaint status
+  updateComplaintStatus: async (id: string, status: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/update-status`, { status });
+    return response.data.data;
+  },
+};
+
+// Utility Bill API
+export const utilityBillApi = {
+  // Upload new bill (collector)
+  uploadBill: async (formData: FormData): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(
+      '/collectors/me/bills',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to upload bill');
+    }
+    return response.data.data;
+  },
+
+  // Get collector's bills
+  getCollectorBills: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/collectors/me/bills');
+    return response.data.data || [];
+  },
+
+  // Get available recipients for collector
+  getAvailableRecipients: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/collectors/me/bills/recipients');
+    return response.data.data || [];
+  },
+
+  // Update bill (collector) - text fields only
+  updateBill: async (billId: string, data: {
+    note?: string;
+    note_ar?: string;
+    amount?: number;
+    bill_type?: 'electric' | 'water' | 'combined';
+  }): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/collectors/me/bills/${billId}`, data);
+    if (!response.data.data) {
+      throw new Error('Failed to update bill');
+    }
+    return response.data.data;
+  },
+
+  // Update bill with image (collector) - includes image replacement
+  updateBillWithImage: async (billId: string, formData: FormData): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(
+      `/collectors/me/bills/${billId}`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to update bill');
+    }
+    return response.data.data;
+  },
+
+  // Delete bill (collector)
+  deleteBill: async (billId: string): Promise<void> => {
+    await api.delete(`/collectors/me/bills/${billId}`);
+  },
+
+  // Get tenant's bills
+  getTenantBills: async (): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/tenants/me/bills');
+    return response.data.data || [];
+  },
+
+  // Acknowledge bill (tenant)
+  acknowledgeBill: async (billId: string, recipientId: string, response?: string, responseAr?: string): Promise<any> => {
+    const apiResponse = await api.patch<ApiResponse<any>>(
+      `/tenants/me/bills/${billId}/acknowledge`,
+      {
+        recipient_id: recipientId,
+        response,
+        response_ar: responseAr,
+      }
+    );
+    if (!apiResponse.data.data) {
+      throw new Error('Failed to acknowledge bill');
+    }
+    return apiResponse.data.data;
   },
 };
 

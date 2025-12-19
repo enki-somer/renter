@@ -221,6 +221,10 @@ export class PaymentService {
 
     // Calculate rent amount for this period (considering promotions)
     const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
+    
+    // Add services_fee to payment amount (services_fee is collected with rent but tracked separately)
+    const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+    const totalPaymentAmount = rentCalculation.amount + servicesFee;
 
     // Create new payment record if it doesn't exist
     const createQuery = `
@@ -255,7 +259,7 @@ export class PaymentService {
     const createResult = client
       ? await client.query(createQuery, [
           leaseId,
-          rentCalculation.amount,
+          totalPaymentAmount,
           'rent',
           'إيجار',
           new Date(),
@@ -267,7 +271,7 @@ export class PaymentService {
         ])
       : await DatabaseService.query(createQuery, [
           leaseId,
-          rentCalculation.amount,
+          totalPaymentAmount,
           'rent',
           'إيجار',
           new Date(),
@@ -410,6 +414,7 @@ export class PaymentService {
           promotional_rent_amount,
           promotional_period_months,
           regular_rent_amount,
+          services_fee,
           lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
@@ -428,7 +433,7 @@ export class PaymentService {
 
       // Calculate new paid amount
       const newPaidAmount = parseFloat(payment.paid_amount.toString()) + amount;
-      const totalAmount = parseFloat(payment.amount.toString());
+      //const totalAmount = parseFloat(payment.amount.toString());
 
       // Calculate payment method Arabic translation
       const paymentMethodAr =
@@ -503,9 +508,17 @@ export class PaymentService {
       // Calculate promotion info for this period
       const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
       
+      // Get services_fee from lease (nullable)
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const rentAmount = rentCalculation.amount;
+      const totalAmount = rentAmount + servicesFee;
+      
       const receiptData = {
         lease_id: leaseId,
         amount: amount,
+        rent_amount: rentAmount,
+        services_fee: servicesFee,
+        total_amount: totalAmount,
         payment_method: paymentMethod,
         payment_method_ar: paymentMethodAr,
         collector_id: collectorId,
@@ -1010,10 +1023,18 @@ export class PaymentService {
         }
       }
 
+      // Calculate services_fee for advance payment (per month)
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const totalServicesFee = servicesFee * periodMonths;
+      const totalRentAmount = totalPromotionalAmount + totalRegularAmount;
+
       // Create receipt for advance payment
       const receiptData = {
         lease_id: leaseId,
         amount: totalAmount,
+        rent_amount: totalRentAmount,
+        services_fee: totalServicesFee,
+        total_amount: totalAmount,
         payment_method: paymentMethod,
         payment_method_ar: paymentMethodAr,
         collector_id: collectorId,
@@ -1448,6 +1469,7 @@ export class PaymentService {
           promotional_rent_amount,
           promotional_period_months,
           regular_rent_amount,
+          services_fee,
           lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
@@ -1464,6 +1486,8 @@ export class PaymentService {
       }
 
       const promotionalAmount = parseFloat(lease.promotional_rent_amount.toString());
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const totalPromotionalAmount = promotionalAmount + servicesFee;
       const promotionalMonths = lease.promotional_period_months;
       const leaseStartDate = new Date(lease.lease_start_date);
       const leaseStartMonth = leaseStartDate.getMonth() + 1;
@@ -1520,8 +1544,8 @@ export class PaymentService {
 
         const paymentResult = await client.query<PaymentRecord>(paymentQuery, [
           leaseId,
-          promotionalAmount,
-          promotionalAmount,
+          totalPromotionalAmount,
+          totalPromotionalAmount,
           'rent',
           'إيجار',
           'promotional',
@@ -1544,7 +1568,7 @@ export class PaymentService {
           period_start,
           period_end,
         });
-        totalAmount += promotionalAmount;
+        totalAmount += totalPromotionalAmount;
       }
 
       // Generate receipt number
@@ -1554,6 +1578,9 @@ export class PaymentService {
       const receiptData = {
         lease_id: leaseId,
         amount: totalAmount,
+        rent_amount: promotionalAmount * promotionalMonths,
+        services_fee: servicesFee * promotionalMonths,
+        total_amount: totalAmount,
         payment_method: 'promotional',
         payment_method_ar: 'ترويجي',
         collector_id: adminId,
@@ -2544,7 +2571,8 @@ export class PaymentService {
           rent_type,
           rent_type_ar,
           payment_day,
-          status
+          status,
+          services_fee
         FROM leases
         WHERE id = $1 AND status = 'active'
       `;
@@ -2716,10 +2744,16 @@ export class PaymentService {
       // Generate receipt number
       const receiptNumber = await this.generateReceiptNumber();
 
+      // Get services_fee from lease (for prorata, services_fee is included in the prorata amount calculation)
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+
       // Create receipt
       const receiptData = {
         lease_id: leaseId,
         amount: amount,
+        rent_amount: amount, // For prorata, the amount is the prorata rent amount
+        services_fee: servicesFee, // Services fee for the period (full month's fee)
+        total_amount: amount + servicesFee, // Total including services fee
         payment_method: paymentMethod,
         payment_method_ar: paymentMethodAr,
         collector_id: adminId,
