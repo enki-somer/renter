@@ -435,11 +435,6 @@ export class PaymentService {
       const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
       const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
       const expectedTotalAmount = rentCalculation.amount + servicesFee;
-      
-      // Check if payment amount needs to be updated to include services_fee
-      // This handles cases where payment was created before services_fee was added
-      const currentPaymentAmount = parseFloat(payment.amount.toString());
-      const needsAmountUpdate = Math.abs(currentPaymentAmount - expectedTotalAmount) > 0.01;
 
       // Calculate new paid amount
       const newPaidAmount = parseFloat(payment.paid_amount.toString()) + amount;
@@ -452,11 +447,12 @@ export class PaymentService {
           ? 'تحويل بنكي'
           : 'شيك';
 
-      // Update payment record (include amount update if needed)
+      // Update payment record - always set amount to include services_fee to satisfy constraint
+      // This ensures constraint check_paid_not_exceed_total passes: paid_amount <= amount
       const updatePaymentQuery = `
         UPDATE payments
         SET 
-          amount = CASE WHEN $7::BOOLEAN THEN $8::DECIMAL(10,2) ELSE amount END,
+          amount = $7::DECIMAL(10,2),
           paid_amount = $1::DECIMAL(10,2),
           payment_method = $2::VARCHAR,
           payment_method_ar = $3::VARCHAR,
@@ -486,8 +482,7 @@ export class PaymentService {
         collectorId,
         notes,
         payment.id,
-        needsAmountUpdate,
-        expectedTotalAmount,
+        expectedTotalAmount, // Always set amount to expected total (rent + services_fee)
       ]);
 
       const updatedPayment = updateResult.rows[0];

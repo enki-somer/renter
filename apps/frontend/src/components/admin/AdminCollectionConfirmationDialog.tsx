@@ -101,12 +101,13 @@ export default function AdminCollectionConfirmationDialog({
       : 'شيك';
 
   // Calculate rent amount and services_fee (only for non-insurance collections)
+  // Use parseFloat to ensure proper numeric conversion (handles both string and number types)
   const rentAmount = isInsuranceCollection 
     ? 0 
-    : (lease.regular_rent_amount ?? lease.rent_amount ?? 0);
+    : (parseFloat(String(lease.regular_rent_amount ?? lease.rent_amount ?? 0)) || 0);
   const servicesFee = isInsuranceCollection 
     ? 0 
-    : (lease.services_fee ? Number(lease.services_fee) : 0);
+    : (parseFloat(String(lease.services_fee || 0)) || 0);
 
   if (showReceipt && receiptData) {
     return (

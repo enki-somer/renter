@@ -84,9 +84,10 @@ export default function CollectionModal({
     if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
       // For partial payments, we need to calculate the rent portion
       // This is a simplified approach - in reality, we'd need to track rent vs services_fee in partial payments
-      const servicesFee = unit.lease.services_fee || 0;
-      const totalDue = (currentPeriodPromo?.amount || unit.lease.rent_amount || 0) + servicesFee;
-      const rentPortion = totalDue > 0 ? (unit.payment_details.balance * (currentPeriodPromo?.amount || unit.lease.rent_amount || 0)) / totalDue : 0;
+      const servicesFee = parseFloat(String(unit.lease.services_fee || 0)) || 0;
+      const rentAmt = currentPeriodPromo?.amount || parseFloat(String(unit.lease.rent_amount || 0)) || 0;
+      const totalDue = rentAmt + servicesFee;
+      const rentPortion = totalDue > 0 ? (unit.payment_details.balance * rentAmt) / totalDue : 0;
       return rentPortion;
     }
     
@@ -94,13 +95,13 @@ export default function CollectionModal({
     if (currentPeriodPromo) {
       return currentPeriodPromo.amount;
     }
-    return unit.lease.rent_amount || 0;
+    return parseFloat(String(unit.lease.rent_amount || 0)) || 0;
   }, [unit.lease, unit.payment_status, unit.payment_details, currentPeriodPromo]);
 
   // Calculate services_fee
   const servicesFee = useMemo(() => {
     if (!unit.lease) return 0;
-    return unit.lease.services_fee || 0;
+    return parseFloat(String(unit.lease.services_fee || 0)) || 0;
   }, [unit.lease]);
 
   // Calculate base amount (rent + services_fee, considering promotions and partial payments)

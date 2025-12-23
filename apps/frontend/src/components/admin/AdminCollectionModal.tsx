@@ -33,8 +33,9 @@ export default function AdminCollectionModal({
   const [startYear, setStartYear] = useState<number>(now.getFullYear());
   
   // Calculate rent amount and services_fee
-  const rentAmount = Number(lease.rent_amount) || 0;
-  const servicesFee = lease.services_fee ? Number(lease.services_fee) : 0;
+  // Use parseFloat to ensure proper numeric conversion (handles both string and number types)
+  const rentAmount = parseFloat(String(lease.rent_amount || 0)) || 0;
+  const servicesFee = parseFloat(String(lease.services_fee || 0)) || 0;
   const totalAmount = rentAmount + servicesFee;
   
   const [amount, setAmount] = useState<string>(

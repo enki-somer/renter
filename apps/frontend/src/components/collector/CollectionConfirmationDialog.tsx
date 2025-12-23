@@ -128,17 +128,18 @@ export default function CollectionConfirmationDialog({
   }, [unit.lease, month, year]);
 
   // Calculate rent amount and services_fee
+  // Use parseFloat to ensure proper numeric conversion (handles both string and number types)
   const rentAmount = useMemo(() => {
     if (!unit.lease) return 0;
     if (currentPeriodPromo) {
       return currentPeriodPromo.amount;
     }
-    return unit.lease.rent_amount || 0;
+    return parseFloat(String(unit.lease.rent_amount || 0)) || 0;
   }, [unit.lease, currentPeriodPromo]);
 
   const servicesFee = useMemo(() => {
     if (!unit.lease) return 0;
-    return unit.lease.services_fee || 0;
+    return parseFloat(String(unit.lease.services_fee || 0)) || 0;
   }, [unit.lease]);
 
   if (showReceipt && receiptData) {
