@@ -431,9 +431,18 @@ export class PaymentService {
         throw new Error('Failed to get or create payment record');
       }
 
+      // Calculate expected total amount for this period (rent + services_fee)
+      const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const expectedTotalAmount = rentCalculation.amount + servicesFee;
+      
+      // Check if payment amount needs to be updated to include services_fee
+      // This handles cases where payment was created before services_fee was added
+      const currentPaymentAmount = parseFloat(payment.amount.toString());
+      const needsAmountUpdate = Math.abs(currentPaymentAmount - expectedTotalAmount) > 0.01;
+
       // Calculate new paid amount
       const newPaidAmount = parseFloat(payment.paid_amount.toString()) + amount;
-      //const totalAmount = parseFloat(payment.amount.toString());
 
       // Calculate payment method Arabic translation
       const paymentMethodAr =
@@ -443,10 +452,11 @@ export class PaymentService {
           ? 'تحويل بنكي'
           : 'شيك';
 
-      // Update payment record
+      // Update payment record (include amount update if needed)
       const updatePaymentQuery = `
         UPDATE payments
         SET 
+          amount = CASE WHEN $7::BOOLEAN THEN $8::DECIMAL(10,2) ELSE amount END,
           paid_amount = $1::DECIMAL(10,2),
           payment_method = $2::VARCHAR,
           payment_method_ar = $3::VARCHAR,
@@ -476,6 +486,8 @@ export class PaymentService {
         collectorId,
         notes,
         payment.id,
+        needsAmountUpdate,
+        expectedTotalAmount,
       ]);
 
       const updatedPayment = updateResult.rows[0];
@@ -505,11 +517,7 @@ export class PaymentService {
           receipt_data
       `;
 
-      // Calculate promotion info for this period
-      const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
-      
-      // Get services_fee from lease (nullable)
-      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      // Calculate promotion info for this period (reuse already calculated values)
       const rentAmount = rentCalculation.amount;
       const totalAmount = rentAmount + servicesFee;
       
@@ -901,6 +909,7 @@ export class PaymentService {
           promotional_rent_amount,
           promotional_period_months,
           regular_rent_amount,
+          services_fee,
           lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
@@ -1136,6 +1145,10 @@ export class PaymentService {
 
         // Calculate rent amount for this period (considering promotions)
         const rentCalculation = this.calculateRentAmountForPeriod(lease, futureMonth, futureYear);
+        
+        // Add services_fee to payment amount (services_fee is collected with rent but tracked separately)
+        const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+        const totalPaymentAmount = rentCalculation.amount + servicesFee;
 
         const { period_start: futurePeriodStart, period_end: futurePeriodEnd, due_date: futureDueDate } = 
           this.calculatePeriodDates(lease, futureMonth, futureYear);
@@ -1182,8 +1195,8 @@ export class PaymentService {
 
         const futurePaymentResult = await client.query<PaymentRecord>(futurePaymentQuery, [
           leaseId,
-          rentCalculation.amount,
-          rentCalculation.amount,
+          totalPaymentAmount,
+          totalPaymentAmount,
           'rent',
           'إيجار',
           paymentMethod,
@@ -2654,6 +2667,10 @@ export class PaymentService {
       // This ensures the month shows as fully paid in collector view
       const rentCalculation = this.calculateRentAmountForPeriod(lease, month, year);
       
+      // Calculate expected total amount for this period (rent + services_fee)
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const expectedTotalAmount = rentCalculation.amount + servicesFee;
+      
       // Check if rent payment already exists for this period
       const existingRentPaymentQuery = `
         SELECT id, amount, paid_amount
@@ -2667,13 +2684,15 @@ export class PaymentService {
       const existingRentResult = await client.query(existingRentPaymentQuery, [leaseId, month, year]);
 
       if (existingRentResult.rows.length > 0) {
-        // Update existing rent payment - mark as fully paid
-        // Update both amount and paid_amount to pro-rata amount
-        // This ensures the payment shows as fully paid (amount = paid_amount)
+        // Update existing rent payment - ensure amount includes services_fee, then mark as fully paid
+        // The pro-rata amount is separate, but we need to ensure the rent payment's amount is correct
+        const currentPaymentAmount = parseFloat(existingRentResult.rows[0].amount.toString());
+        const needsAmountUpdate = Math.abs(currentPaymentAmount - expectedTotalAmount) > 0.01;
+        
         const updateRentPaymentQuery = `
           UPDATE payments
           SET 
-            amount = $1::DECIMAL(10,2),
+            amount = CASE WHEN $7::BOOLEAN THEN $8::DECIMAL(10,2) ELSE amount END,
             paid_amount = $1::DECIMAL(10,2),
             payment_method = $2::VARCHAR,
             payment_method_ar = $3::VARCHAR,
@@ -2684,21 +2703,26 @@ export class PaymentService {
             notes = CASE WHEN $5::TEXT IS NOT NULL THEN $5::TEXT ELSE notes END,
             notes_ar = CASE WHEN $6::TEXT IS NOT NULL THEN $6::TEXT ELSE notes_ar END,
             updated_at = CURRENT_TIMESTAMP
-          WHERE id = $7::UUID
+          WHERE id = $9::UUID
         `;
 
         await client.query(updateRentPaymentQuery, [
-          amount, // amount = paid_amount = pro-rata amount (fully paid)
+          amount, // paid_amount = pro-rata amount (fully paid for pro-rata portion)
           paymentMethod,
           paymentMethodAr,
           adminId,
           null, // No auto-generated notes
           null, // No auto-generated notes
+          needsAmountUpdate,
+          expectedTotalAmount,
           existingRentResult.rows[0].id,
         ]);
       } else {
         // Create new rent payment record for this month, marked as fully paid
-        // The amount should equal the pro-rata amount (what they owe for this month)
+        // Ensure amount includes services_fee to satisfy constraint
+        // Use max of pro-rata amount and expected total to ensure constraint passes
+        const paymentAmount = Math.max(amount, expectedTotalAmount);
+        
         const rentPaymentQuery = `
           INSERT INTO payments (
             lease_id,
@@ -2724,8 +2748,8 @@ export class PaymentService {
 
         await client.query(rentPaymentQuery, [
           leaseId,
-          amount, // amount = pro-rata amount (what they owe for this month)
-          amount, // paid_amount = pro-rata amount (fully paid)
+          paymentAmount, // amount = max(pro-rata amount, expected total) to ensure constraint passes
+          amount, // paid_amount = pro-rata amount (what was actually paid)
           'rent',
           'إيجار',
           paymentMethod,
@@ -2744,10 +2768,7 @@ export class PaymentService {
       // Generate receipt number
       const receiptNumber = await this.generateReceiptNumber();
 
-      // Get services_fee from lease (for prorata, services_fee is included in the prorata amount calculation)
-      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
-
-      // Create receipt
+      // Create receipt (reuse servicesFee already calculated above)
       const receiptData = {
         lease_id: leaseId,
         amount: amount,
