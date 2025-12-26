@@ -206,7 +206,8 @@ export class CollectorService {
                     )
                   )
                 ) THEN 'paid_advance'
-                -- Check actual payment amounts for current period (including pro-rata)
+                -- Check actual payment status for current period (using status field set by trigger)
+                -- The trigger now correctly calculates status based on total amount (rent + service_fee)
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
@@ -216,18 +217,17 @@ export class CollectorService {
                   AND (
                     (p.payment_type = 'prorata' AND p.status = 'paid')
                     OR (p.payment_type IS NULL OR p.payment_type = 'rent')
-                    AND p.paid_amount >= (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
+                    AND p.status IN ('paid')
                   )
                 ) THEN 'paid'
-                -- Check for partial payments based on actual amounts
+                -- Check for partial payments using status field (includes partial and partial_overdue)
                 WHEN EXISTS (
                   SELECT 1 FROM payments p 
                   WHERE p.lease_id = l.id 
                   AND EXTRACT(MONTH FROM p.period_start) = $2
                   AND EXTRACT(YEAR FROM p.period_start) = $3
                   AND (p.payment_type IS NULL OR p.payment_type = 'rent')
-                  AND p.paid_amount > 0
-                  AND p.paid_amount < (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0) - 0.01)
+                  AND p.status IN ('partial', 'partial_overdue')
                 ) THEN 'partial'
                 ELSE 'unpaid'
               END

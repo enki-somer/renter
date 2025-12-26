@@ -41,12 +41,15 @@ import MonthFilter from '../../../components/collectors/MonthFilter';
 import { toast } from 'sonner';
 import { useAuth } from '../../../hooks/useAuth';
 
-// Helper function to format numbers with commas
+// Helper function to format numbers with commas (no decimal places)
 const formatNumber = (num: number | string | undefined | null): string => {
   if (num === undefined || num === null) return '0';
   const numValue = typeof num === 'string' ? parseFloat(num) : num;
   if (isNaN(numValue)) return '0';
-  return numValue.toLocaleString('en-US');
+  return numValue.toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
 };
 
 // Helper function to format period date for advance payments

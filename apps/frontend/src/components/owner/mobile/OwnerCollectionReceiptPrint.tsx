@@ -122,6 +122,20 @@ export default function OwnerCollectionReceiptPrint({
   receipt,
   onClose,
 }: OwnerCollectionReceiptPrintProps) {
+  // Calculate remaining balance for partial payments (including service fee)
+  const receiptData = receipt.receipt_data || {};
+  // Parse as number to handle string values from JSON
+  const rentAmount = parseFloat(String(receiptData.rent_amount || 0)) || 0;
+  // Always get service fee, ensure it's a number
+  const servicesFee = parseFloat(String(receiptData.services_fee ?? 0)) || 0;
+  const totalAmount = rentAmount + servicesFee;
+  const remainingBalance = Math.max(0, totalAmount - receipt.amount);
+  // Check if this is a partial payment (not insurance, not pro-rata, and amount < total)
+  const isPartialPayment = receiptData.payment_type !== 'prorata' 
+    && receiptData.payment_type !== 'insurance' 
+    && receipt.amount < totalAmount 
+    && totalAmount > 0;
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
       <Card className="w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
@@ -260,14 +274,20 @@ export default function OwnerCollectionReceiptPrint({
                       </span>
                     </div>
                   )}
-                  {receipt.receipt_data?.services_fee !== undefined && receipt.receipt_data.services_fee > 0 && (
-                    <div className="flex justify-between">
-                      <span>رسوم الخدمات:</span>
-                      <span className="font-medium">
-                        {formatCurrency(receipt.receipt_data.services_fee)} د.ع
-                      </span>
-                    </div>
-                  )}
+                  {/* Always show service fee line, even if 0, to make it clear what's included */}
+                  <div className="flex justify-between">
+                    <span>رسوم الخدمات:</span>
+                    <span className="font-medium">
+                      {formatCurrency(servicesFee)} د.ع
+                    </span>
+                  </div>
+                  {/* Show total amount due (rent + service fee) */}
+                  <div className="flex justify-between border-t border-gray-300 pt-1 mt-1">
+                    <span className="font-bold">المبلغ الإجمالي المستحق:</span>
+                    <span className="font-bold text-primary">
+                      {formatCurrency(totalAmount)} د.ع
+                    </span>
+                  </div>
                 </>
               )}
               <div className="border-t border-black pt-2 space-y-1">
@@ -285,6 +305,13 @@ export default function OwnerCollectionReceiptPrint({
                   </span>
                 </div>
               </div>
+              {/* Remaining balance - only show for partial rent payments */}
+              {isPartialPayment && (
+                <div className="flex justify-between text-red-600">
+                  <span>المبلغ المتبقي:</span>
+                  <span className="font-bold">{formatCurrency(remainingBalance)} د.ع</span>
+                </div>
+              )}
               {receipt.payment_type_ar && receipt.receipt_data?.payment_type !== 'prorata' && (
                 <div className="flex justify-between">
                   <span>طريقة الدفع:</span>

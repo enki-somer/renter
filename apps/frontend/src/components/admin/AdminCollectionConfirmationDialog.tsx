@@ -108,6 +108,10 @@ export default function AdminCollectionConfirmationDialog({
   const servicesFee = isInsuranceCollection 
     ? 0 
     : (parseFloat(String(lease.services_fee || 0)) || 0);
+  const totalAmount = rentAmount + servicesFee;
+  const remainingBalance = isInsuranceCollection 
+    ? Math.max(0, (lease.insurance_amount ?? 0) - amount)
+    : Math.max(0, totalAmount - amount);
 
   if (showReceipt && receiptData) {
     return (
@@ -219,6 +223,14 @@ export default function AdminCollectionConfirmationDialog({
                   {formatCurrency(amount)} دينار
                 </span>
               </div>
+              {remainingBalance > 0 && (
+                <div>
+                  <span className="text-gray-600">المبلغ المتبقي:</span>
+                  <span className="mr-2 font-medium text-lg text-red-600">
+                    {formatCurrency(remainingBalance)} دينار
+                  </span>
+                </div>
+              )}
               <div>
                 <span className="text-gray-600">طريقة الدفع:</span>
                 <span className="mr-2 font-medium">{paymentMethodAr}</span>

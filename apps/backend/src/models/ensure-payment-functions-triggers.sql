@@ -18,6 +18,7 @@ BEGIN
   IF NEW.due_date < CURRENT_DATE - INTERVAL '5 days' THEN
     -- Payment is overdue
     -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
     IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
@@ -31,6 +32,7 @@ BEGIN
   ELSE
     -- Payment is not overdue
     -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
     IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';

@@ -821,16 +821,26 @@ export default function CollectorCollectionPage() {
                                           </p>
                                         )}
                                       </div>
-                                      {unit.payment_status === 'partial' && unit.payment_details && (
-                                        <div className="mt-1 space-y-0.5 text-xs">
-                                          <p className="text-yellow-400">
-                                            مدفوع: {formatCurrency(unit.payment_details.paid_amount)} د.ع
-                                          </p>
-                                          <p className="text-red-400">
-                                            المتبقي: {formatCurrency(unit.payment_details.balance)} د.ع
-                                          </p>
-                                        </div>
-                                      )}
+                                      {unit.payment_status === 'partial' && unit.payment_details && (() => {
+                                        // Always calculate total from rent + service_fee (not from payment_details.total_amount which might be wrong)
+                                        const rentAmount = unit.lease?.rent_amount || 0;
+                                        const servicesFee = unit.lease?.services_fee || 0;
+                                        const totalAmount = rentAmount + servicesFee;
+                                        const paidAmount = unit.payment_details.paid_amount || 0;
+                                        // Calculate remaining balance: total (rent + service_fee) - paid
+                                        const remainingBalance = Math.max(0, totalAmount - paidAmount);
+                                        
+                                        return (
+                                          <div className="mt-1 space-y-0.5 text-xs">
+                                            <p className="text-yellow-400">
+                                              مدفوع: {formatCurrency(paidAmount)} د.ع
+                                            </p>
+                                            <p className="text-red-400">
+                                              المتبقي: {formatCurrency(remainingBalance)} د.ع
+                                            </p>
+                                          </div>
+                                        );
+                                      })()}
                                       {unit.renter?.phone && (
                                         <a href={`tel:${unit.renter.phone}`} className="text-sm text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1 mt-1 transition-colors">
                                           <Phone className="w-4 h-4" />
@@ -1060,16 +1070,26 @@ export default function CollectorCollectionPage() {
                                       </p>
                                     )}
                                   </div>
-                                  {unit.payment_status === 'partial' && unit.payment_details && (
-                                    <div className="mt-1 space-y-0.5 text-xs">
-                                      <p className="text-yellow-400">
-                                        مدفوع: {formatCurrency(unit.payment_details.paid_amount)} د.ع
-                                      </p>
-                                      <p className="text-red-400">
-                                        المتبقي: {formatCurrency(unit.payment_details.balance)} د.ع
-                                      </p>
-                                    </div>
-                                  )}
+                                  {unit.payment_status === 'partial' && unit.payment_details && (() => {
+                                    // Always calculate total from rent + service_fee (not from payment_details.total_amount which might be wrong)
+                                    const rentAmount = unit.lease?.rent_amount || 0;
+                                    const servicesFee = unit.lease?.services_fee || 0;
+                                    const totalAmount = rentAmount + servicesFee;
+                                    const paidAmount = unit.payment_details.paid_amount || 0;
+                                    // Calculate remaining balance: total (rent + service_fee) - paid
+                                    const remainingBalance = Math.max(0, totalAmount - paidAmount);
+                                    
+                                    return (
+                                      <div className="mt-1 space-y-0.5 text-xs">
+                                        <p className="text-yellow-400">
+                                          مدفوع: {formatCurrency(paidAmount)} د.ع
+                                        </p>
+                                        <p className="text-red-400">
+                                          المتبقي: {formatCurrency(remainingBalance)} د.ع
+                                        </p>
+                                      </div>
+                                    );
+                                  })()}
                                   {unit.renter?.phone && (
                                     <a href={`tel:${unit.renter.phone}`} className="text-sm text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1 mt-1 transition-colors">
                                       <Phone className="w-4 h-4" />

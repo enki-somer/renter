@@ -386,6 +386,7 @@ BEGIN
   IF NEW.due_date < CURRENT_DATE - INTERVAL '5 days' THEN
     -- Payment is overdue
     -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
     IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
@@ -399,6 +400,7 @@ BEGIN
   ELSE
     -- Payment is not overdue
     -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
     IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
@@ -539,8 +541,8 @@ BEGIN
         ALTER TABLE payments ADD CONSTRAINT check_payment_status_consistency 
         CHECK (
           (status = 'paid' AND balance <= 0.01) OR
-          (status = 'partial' AND paid_amount > 0 AND balance > 0.01) OR
-          (status = 'partial_overdue' AND paid_amount > 0 AND balance > 0.01) OR
+          (status = 'partial' AND paid_amount > 0 AND balance >= 0.01) OR
+          (status = 'partial_overdue' AND paid_amount > 0 AND balance >= 0.01) OR
           (status = 'pending' AND paid_amount = 0) OR
           (status = 'overdue' AND paid_amount = 0)
         );
@@ -604,17 +606,19 @@ BEGIN
     END IF;
 END $$;
 
--- Paid amount not exceeding total constraint
-DO $$ 
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint 
-        WHERE conname = 'check_paid_not_exceed_total'
-    ) THEN
-        ALTER TABLE payments ADD CONSTRAINT check_paid_not_exceed_total 
-        CHECK (paid_amount <= (amount + carryover_amount + penalty_amount));
-    END IF;
-END $$;
+-- Paid amount not exceeding total constraint - REMOVED
+-- This constraint was removed to allow service fees to be collected with rent payments
+-- Service fees are collected together with rent but paid_amount can exceed amount
+-- DO $$ 
+-- BEGIN
+--     IF NOT EXISTS (
+--         SELECT 1 FROM pg_constraint 
+--         WHERE conname = 'check_paid_not_exceed_total'
+--     ) THEN
+--         ALTER TABLE payments ADD CONSTRAINT check_paid_not_exceed_total 
+--         CHECK (paid_amount <= (amount + carryover_amount + penalty_amount));
+--     END IF;
+-- END $$;
 
 -- Carryover reference constraint
 DO $$ 

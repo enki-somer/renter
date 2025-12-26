@@ -13,10 +13,15 @@ interface ReceiptPrintProps {
   onClose: () => void;
 }
 
-// Calculate remaining balance for partial payments
-const calculateRemainingBalance = (unit: UnitWithRenter, amount: number): number => {
-  const rentAmount = unit.lease?.rent_amount || 0;
-  return Math.max(0, rentAmount - amount);
+// Calculate remaining balance for partial payments (including service fee)
+const calculateRemainingBalance = (unit: UnitWithRenter, amount: number, receiptData?: any): number => {
+  // Use rent_amount from receipt_data if available (for promotional payments), otherwise use lease rent_amount
+  // Parse as number to handle string values from JSON
+  const rentAmount = parseFloat(String(receiptData?.rent_amount || unit.lease?.rent_amount || 0)) || 0;
+  // Always get service fee from receipt_data first, then fallback to lease, ensure it's a number
+  const servicesFee = parseFloat(String(receiptData?.services_fee ?? unit.lease?.services_fee ?? 0)) || 0;
+  const totalAmount = rentAmount + servicesFee;
+  return Math.max(0, totalAmount - amount);
 };
 
 export default function ReceiptPrint({
@@ -128,10 +133,16 @@ export default function ReceiptPrint({
   // Check if this is a pro-rata payment
   const isProrataPayment = receipt.receipt_data?.payment_type === 'prorata';
   
-  const rentAmount = unit.lease?.rent_amount || 0;
-  const remainingBalance = calculateRemainingBalance(unit, amount);
+  // Use rent_amount from receipt_data if available (for promotional payments), otherwise use lease rent_amount
+  // Parse as number to handle string values from JSON
+  const rentAmount = parseFloat(String(receipt.receipt_data?.rent_amount || unit.lease?.rent_amount || 0)) || 0;
+  // Always get service fee from receipt_data first, then fallback to lease, ensure it's a number
+  const servicesFee = parseFloat(String(receipt.receipt_data?.services_fee ?? unit.lease?.services_fee ?? 0)) || 0;
+  const totalAmount = rentAmount + servicesFee;
+  const remainingBalance = calculateRemainingBalance(unit, amount, receipt.receipt_data);
   // Pro-rata payments are always fully paid, so don't show as partial
-  const isPartialPayment = !isInsurancePayment && !isProrataPayment && amount < rentAmount;
+  // Check against total amount (rent + service fee) for rent payments
+  const isPartialPayment = !isInsurancePayment && !isProrataPayment && amount < totalAmount;
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
@@ -267,14 +278,20 @@ export default function ReceiptPrint({
                       {formatCurrency(receipt.receipt_data?.rent_amount ?? rentAmount)} د.ع
                     </span>
                   </div>
-                  {receipt.receipt_data?.services_fee && receipt.receipt_data.services_fee > 0 && (
-                    <div className="flex justify-between">
-                      <span>رسوم الخدمات:</span>
-                      <span className="font-medium">
-                        {formatCurrency(receipt.receipt_data.services_fee)} د.ع
-                      </span>
-                    </div>
-                  )}
+                  {/* Always show service fee line, even if 0, to make it clear what's included */}
+                  <div className="flex justify-between">
+                    <span>رسوم الخدمات:</span>
+                    <span className="font-medium">
+                      {formatCurrency(servicesFee)} د.ع
+                    </span>
+                  </div>
+                  {/* Show total amount due (rent + service fee) */}
+                  <div className="flex justify-between border-t border-gray-300 pt-1 mt-1">
+                    <span className="font-bold">المبلغ الإجمالي المستحق:</span>
+                    <span className="font-bold text-primary">
+                      {formatCurrency(totalAmount)} د.ع
+                    </span>
+                  </div>
                 </>
               )}
               {/* Insurance amount - only show for insurance payments */}

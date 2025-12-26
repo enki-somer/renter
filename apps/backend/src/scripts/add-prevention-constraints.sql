@@ -5,8 +5,8 @@
 ALTER TABLE payments ADD CONSTRAINT check_payment_status_consistency 
 CHECK (
   (status = 'paid' AND balance <= 0.01) OR
-  (status = 'partial' AND paid_amount > 0 AND balance > 0.01) OR
-  (status = 'partial_overdue' AND paid_amount > 0 AND balance > 0.01) OR
+  (status = 'partial' AND paid_amount > 0 AND balance >= 0.01) OR
+  (status = 'partial_overdue' AND paid_amount > 0 AND balance >= 0.01) OR
   (status = 'pending' AND paid_amount = 0) OR
   (status = 'overdue' AND paid_amount = 0)
 );
@@ -28,8 +28,11 @@ CHECK (penalty_amount = ROUND(penalty_amount, 2));
 ALTER TABLE payments ADD CONSTRAINT check_positive_amounts 
 CHECK (amount >= 0 AND carryover_amount >= 0 AND paid_amount >= 0 AND penalty_amount >= 0);
 
-ALTER TABLE payments ADD CONSTRAINT check_paid_not_exceed_total 
-CHECK (paid_amount <= (amount + carryover_amount + penalty_amount));
+-- Paid amount not exceeding total constraint - REMOVED
+-- This constraint was removed to allow service fees to be collected with rent payments
+-- Service fees are collected together with rent but paid_amount can exceed amount
+-- ALTER TABLE payments ADD CONSTRAINT check_paid_not_exceed_total 
+-- CHECK (paid_amount <= (amount + carryover_amount + penalty_amount));
 
 -- 4. ADD CARRYOVER LOGIC CONSTRAINTS
 ALTER TABLE payments ADD CONSTRAINT check_carryover_reference 
@@ -41,14 +44,22 @@ CHECK (
 -- 5. CREATE TRIGGER FOR AUTOMATIC STATUS UPDATES
 CREATE OR REPLACE FUNCTION update_payment_status()
 RETURNS TRIGGER AS $$
+DECLARE
+  total_amount DECIMAL(10,2);
 BEGIN
+  -- Calculate total amount with tolerance for decimal precision
+  -- amount already includes rent + service_fee
+  total_amount := COALESCE(NEW.amount, 0) + COALESCE(NEW.carryover_amount, 0) + COALESCE(NEW.penalty_amount, 0);
+  
   -- Calculate if payment is overdue (5-day grace period)
   IF NEW.due_date < CURRENT_DATE - INTERVAL '5 days' THEN
     -- Payment is overdue
-    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+    -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
+    IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
-    ELSIF NEW.paid_amount > 0 THEN
+    ELSIF COALESCE(NEW.paid_amount, 0) > 0 THEN
       NEW.status = 'partial_overdue';
       NEW.status_ar = 'جزئي متأخر';
     ELSE
@@ -57,10 +68,12 @@ BEGIN
     END IF;
   ELSE
     -- Payment is not overdue
-    IF NEW.paid_amount >= (NEW.amount + NEW.carryover_amount + NEW.penalty_amount) THEN
+    -- Use tolerance of 0.01 for floating-point comparison
+    -- amount already includes rent + service_fee, so check against total_amount only
+    IF COALESCE(NEW.paid_amount, 0) >= (total_amount - 0.01) THEN
       NEW.status = 'paid';
       NEW.status_ar = 'مدفوع';
-    ELSIF NEW.paid_amount > 0 THEN
+    ELSIF COALESCE(NEW.paid_amount, 0) > 0 THEN
       NEW.status = 'partial';
       NEW.status_ar = 'جزئي';
     ELSE

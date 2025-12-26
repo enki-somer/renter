@@ -447,8 +447,8 @@ export class PaymentService {
           ? 'تحويل بنكي'
           : 'شيك';
 
-      // Update payment record - always set amount to include services_fee to satisfy constraint
-      // This ensures constraint check_paid_not_exceed_total passes: paid_amount <= amount
+      // Update payment record - always set amount to include services_fee
+      // Note: paid_amount can exceed amount when service fees are included (constraint removed)
       const updatePaymentQuery = `
         UPDATE payments
         SET 
@@ -2714,10 +2714,8 @@ export class PaymentService {
         ]);
       } else {
         // Create new rent payment record for this month, marked as fully paid
-        // Ensure amount includes services_fee to satisfy constraint
-        // Use max of pro-rata amount and expected total to ensure constraint passes
-        const paymentAmount = Math.max(amount, expectedTotalAmount);
-        
+        // Amount includes services_fee (expectedTotalAmount = rent + services_fee)
+        // paid_amount can exceed amount when service fees are included
         const rentPaymentQuery = `
           INSERT INTO payments (
             lease_id,
@@ -2743,7 +2741,7 @@ export class PaymentService {
 
         await client.query(rentPaymentQuery, [
           leaseId,
-          paymentAmount, // amount = max(pro-rata amount, expected total) to ensure constraint passes
+          expectedTotalAmount, // amount = rent + services_fee (expected total for the period)
           amount, // paid_amount = pro-rata amount (what was actually paid)
           'rent',
           'إيجار',
@@ -3015,7 +3013,18 @@ export class PaymentService {
     `;
 
     const result = await DatabaseService.query<ReceiptRecord>(query, [renterId]);
-    return result.rows;
+    
+    // Parse receipt_data if it's a string (shouldn't happen with JSONB, but be safe)
+    return result.rows.map(receipt => {
+      if (receipt.receipt_data && typeof receipt.receipt_data === 'string') {
+        try {
+          receipt.receipt_data = JSON.parse(receipt.receipt_data);
+        } catch (e) {
+          console.error('Error parsing receipt_data:', e);
+        }
+      }
+      return receipt;
+    });
   }
 }
 

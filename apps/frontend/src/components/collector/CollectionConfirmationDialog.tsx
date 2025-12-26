@@ -257,6 +257,14 @@ export default function CollectionConfirmationDialog({
                   </div>
                 )}
               </div>
+              {amount < (rentAmount + servicesFee) && (
+                <div>
+                  <span className="text-gray-600">المبلغ المتبقي:</span>
+                  <span className="mr-2 font-medium text-base md:text-lg text-red-600 block mt-1">
+                    {formatCurrency((rentAmount + servicesFee) - amount)} دينار
+                  </span>
+                </div>
+              )}
               <div>
                 <span className="text-gray-600">طريقة الدفع:</span>
                 <span className="mr-2 font-medium">{paymentMethodAr}</span>

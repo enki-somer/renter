@@ -76,27 +76,16 @@ export default function CollectionModal({
     return calculateRentAmountForPeriod(unit.lease, month, year);
   }, [unit.lease, month, year]);
 
-  // Calculate rent amount (without services_fee)
+  // Calculate rent amount (without services_fee) - always returns full rent amount
   const rentAmount = useMemo(() => {
     if (!unit.lease) return 0;
     
-    // If payment is partial, calculate rent portion of remaining balance
-    if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
-      // For partial payments, we need to calculate the rent portion
-      // This is a simplified approach - in reality, we'd need to track rent vs services_fee in partial payments
-      const servicesFee = parseFloat(String(unit.lease.services_fee || 0)) || 0;
-      const rentAmt = currentPeriodPromo?.amount || parseFloat(String(unit.lease.rent_amount || 0)) || 0;
-      const totalDue = rentAmt + servicesFee;
-      const rentPortion = totalDue > 0 ? (unit.payment_details.balance * rentAmt) / totalDue : 0;
-      return rentPortion;
-    }
-    
-    // Otherwise use promotional amount or regular rent amount
+    // Always use promotional amount or regular rent amount (full amount, not portion)
     if (currentPeriodPromo) {
       return currentPeriodPromo.amount;
     }
     return parseFloat(String(unit.lease.rent_amount || 0)) || 0;
-  }, [unit.lease, unit.payment_status, unit.payment_details, currentPeriodPromo]);
+  }, [unit.lease, currentPeriodPromo]);
 
   // Calculate services_fee
   const servicesFee = useMemo(() => {
@@ -108,9 +97,14 @@ export default function CollectionModal({
   const baseAmount = useMemo(() => {
     if (!unit.lease) return 0;
     
-    // If payment is partial, use remaining balance instead of full amount
-    if (unit.payment_status === 'partial' && unit.payment_details && unit.payment_details.balance > 0) {
-      return unit.payment_details.balance;
+    // If payment is partial, calculate remaining balance from total (rent + service_fee) - paid
+    if (unit.payment_status === 'partial' && unit.payment_details) {
+      // Always calculate total from rent + service_fee (not from payment_details.total_amount which might be wrong)
+      const totalAmount = rentAmount + servicesFee;
+      const paidAmount = unit.payment_details.paid_amount || 0;
+      const remainingBalance = Math.max(0, totalAmount - paidAmount);
+      // Use calculated remaining balance if it's greater than 0, otherwise use payment_details.balance as fallback
+      return remainingBalance > 0 ? remainingBalance : (unit.payment_details.balance || 0);
     }
     
     // Otherwise calculate total: rent + services_fee
@@ -248,7 +242,7 @@ export default function CollectionModal({
                   <div className="flex items-center justify-between pt-1 border-t border-gray-200">
                     <span className="text-gray-700 font-semibold">الإجمالي:</span>
                     <span className="mr-2 font-bold text-primary text-lg">
-                      {formatCurrency(baseAmount)} دينار
+                      {formatCurrency(rentAmount + servicesFee)} دينار
                     </span>
                   </div>
                   {currentPeriodPromo?.isPromotional && (
@@ -286,34 +280,6 @@ export default function CollectionModal({
               className="mobile-input text-lg font-semibold"
               inputMode="numeric"
             />
-            <div className="text-xs text-gray-500 mt-1 space-y-1">
-              {unit.payment_status === 'partial' && unit.payment_details ? (
-                <>
-                  <p className="text-yellow-600 font-medium">
-                    المبلغ المتبقي: {formatCurrency(unit.payment_details.balance)} دينار
-                  </p>
-                  <p className="text-gray-500">
-                    المبلغ الإجمالي: {formatCurrency(unit.payment_details.total_amount)} دينار
-                    {' | '}
-                    المدفوع: {formatCurrency(unit.payment_details.paid_amount)} دينار
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>الإيجار: {formatCurrency(rentAmount)} دينار</p>
-                  <p>رسوم الخدمات: {servicesFee > 0 ? formatCurrency(servicesFee) : 'بلا'} دينار</p>
-                  <p className="font-semibold text-primary">الإجمالي: {formatCurrency(baseAmount)} دينار</p>
-                  {currentPeriodPromo?.isPromotional && (
-                    <div className="flex items-center gap-1 text-purple-600">
-                      <Tag className="w-3 h-3" />
-                      <span className="font-medium">
-                        مبلغ ترويجي (المبلغ العادي: {formatCurrency(currentPeriodPromo.regularAmount)} دينار)
-                      </span>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
           </div>
 
           {/* Payment Method */}
