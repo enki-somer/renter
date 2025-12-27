@@ -187,6 +187,23 @@ export interface GenerateContractPDFRequest {
   contract_data: ContractData;
 }
 
+export interface ContractVariables {
+  contract_Date: string;
+  tenant_name: string;
+  nationaID_number: string;
+  ID_number: string; // Alias for nationaID_number
+  mobile_number: string;
+  unit_number: string;
+  floor_number: number;
+  building_name: string;
+  rent_amount: string;
+  insurance_amount: string;
+  services_fee: string;
+  start_lease_date: string;
+  end_lease_date: string;
+  calculated_period: string;
+}
+
 // Request/Response DTOs
 export interface CreateBuildingRequest {
   name?: string;

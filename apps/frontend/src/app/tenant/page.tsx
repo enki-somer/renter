@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { tenantApi } from '@/lib/api';
 import { FullPageLoading } from '@/components/ui/UnifiedLoadingSystem';
+import TenantContractViewer from '@/components/contract/TenantContractViewer';
 import { 
   Home, 
   Calendar, 
@@ -12,8 +14,10 @@ import {
   Clock,
   MapPin,
   Building2,
-  MessageSquare
+  MessageSquare,
+  FileText
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 // Date formatting helper
 const formatDate = (dateStr: string): string => {
   const date = new Date(dateStr);
@@ -22,6 +26,8 @@ const formatDate = (dateStr: string): string => {
 };
 
 export default function TenantDashboardPage() {
+  const [viewingContract, setViewingContract] = useState(false);
+  
   const { data: dashboard, isLoading, error } = useQuery({
     queryKey: ['tenant', 'dashboard'],
     queryFn: tenantApi.getDashboard,
@@ -206,9 +212,20 @@ export default function TenantDashboardPage() {
         {/* Lease Information */}
         {lease && (
           <div className="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-gray-200">
-            <div className="flex items-center gap-2 mb-4">
-              <DollarSign className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-gray-900 md:text-lg">معلومات العقد</h3>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-blue-600" />
+                <h3 className="font-bold text-gray-900 md:text-lg">معلومات العقد</h3>
+              </div>
+              <Button
+                onClick={() => setViewingContract(true)}
+                size="sm"
+                variant="outline"
+                className="gap-2 text-blue-600 hover:bg-blue-50 hover:border-blue-300"
+              >
+                <FileText className="w-4 h-4" />
+                عرض العقد
+              </Button>
             </div>
             <div className="space-y-2 md:space-y-3">
               <div className="flex items-center justify-between">
@@ -245,6 +262,14 @@ export default function TenantDashboardPage() {
           <p className="text-gray-700 font-medium md:text-lg">لا يوجد عقد نشط</p>
           <p className="text-sm md:text-base text-gray-500 mt-1">يرجى الاتصال بالإدارة</p>
         </div>
+      )}
+
+      {/* Contract Viewer Modal - Read-only PDF for tenants */}
+      {lease && viewingContract && (
+        <TenantContractViewer
+          leaseId={lease.id}
+          onClose={() => setViewingContract(false)}
+        />
       )}
     </div>
   );

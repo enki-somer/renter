@@ -393,6 +393,52 @@ export const leaseApi = {
   },
 };
 
+// Contract API
+export const contractApi = {
+  getHTML: async (leaseId: string, version?: 'filled' | 'edited'): Promise<string> => {
+    const versionParam = version ? `?version=${version}` : '';
+    const response = await api.get(`/contracts/${leaseId}/html${versionParam}`, {
+      responseType: 'text',
+    });
+    return response.data;
+  },
+
+  saveHTML: async (leaseId: string, html: string): Promise<void> => {
+    await api.put(`/contracts/${leaseId}/html`, { html });
+  },
+
+  generateHTML: async (leaseId: string): Promise<string> => {
+    const response = await api.post<ApiResponse<{ html: string }>>(`/contracts/${leaseId}/generate`);
+    if (!response.data.data) {
+      throw new Error('Failed to generate contract HTML');
+    }
+    return response.data.data.html;
+  },
+
+  getPDF: async (leaseId: string): Promise<Blob> => {
+    const response = await api.get(`/contracts/${leaseId}/pdf`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  getPDFPreview: async (leaseId: string): Promise<string> => {
+    const response = await api.get<ApiResponse<{ pdf: string }>>(`/contracts/${leaseId}/pdf/preview`);
+    if (!response.data.data) {
+      throw new Error('Failed to generate PDF preview');
+    }
+    return response.data.data.pdf;
+  },
+
+  getVariables: async (leaseId: string): Promise<any> => {
+    const response = await api.get<ApiResponse<any>>(`/contracts/${leaseId}/variables`);
+    if (!response.data.data) {
+      throw new Error('Failed to fetch contract variables');
+    }
+    return response.data.data;
+  },
+};
+
 
 // Health check
 export const healthApi = {

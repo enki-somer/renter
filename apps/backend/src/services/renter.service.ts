@@ -464,6 +464,10 @@ export class RenterService {
     try {
       const contractData = await ContractService.generateContractData(newLease.id);
       await ContractService.storeContractData(newLease.id, contractData);
+      
+      // Also generate HTML contract
+      const { ContractHTMLService } = await import('./contract-html.service');
+      await ContractHTMLService.generateFilledHTML(newLease.id);
     } catch (error) {
       console.error('Error generating contract data:', error);
       // Don't fail the lease creation if contract generation fails
