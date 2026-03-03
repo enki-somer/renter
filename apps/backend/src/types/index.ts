@@ -597,14 +597,14 @@ export interface ReturnToTenantRequest {
 
 // Owner Advances types
 export type AdvanceTransactionType = 'loan' | 'debt';
-export type AdvanceStatus = 'pending' | 'partially_settled' | 'fully_settled';
+export type AdvanceStatus = 'pending' | 'partially_settled' | 'fully_settled' | 'awaiting_approval' | 'rejected';
 export type AdvanceSettlementType = 'auto' | 'manual';
 
 export interface OwnerAdvance {
   id: string;
   owner_id: string;
   building_id?: string;
-  admin_id: string;
+  admin_id: string | null;
   transaction_type: AdvanceTransactionType;
   amount: number;
   remaining_balance: number;
@@ -615,6 +615,12 @@ export interface OwnerAdvance {
   notes_ar?: string;
   receipt_url?: string;
   metadata?: any;
+  // Collector-initiated loan audit trail
+  requested_by_collector_id?: string;
+  approved_by_admin_id?: string;
+  rejection_reason?: string;
+  approved_at?: Date;
+  rejected_at?: Date;
   created_at: Date;
   updated_at: Date;
 }
@@ -629,6 +635,10 @@ export interface OwnerAdvanceWithDetails extends OwnerAdvance {
     name_ar: string;
   };
   admin?: {
+    id: string;
+    name?: string;
+  };
+  requested_by_collector?: {
     id: string;
     name?: string;
   };
@@ -791,6 +801,7 @@ export interface TenantPaymentHistory {
     receipt_number?: string;
     payment_method?: string;
     receipt_data?: any;
+    receipt_id?: string;
   }>;
   total_amount: number;
   total_paid: number;

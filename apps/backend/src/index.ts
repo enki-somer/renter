@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
+import fs from 'fs';
 import { Server } from 'socket.io';
 import cron from 'node-cron';
 import { initializeSocketIO } from './utils/socket';
@@ -30,6 +31,7 @@ import utilityBillRoutes from './routes/utility-bill.routes';
 import contractRoutes from './routes/contract.routes';
 import { RentReminderService } from './services/rent-reminder.service';
 import { LeaseExpirationService } from './services/lease-expiration.service';
+import { authenticate } from './middleware/auth.middleware';
 
 // Load environment variables
 dotenv.config();
@@ -68,14 +70,56 @@ io.on('connection', (socket) => {
 // This allows Express to trust X-Forwarded-* headers
 app.set('trust proxy', true);
 
-// Security middleware
-app.use(helmet());
+// Security middleware - Configure helmet to allow images from all origins
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  crossOriginEmbedderPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "http:", "https:", "*"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+    },
+  },
+}));
 
 // CORS configuration - Allow all origins in development for mobile testing
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production' 
-    ? (process.env.FRONTEND_URL || 'http://localhost:3000')
-    : true, // Allow all origins in development (needed for Expo Go)
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, Postman, etc)
+    if (!origin) return callback(null, true);
+    
+    // In development, allow all
+    if (process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+    
+    // In production, allow specific origins and Capacitor apps
+    const allowedOrigins = [
+      process.env.FRONTEND_URL,
+      'https://mobile.almalakya.sbs',  // Mobile web browser
+      'http://localhost:3000',
+      'http://localhost',
+      'https://localhost',  // Capacitor apps use https://localhost
+      'capacitor://localhost',
+      'ionic://localhost',
+    ].filter(Boolean); // Remove undefined values
+    
+    // Check if origin matches allowed origins or is a Capacitor app
+    const isAllowed = allowedOrigins.some(allowed => 
+      allowed && (origin === allowed || origin.startsWith(allowed))
+    ) || origin.startsWith('capacitor://') || origin.startsWith('ionic://');
+    
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      // Log rejected origin for debugging
+      console.log(`[CORS] Rejected origin: ${origin}`);
+      // Don't throw error, just reject
+      callback(null, false);
+    }
+  },
   credentials: true,
 }));
 
@@ -117,6 +161,33 @@ app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Middleware to allow public access to static upload files (bypass auth)
+// This ensures /api/uploads/* and /api/public/uploads/* paths are accessible without authentication
+app.use((req, res, next) => {
+  // Allow public access to static upload files
+  if (req.path.startsWith('/api/uploads/') || req.path.startsWith('/api/public/uploads/') || req.path.startsWith('/uploads/')) {
+    // Set CORS headers for static files
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    
+    // Handle preflight requests
+    if (req.method === 'OPTIONS') {
+      return res.status(200).end();
+    }
+  }
+  next();
+});
+
+// Static file options with CORS headers for native apps
+const staticOptions = {
+  setHeaders: (res: express.Response) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+};
+
 // Serve static files for uploaded expense receipts
 // Use environment variable for upload directory if set (for persistent volumes), otherwise use default
 const expensesUploadDir = process.env.UPLOAD_DIR 
@@ -127,8 +198,8 @@ const expensesUploadDir = process.env.UPLOAD_DIR
 console.log(`📁 Serving expense receipts from: ${expensesUploadDir}`);
 
 // Serve static files at both /api/uploads/expenses (for Next.js rewrite) and /uploads/expenses (direct access)
-app.use('/api/uploads/expenses', express.static(expensesUploadDir));
-app.use('/uploads/expenses', express.static(expensesUploadDir));
+app.use('/api/uploads/expenses', express.static(expensesUploadDir, staticOptions));
+app.use('/uploads/expenses', express.static(expensesUploadDir, staticOptions));
 
 // Serve advance receipt files
 const advancesUploadDir = process.env.ADVANCE_RECEIPTS_UPLOAD_DIR 
@@ -137,8 +208,8 @@ const advancesUploadDir = process.env.ADVANCE_RECEIPTS_UPLOAD_DIR
 
 console.log(`📁 Serving advance receipts from: ${advancesUploadDir}`);
 
-app.use('/api/uploads/advances', express.static(advancesUploadDir));
-app.use('/uploads/advances', express.static(advancesUploadDir));
+app.use('/api/uploads/advances', express.static(advancesUploadDir, staticOptions));
+app.use('/uploads/advances', express.static(advancesUploadDir, staticOptions));
 
 // Serve complaint images
 const complaintsUploadDir = process.env.UPLOAD_DIR 
@@ -147,8 +218,8 @@ const complaintsUploadDir = process.env.UPLOAD_DIR
 
 console.log(`📁 Serving complaint images from: ${complaintsUploadDir}`);
 
-app.use('/api/uploads/complaints', express.static(complaintsUploadDir));
-app.use('/uploads/complaints', express.static(complaintsUploadDir));
+app.use('/api/uploads/complaints', express.static(complaintsUploadDir, staticOptions));
+app.use('/uploads/complaints', express.static(complaintsUploadDir, staticOptions));
 
 // Serve utility bill images
 const billsUploadDir = process.env.UPLOAD_DIR 
@@ -157,8 +228,157 @@ const billsUploadDir = process.env.UPLOAD_DIR
 
 console.log(`📁 Serving utility bill images from: ${billsUploadDir}`);
 
-app.use('/api/uploads/bills', express.static(billsUploadDir));
-app.use('/uploads/bills', express.static(billsUploadDir));
+app.use('/api/uploads/bills', express.static(billsUploadDir, staticOptions));
+app.use('/uploads/bills', express.static(billsUploadDir, staticOptions));
+
+// Authenticated image proxy endpoints (for Flutter app)
+// NOTE: If Coolify blocks /api/* requests before they reach Express, these endpoints won't work.
+// Coolify must be configured to allow /api/images/* paths OR use a different path outside /api/*
+console.log(`📁 Setting up authenticated image proxy endpoints for mobile app access`);
+
+// Test endpoint to verify image proxy is accessible (for debugging)
+app.get('/api/images/test', authenticate, (req, res) => {
+  res.json({ 
+    success: true, 
+    message: 'Image proxy endpoint is accessible',
+    user: req.user,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Debug endpoint to check headers (no auth required for debugging)
+app.get('/api/images/debug', (req, res) => {
+  res.json({
+    path: req.path,
+    method: req.method,
+    headers: req.headers,
+    cookies: req.cookies,
+    authorization: req.headers.authorization,
+    xAuthorization: req.headers['x-authorization']
+  });
+});
+
+// Alternative: Try serving images without /api prefix (if Coolify routes root paths)
+// This might work if Coolify is configured to route all paths to Express
+app.get('/images/bills/:filename', authenticate, (req, res) => {
+  try {
+    const filename = req.params.filename;
+    const filepath = path.join(billsUploadDir, filename);
+    
+    if (!fs.existsSync(filepath)) {
+      return res.status(404).json({ error: 'Image not found' });
+    }
+    
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.set('Content-Type', getContentType(filename));
+    res.sendFile(filepath);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Bills images proxy
+app.get('/api/images/bills/:filename', authenticate, (req, res) => {
+  try {
+    const filename = req.params.filename;
+    const filepath = path.join(billsUploadDir, filename);
+    
+    console.log(`📸 Image request: ${filename}, path: ${filepath}, exists: ${fs.existsSync(filepath)}`);
+    
+    if (!fs.existsSync(filepath)) {
+      console.error(`❌ Image not found: ${filepath}`);
+      return res.status(404).json({ 
+        error: 'Image not found',
+        message_ar: 'الصورة غير موجودة',
+        filename: filename,
+        filepath: filepath
+      });
+    }
+    
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.set('Content-Type', getContentType(filename));
+    res.set('Cache-Control', 'public, max-age=31536000'); // Cache for 1 year
+    console.log(`✅ Serving image: ${filename}`);
+    res.sendFile(filepath);
+  } catch (error: any) {
+    console.error(`❌ Error serving image:`, error);
+    res.status(500).json({ 
+      error: 'Failed to serve image',
+      message_ar: 'فشل في تحميل الصورة',
+      details: error.message
+    });
+  }
+});
+
+// Expenses images proxy
+app.get('/api/images/expenses/:filename', authenticate, (req, res) => {
+  const filename = req.params.filename;
+  const filepath = path.join(expensesUploadDir, filename);
+  
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({ 
+      error: 'Image not found',
+      message_ar: 'الصورة غير موجودة'
+    });
+  }
+  
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Content-Type', getContentType(filename));
+  res.sendFile(filepath);
+});
+
+// Complaints images proxy
+app.get('/api/images/complaints/:filename', authenticate, (req, res) => {
+  const filename = req.params.filename;
+  const filepath = path.join(complaintsUploadDir, filename);
+  
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({ 
+      error: 'Image not found',
+      message_ar: 'الصورة غير موجودة'
+    });
+  }
+  
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Content-Type', getContentType(filename));
+  res.sendFile(filepath);
+});
+
+// Advances images proxy
+app.get('/api/images/advances/:filename', authenticate, (req, res) => {
+  const filename = req.params.filename;
+  const filepath = path.join(advancesUploadDir, filename);
+  
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({ 
+      error: 'Image not found',
+      message_ar: 'الصورة غير موجودة'
+    });
+  }
+  
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Content-Type', getContentType(filename));
+  res.sendFile(filepath);
+});
+
+// Helper function to determine content type from filename
+function getContentType(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  const contentTypes: { [key: string]: string } = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+  };
+  return contentTypes[ext] || 'application/octet-stream';
+}
 
 // Logging middleware
 if (process.env.NODE_ENV !== 'production') {
@@ -328,11 +548,23 @@ cron.schedule(cronSchedule, async () => {
 console.log(`⏰ Lease expiration cron job scheduled: ${scheduleInfo} → ${cronSchedule} (timezone: ${timezone})`);
 
 // Start server
-server.listen(PORT, () => {
+// In development, listen on 0.0.0.0 to allow network access (for Capacitor emulator)
+// In production, listen on all interfaces by default
+const listenCallback = () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`🌐 Network access enabled - accessible from network IP on port ${PORT}`);
+  }
   console.log(`🔌 Socket.IO server initialized`);
-});
+};
+
+if (process.env.NODE_ENV === 'development') {
+  // Listen on all interfaces (0.0.0.0) to allow network access
+  server.listen({ port: PORT, host: '0.0.0.0' }, listenCallback);
+} else {
+  server.listen(PORT, listenCallback);
+}
 
 export default app;

@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { CollectorService } from '../services/collector.service';
 import { PaymentService } from '../services/payment.service';
+import { DatabaseService } from '../services/database.service';
 import { ApiResponse, CreateCollectorRequest, UpdateCollectorRequest, AssignBuildingsRequest, RecordCollectionRequest, CollectorDashboardResponse } from '../types';
 import { AuthService } from '../services/auth.service';
 
@@ -327,8 +329,50 @@ export class CollectorController {
   }
 
   /**
+   * Get current collector's assigned buildings
+   * GET /api/collectors/me/buildings
+   */
+  static async getMyBuildings(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const buildings = await CollectorService.getCollectorBuildings(req.user.id);
+
+      const response: ApiResponse = {
+        success: true,
+        data: buildings,
+        message: 'Buildings retrieved successfully',
+        message_ar: 'تم استرجاع المباني بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting collector buildings:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve buildings',
+        message_ar: 'فشل في استرجاع المباني',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Get current collector's units with renters
-   * GET /api/collectors/me/units?month=1&year=2024
+   * GET /api/collectors/me/units?month=1&year=2024&building_id=uuid
    */
   static async getMyUnits(req: Request, res: Response) {
     try {
@@ -344,9 +388,24 @@ export class CollectorController {
 
       const month = req.query.month ? parseInt(req.query.month as string) : undefined;
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      let buildingId = req.query.building_id as string | undefined;
 
-      const units = await CollectorService.getCollectorUnitsAndRenters(req.user.id, month, year);
-      
+      if (buildingId) {
+        const buildings = await CollectorService.getCollectorBuildings(req.user.id);
+        const allowed = buildings.some((b) => b.id === buildingId);
+        if (!allowed) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'Building not assigned to this collector',
+            message_ar: 'المبنى غير معين لهذا المحصل',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(403).json(response);
+        }
+      }
+
+      const units = await CollectorService.getCollectorUnitsAndRenters(req.user.id, month, year, buildingId);
+
       const response: ApiResponse = {
         success: true,
         data: units,
@@ -354,11 +413,11 @@ export class CollectorController {
         message_ar: 'تم استرجاع الوحدات بنجاح',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.json(response);
     } catch (error: any) {
       console.error('Error getting collector units:', error);
-      
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
@@ -366,14 +425,14 @@ export class CollectorController {
         message_ar: 'فشل في استرجاع الوحدات',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.status(500).json(response);
     }
   }
 
   /**
    * Get current collector's dashboard
-   * GET /api/collectors/me/dashboard?month=1&year=2024
+   * GET /api/collectors/me/dashboard?month=1&year=2024&building_id=uuid
    */
   static async getMyDashboard(req: Request, res: Response) {
     try {
@@ -390,15 +449,30 @@ export class CollectorController {
       const now = new Date();
       const month = req.query.month ? parseInt(req.query.month as string) : now.getMonth() + 1;
       const year = req.query.year ? parseInt(req.query.year as string) : now.getFullYear();
+      let buildingId = req.query.building_id as string | undefined;
+
+      if (buildingId) {
+        const buildings = await CollectorService.getCollectorBuildings(req.user.id);
+        const allowed = buildings.some((b) => b.id === buildingId);
+        if (!allowed) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'Building not assigned to this collector',
+            message_ar: 'المبنى غير معين لهذا المحصل',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(403).json(response);
+        }
+      }
 
       // Get units
-      const units = await CollectorService.getCollectorUnitsAndRenters(req.user.id, month, year);
-      
+      const units = await CollectorService.getCollectorUnitsAndRenters(req.user.id, month, year, buildingId);
+
       // Get stats
-      const stats = await CollectorService.getCollectorStats(req.user.id, month, year);
-      
+      const stats = await CollectorService.getCollectorStats(req.user.id, month, year, buildingId);
+
       // Get expected collection
-      const { total_expected_collection } = await CollectorService.getCollectorOwnersAndExpectedCollection(req.user.id);
+      const { total_expected_collection } = await CollectorService.getCollectorOwnersAndExpectedCollection(req.user.id, buildingId);
 
       const dashboard: CollectorDashboardResponse = {
         stats: {
@@ -409,7 +483,7 @@ export class CollectorController {
         },
         units,
       };
-      
+
       const response: ApiResponse = {
         success: true,
         data: dashboard,
@@ -417,11 +491,11 @@ export class CollectorController {
         message_ar: 'تم استرجاع لوحة التحكم بنجاح',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.json(response);
     } catch (error: any) {
       console.error('Error getting collector dashboard:', error);
-      
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
@@ -429,7 +503,7 @@ export class CollectorController {
         message_ar: 'فشل في استرجاع لوحة التحكم',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.status(500).json(response);
     }
   }
@@ -744,6 +818,127 @@ export class CollectorController {
   }
 
   /**
+   * Update current collector's profile
+   * PUT /api/collectors/me/profile
+   */
+  static async updateMyProfile(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const data: { name?: string; phone?: string } = {};
+      if (req.body.name !== undefined) data.name = req.body.name;
+      if (req.body.phone !== undefined) data.phone = req.body.phone;
+
+      if (Object.keys(data).length === 0) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'No fields to update',
+          message_ar: 'لا توجد حقول للتحديث',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      const collector = await CollectorService.updateCollector(req.user.id, data as UpdateCollectorRequest);
+
+      const response: ApiResponse = {
+        success: true,
+        data: collector,
+        message: 'Profile updated successfully',
+        message_ar: 'تم تحديث الملف الشخصي بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error updating collector profile:', error);
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to update profile',
+        message_ar: 'فشل في تحديث الملف الشخصي',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Change current collector's password
+   * PUT /api/collectors/me/password
+   */
+  static async changeMyPassword(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const { current_password, new_password } = req.body;
+
+      const userResult = await DatabaseService.query<{ password_hash: string }>(
+        'SELECT password_hash FROM users WHERE id = $1 AND role = $2',
+        [req.user.id, 'collector']
+      );
+
+      if (userResult.rows.length === 0) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Collector not found',
+          message_ar: 'المحصل غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      const passwordMatch = await bcrypt.compare(current_password, userResult.rows[0].password_hash);
+      if (!passwordMatch) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Current password is incorrect',
+          message_ar: 'كلمة المرور الحالية غير صحيحة',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      await CollectorService.updateCollector(req.user.id, { password: new_password } as UpdateCollectorRequest);
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'Password changed successfully',
+        message_ar: 'تم تغيير كلمة المرور بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error changing collector password:', error);
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to change password',
+        message_ar: 'فشل في تغيير كلمة المرور',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Get all receipts for a collector (admin only)
    * GET /api/admin/collectors/:id/receipts?month=1&year=2024
    */
@@ -921,6 +1116,54 @@ export class CollectorController {
       };
 
       res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get all unique owners from the collector's managed buildings
+   * GET /api/collectors/me/owners
+   * Auth: Collector only
+   */
+  static async getMyOwners(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      const query = `
+        SELECT DISTINCT
+          u.id,
+          u.name,
+          b.id AS building_id,
+          b.name_ar AS building_name
+        FROM collector_buildings cb
+        INNER JOIN buildings b ON b.id = cb.building_id
+        INNER JOIN building_owners bo ON bo.building_id = b.id
+        INNER JOIN users u ON u.id = bo.owner_id AND u.role = 'owner'
+        WHERE cb.collector_id = $1
+        ORDER BY u.name ASC
+      `;
+
+      const result = await DatabaseService.query(query, [req.user.id]);
+
+      res.json({
+        success: true,
+        data: result.rows,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Error getting collector owners:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Failed to retrieve owners',
+        message_ar: 'فشل في استرجاع الملاك',
+        timestamp: new Date().toISOString(),
+      });
     }
   }
 

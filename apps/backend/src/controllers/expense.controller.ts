@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ExpenseService } from '../services/expense.service';
+import { CollectorService } from '../services/collector.service';
 import { DatabaseService } from '../services/database.service';
 import { ApiResponse, UpdateExpenseStatusRequest } from '../types';
 import { emitSocketEvent } from '../utils/socket';
@@ -121,7 +122,7 @@ export class ExpenseController {
 
   /**
    * Get collector's expenses
-   * GET /api/collectors/me/expenses
+   * GET /api/collectors/me/expenses?building_id=uuid
    */
   static async getMyExpenses(req: Request, res: Response) {
     try {
@@ -135,7 +136,22 @@ export class ExpenseController {
         return res.status(401).json(response);
       }
 
-      const expenses = await ExpenseService.getCollectorExpenses(req.user.id);
+      let buildingId = req.query.building_id as string | undefined;
+      if (buildingId) {
+        const buildings = await CollectorService.getCollectorBuildings(req.user.id);
+        const allowed = buildings.some((b) => b.id === buildingId);
+        if (!allowed) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'Building not assigned to this collector',
+            message_ar: 'المبنى غير معين لهذا المحصل',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(403).json(response);
+        }
+      }
+
+      const expenses = await ExpenseService.getCollectorExpenses(req.user.id, buildingId);
 
       const response: ApiResponse = {
         success: true,
@@ -148,7 +164,7 @@ export class ExpenseController {
       res.json(response);
     } catch (error: any) {
       console.error('Error getting expenses:', error);
-      
+
       const response: ApiResponse = {
         success: false,
         error: error.message,
@@ -156,7 +172,7 @@ export class ExpenseController {
         message_ar: 'فشل في استرجاع المصروفات',
         timestamp: new Date().toISOString(),
       };
-      
+
       res.status(500).json(response);
     }
   }

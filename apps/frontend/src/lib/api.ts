@@ -1162,6 +1162,30 @@ export const advanceApi = {
     }
     return response.data.data;
   },
+
+  // Approve a collector-submitted loan request
+  approve: async (id: string, autoDeduct: boolean): Promise<OwnerAdvance> => {
+    const response = await api.post<ApiResponse<OwnerAdvance>>(`/advances/${id}/approve`, { auto_deduct: autoDeduct });
+    if (!response.data.data) {
+      throw new Error('Failed to approve advance');
+    }
+    return response.data.data;
+  },
+
+  // Reject a collector-submitted loan request
+  reject: async (id: string, reason?: string): Promise<OwnerAdvance> => {
+    const response = await api.post<ApiResponse<OwnerAdvance>>(`/advances/${id}/reject`, { reason });
+    if (!response.data.data) {
+      throw new Error('Failed to reject advance');
+    }
+    return response.data.data;
+  },
+
+  // Get all advances submitted by a specific collector (admin view)
+  getCollectorAdvances: async (collectorId: string): Promise<OwnerAdvance[]> => {
+    const response = await api.get<ApiResponse<OwnerAdvance[]>>(`/advances/collector/${collectorId}`);
+    return response.data.data || [];
+  },
 };
 
 // Advance Receipts API

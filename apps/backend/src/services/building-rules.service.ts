@@ -79,8 +79,8 @@ export class BuildingRulesService {
     section: string,
     data: UpdateBuildingRuleRequest
   ): Promise<BuildingRule | null> {
-    const fields = [];
-    const values = [];
+    const fields: string[] = [];
+    const values: any[] = [];
     let paramCount = 1;
 
     Object.entries(data).forEach(([key, value]) => {

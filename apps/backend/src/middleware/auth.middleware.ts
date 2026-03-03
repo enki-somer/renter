@@ -7,6 +7,19 @@ import { ApiResponse } from '../types';
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    // Debug logging for image proxy endpoints
+    const isImageRequest = req.path.startsWith('/api/images/') || req.path.startsWith('/images/');
+    if (isImageRequest) {
+      console.log('🔍 Image request auth check:', {
+        path: req.path,
+        method: req.method,
+        hasCookie: !!req.cookies?.authToken,
+        authHeader: req.headers.authorization ? 'present' : 'missing',
+        allHeaders: Object.keys(req.headers),
+        authorizationHeader: req.headers.authorization
+      });
+    }
+    
     // Get token from cookie (for web) or Authorization header (for mobile)
     let token = req.cookies?.authToken;
     
@@ -15,6 +28,20 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       const authHeader = req.headers.authorization;
       if (authHeader && authHeader.startsWith('Bearer ')) {
         token = authHeader.substring(7);
+      }
+      // Also check X-Authorization header (some proxies use this)
+      if (!token) {
+        const xAuthHeader = req.headers['x-authorization'] as string;
+        if (xAuthHeader && xAuthHeader.startsWith('Bearer ')) {
+          token = xAuthHeader.substring(7);
+        }
+      }
+      // Fallback: check query parameter (for image requests if headers are stripped by proxy)
+      if (!token && isImageRequest) {
+        const queryToken = req.query.token as string;
+        if (queryToken) {
+          token = queryToken;
+        }
       }
     }
 

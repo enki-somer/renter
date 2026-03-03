@@ -145,5 +145,5 @@ coolify-build-log.md
 **/*KB*.md
 **/*TRACKER*.md
 fix-*.sql
-mobile apps/mobile/android/app/build/
+
  apps/backend/env.example

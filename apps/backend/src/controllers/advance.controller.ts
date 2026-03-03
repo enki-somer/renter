@@ -10,12 +10,14 @@ export class AdvanceController {
   /**
    * Create a new advance transaction
    * POST /api/advances
-   * Auth: Admin only
+   * Auth: Admin or Collector
    */
   static async createAdvance(req: Request, res: Response): Promise<void> {
     try {
-      const adminId = req.user?.id;
-      if (!adminId) {
+      const callerId = req.user?.id;
+      const callerRole = req.user?.role as 'admin' | 'collector';
+
+      if (!callerId) {
         res.status(401).json({
           success: false,
           message: 'Unauthorized',
@@ -27,7 +29,6 @@ export class AdvanceController {
 
       const data: CreateAdvanceRequest = req.body;
 
-      // Validate required fields
       if (!data.owner_id || !data.transaction_type || !data.amount) {
         res.status(400).json({
           success: false,
@@ -48,13 +49,14 @@ export class AdvanceController {
         return;
       }
 
-      const advance = await AdvanceService.createAdvance(data, adminId);
+      const advance = await AdvanceService.createAdvance(data, callerId, callerRole);
 
+      const isCollector = callerRole === 'collector';
       res.status(201).json({
         success: true,
         data: advance,
-        message: 'Advance created successfully',
-        message_ar: 'تم إنشاء السلفة بنجاح',
+        message: isCollector ? 'Loan request submitted successfully' : 'Advance created successfully',
+        message_ar: isCollector ? 'تم إرسال طلب السلفة بنجاح وبانتظار الموافقة' : 'تم إنشاء السلفة بنجاح',
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
@@ -63,6 +65,152 @@ export class AdvanceController {
         success: false,
         message: error.message || 'Failed to create advance',
         message_ar: error.message || 'فشل إنشاء السلفة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  /**
+   * Approve a collector-submitted loan request
+   * POST /api/advances/:id/approve
+   * Auth: Admin only
+   */
+  static async approveAdvance(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId = req.user?.id;
+
+      if (!adminId) {
+        res.status(401).json({
+          success: false,
+          message: 'Unauthorized',
+          message_ar: 'غير مصرح',
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const autoDeduct = req.body.auto_deduct !== undefined ? Boolean(req.body.auto_deduct) : true;
+      const advance = await AdvanceService.approveAdvance(id, adminId, autoDeduct);
+
+      res.json({
+        success: true,
+        data: advance,
+        message: 'Loan request approved successfully',
+        message_ar: 'تمت الموافقة على طلب السلفة بنجاح',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Error approving advance:', error);
+      const statusCode = error.message.includes('not found') ? 404 : 400;
+      res.status(statusCode).json({
+        success: false,
+        message: error.message || 'Failed to approve loan request',
+        message_ar: error.message || 'فشل الموافقة على طلب السلفة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  /**
+   * Reject a collector-submitted loan request
+   * POST /api/advances/:id/reject
+   * Auth: Admin only
+   */
+  static async rejectAdvance(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const adminId = req.user?.id;
+
+      if (!adminId) {
+        res.status(401).json({
+          success: false,
+          message: 'Unauthorized',
+          message_ar: 'غير مصرح',
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const { reason } = req.body;
+      const advance = await AdvanceService.rejectAdvance(id, adminId, reason);
+
+      res.json({
+        success: true,
+        data: advance,
+        message: 'Loan request rejected',
+        message_ar: 'تم رفض طلب السلفة',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Error rejecting advance:', error);
+      const statusCode = error.message.includes('not found') ? 404 : 400;
+      res.status(statusCode).json({
+        success: false,
+        message: error.message || 'Failed to reject loan request',
+        message_ar: error.message || 'فشل رفض طلب السلفة',
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  /**
+   * Get all advances submitted by a specific collector
+   * GET /api/advances/collector/:collectorId
+   * Auth: Admin only
+   */
+  static async getCollectorAdvances(req: Request, res: Response): Promise<void> {
+    try {
+      const { collectorId } = req.params;
+      const advances = await AdvanceService.getCollectorAdvances(collectorId);
+
+      res.json({
+        success: true,
+        data: advances,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Error fetching collector advances:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Failed to fetch collector advances',
+        message_ar: error.message || 'فشل جلب سلف المحصل',
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  /**
+   * Get advances created by the currently authenticated collector
+   * GET /api/advances/me
+   * Auth: Collector only
+   */
+  static async getMyCreatedAdvances(req: Request, res: Response): Promise<void> {
+    try {
+      const collectorId = req.user?.id;
+      if (!collectorId) {
+        res.status(401).json({
+          success: false,
+          message: 'Unauthorized',
+          message_ar: 'غير مصرح',
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const advances = await AdvanceService.getMyCreatedAdvances(collectorId);
+
+      res.json({
+        success: true,
+        data: advances,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error('Error fetching my advances:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Failed to fetch advances',
+        message_ar: error.message || 'فشل جلب السلف',
         timestamp: new Date().toISOString(),
       });
     }
@@ -126,7 +274,9 @@ export class AdvanceController {
         return;
       }
 
-      const advances = await AdvanceService.getAdvances({ owner_id: ownerId });
+      // Always exclude awaiting_approval and rejected from the owner detail view
+      // (admins use GET /advances with status filter to see those)
+      const advances = await AdvanceService.getOwnerAdvances(ownerId);
 
       res.json({
         success: true,

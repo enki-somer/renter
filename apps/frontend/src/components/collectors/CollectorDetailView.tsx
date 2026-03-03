@@ -18,7 +18,8 @@ import {
   Clock,
   ChevronDown,
   MoreVertical,
-  Users
+  Users,
+  Banknote,
 } from 'lucide-react';
 import MonthFilter from './MonthFilter';
 import CollectorOverviewTab from './CollectorOverviewTab';
@@ -26,6 +27,7 @@ import CollectorCollectionsTab from './CollectorCollectionsTab';
 import CollectorExpensesTab from './CollectorExpensesTab';
 import CollectorBuildingsTab from './CollectorBuildingsTab';
 import CollectorActivityLog from './CollectorActivityLog';
+import CollectorLoansTab from './CollectorLoansTab';
 import { StatusPill, Badge } from './design-primitives';
 import { cn } from '../../lib/utils';
 import { formatNumber } from '../../utils/formatters';
@@ -40,7 +42,7 @@ interface CollectorDetailViewProps {
   onManageBuildings?: (collector: Collector) => void;
 }
 
-type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
+type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities' | 'loans';
 
 const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
@@ -48,6 +50,7 @@ const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
   { id: 'expenses', label: 'المصروفات', icon: Wallet },
   { id: 'buildings', label: 'المباني', icon: Building2 },
   { id: 'activities', label: 'سجل الأنشطة', icon: Clock },
+  { id: 'loans', label: 'السلف', icon: Banknote },
 ];
 
 export default function CollectorDetailView({
@@ -326,6 +329,9 @@ export default function CollectorDetailView({
                 month={selectedMonth}
                 year={selectedYear}
               />
+            )}
+            {activeTab === 'loans' && (
+              <CollectorLoansTab collectorId={collector.id} />
             )}
           </motion.div>
         </AnimatePresence>

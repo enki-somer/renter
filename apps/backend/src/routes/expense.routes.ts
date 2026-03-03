@@ -40,6 +40,10 @@ router.get(
   '/collectors/me/expenses',
   authenticate,
   requireRole('collector'),
+  [
+    query('building_id').optional().isUUID().withMessage('building_id must be a valid UUID'),
+  ],
+  validateRequest,
   ExpenseController.getMyExpenses
 );
 

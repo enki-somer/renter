@@ -509,12 +509,17 @@ export class PaymentService {
           amount,
           collector_name,
           collector_name_ar,
+          issued_date,
           receipt_data
       `;
 
       // Calculate promotion info for this period (reuse already calculated values)
       const rentAmount = rentCalculation.amount;
       const totalAmount = rentAmount + servicesFee;
+      
+      // Calculate cumulative paid amount and remaining balance
+      const cumulativePaidAmount = newPaidAmount;
+      const remainingBalance = Math.max(0, expectedTotalAmount - cumulativePaidAmount);
       
       const receiptData = {
         lease_id: leaseId,
@@ -535,6 +540,8 @@ export class PaymentService {
         promotion_info: rentCalculation.isPromotional
           ? `مبلغ ترويجي: ${rentCalculation.promotionalAmount} دينار (المبلغ العادي: ${rentCalculation.regularAmount} دينار)`
           : null,
+        cumulative_paid_amount: cumulativePaidAmount,
+        remaining_balance: remainingBalance,
       };
 
       const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
@@ -1075,6 +1082,7 @@ export class PaymentService {
           amount,
           collector_name,
           collector_name_ar,
+          issued_date,
           receipt_data
       `;
 
@@ -1621,6 +1629,7 @@ export class PaymentService {
           amount,
           collector_name,
           collector_name_ar,
+          issued_date,
           receipt_data
       `;
 
@@ -1986,6 +1995,7 @@ export class PaymentService {
             amount,
             collector_name,
             collector_name_ar,
+            issued_date,
             receipt_data
         `;
 
@@ -2217,6 +2227,7 @@ export class PaymentService {
           amount,
           collector_name,
           collector_name_ar,
+          issued_date,
           receipt_data
       `;
 
@@ -2537,15 +2548,33 @@ export class PaymentService {
     }
 
     const query = `
-      SELECT r.*
+      SELECT r.*,
+        l.unit_id,
+        rt.name as renter_name,
+        u.unit_number,
+        b.name_ar as building_name_ar
       FROM receipts r
       INNER JOIN payments p ON p.id = r.payment_id
+      INNER JOIN leases l ON l.id = p.lease_id
+      LEFT JOIN renters rt ON rt.id = l.renter_id
+      LEFT JOIN units u ON u.id = l.unit_id
+      LEFT JOIN buildings b ON b.id = u.building_id
       WHERE p.lease_id = $1
       ORDER BY r.issued_date DESC
     `;
 
-    const result = await DatabaseService.query<ReceiptRecord>(query, [leaseId]);
-    return result.rows;
+    const result = await DatabaseService.query<any>(query, [leaseId]);
+    return result.rows.map((row: any) => {
+      const { unit_id, renter_name, unit_number, building_name_ar, ...receiptRow } = row;
+      return {
+        ...receiptRow,
+        unit: {
+          unit_number: unit_number ?? '',
+          building_name_ar: building_name_ar ?? '',
+          renter: { name: renter_name ?? '' },
+        },
+      };
+    });
   }
 
   /**
@@ -2798,6 +2827,7 @@ export class PaymentService {
           amount,
           collector_name,
           collector_name_ar,
+          issued_date,
           receipt_data
       `;
 

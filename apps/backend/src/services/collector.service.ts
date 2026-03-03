@@ -78,14 +78,17 @@ export class CollectorService {
   /**
    * Get units and renters for a collector's buildings
    */
-  static async getCollectorUnitsAndRenters(collectorId: string, month?: number, year?: number): Promise<UnitWithRenter[]> {
+  static async getCollectorUnitsAndRenters(collectorId: string, month?: number, year?: number, buildingId?: string): Promise<UnitWithRenter[]> {
     const now = new Date();
     const targetMonth = month ?? now.getMonth() + 1;
     const targetYear = year ?? now.getFullYear();
 
     // Check if payments table exists
     const paymentTableExists = await this.paymentTableExists();
-    
+
+    const buildingFilter = buildingId ? ' AND u.building_id = $4' : '';
+    const buildingFilterSimple = buildingId ? ' AND u.building_id = $2' : '';
+
     let query: string;
     let params: any[];
 
@@ -233,24 +236,34 @@ export class CollectorService {
               END
             ELSE NULL
           END as payment_status,
-          -- Payment details: paid_amount, total_amount, balance
+          -- Payment details: always return for units with lease so expected amount is correct when no payment row
           CASE 
             WHEN l.id IS NOT NULL THEN
-              (
-                SELECT json_build_object(
-                  'paid_amount', COALESCE(p.paid_amount, 0),
-                  'total_amount', COALESCE(p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0), 0),
-                  'balance', COALESCE(p.balance, 0),
-                  'amount', COALESCE(p.amount, 0),
-                  'carryover_amount', COALESCE(p.carryover_amount, 0),
-                  'penalty_amount', COALESCE(p.penalty_amount, 0)
+              COALESCE(
+                (
+                  SELECT json_build_object(
+                    'paid_amount', COALESCE(p.paid_amount, 0),
+                    'total_amount', COALESCE(p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0), 0),
+                    'balance', COALESCE(p.balance, 0),
+                    'amount', COALESCE(p.amount, 0),
+                    'carryover_amount', COALESCE(p.carryover_amount, 0),
+                    'penalty_amount', COALESCE(p.penalty_amount, 0)
+                  )
+                  FROM payments p
+                  WHERE p.lease_id = l.id 
+                  AND EXTRACT(MONTH FROM p.period_start) = $2
+                  AND EXTRACT(YEAR FROM p.period_start) = $3
+                  AND (p.payment_type IS NULL OR p.payment_type = 'rent')
+                  LIMIT 1
+                ),
+                json_build_object(
+                  'paid_amount', 0,
+                  'total_amount', l.rent_amount + COALESCE(l.services_fee, 0),
+                  'balance', l.rent_amount + COALESCE(l.services_fee, 0),
+                  'amount', l.rent_amount + COALESCE(l.services_fee, 0),
+                  'carryover_amount', 0,
+                  'penalty_amount', 0
                 )
-                FROM payments p
-                WHERE p.lease_id = l.id 
-                AND EXTRACT(MONTH FROM p.period_start) = $2
-                AND EXTRACT(YEAR FROM p.period_start) = $3
-                AND (p.payment_type IS NULL OR p.payment_type = 'rent')
-                LIMIT 1
               )
             ELSE NULL
           END as payment_details,
@@ -266,17 +279,33 @@ export class CollectorService {
                 ELSE true
               END
             ELSE false
-          END as has_unpaid_insurance
+          END as has_unpaid_insurance,
+          CASE
+            WHEN l.id IS NOT NULL AND l.payment_type = 'promotional'
+              AND l.promotional_period_months IS NOT NULL
+              AND l.lease_start_date IS NOT NULL
+              AND (($3 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($2 - EXTRACT(MONTH FROM l.lease_start_date))) >= 0
+              AND (($3 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($2 - EXTRACT(MONTH FROM l.lease_start_date))) < l.promotional_period_months
+              AND EXISTS (
+                SELECT 1 FROM payments p
+                WHERE p.lease_id = l.id
+                  AND EXTRACT(MONTH FROM p.period_start) = $2
+                  AND EXTRACT(YEAR FROM p.period_start) = $3
+                  AND p.status = 'paid'
+                  AND p.payment_method = 'promotional'
+              ) THEN true
+            ELSE false
+          END as is_promotional
         FROM units u
         INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
         INNER JOIN buildings b ON b.id = u.building_id
         INNER JOIN floors f ON f.id = u.floor_id
         LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
         LEFT JOIN renters r ON l.renter_id = r.id
-        WHERE cb.collector_id = $1
+        WHERE cb.collector_id = $1${buildingFilter}
         ORDER BY b.name_ar ASC, f.floor_number ASC, u.unit_number ASC
       `;
-      params = [collectorId, targetMonth, targetYear];
+      params = buildingId ? [collectorId, targetMonth, targetYear, buildingId] : [collectorId, targetMonth, targetYear];
     } else {
       // Query without payment status (default to unpaid if unit has lease)
       query = `
@@ -349,17 +378,18 @@ export class CollectorService {
               'updated_at', r.updated_at::text
             )::jsonb
           ELSE NULL END as renter,
-          CASE WHEN l.id IS NOT NULL THEN 'unpaid' ELSE NULL END as payment_status
+          CASE WHEN l.id IS NOT NULL THEN 'unpaid' ELSE NULL END as payment_status,
+          false as is_promotional
         FROM units u
         INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
         INNER JOIN buildings b ON b.id = u.building_id
         INNER JOIN floors f ON f.id = u.floor_id
         LEFT JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
         LEFT JOIN renters r ON l.renter_id = r.id
-        WHERE cb.collector_id = $1
+        WHERE cb.collector_id = $1${buildingFilterSimple}
         ORDER BY b.name_ar ASC, f.floor_number ASC, u.unit_number ASC
       `;
-      params = [collectorId];
+      params = buildingId ? [collectorId, buildingId] : [collectorId];
     }
 
     const result = await DatabaseService.query<any>(query, params);
@@ -578,10 +608,15 @@ export class CollectorService {
   /**
    * Get owners for collector's buildings and calculate expected collection
    */
-  static async getCollectorOwnersAndExpectedCollection(collectorId: string): Promise<{
+  static async getCollectorOwnersAndExpectedCollection(collectorId: string, buildingId?: string): Promise<{
     owners: Array<{ id: string; name: string }>;
     total_expected_collection: number;
   }> {
+    const buildingFilterOwners = buildingId ? ' AND bo.building_id = $2' : '';
+    const buildingFilterExpected = buildingId ? ' AND u.building_id = $2' : '';
+    const ownersParams = buildingId ? [collectorId, buildingId] : [collectorId];
+    const expectedParams = buildingId ? [collectorId, buildingId] : [collectorId];
+
     // Get owners from collector's buildings
     const ownersQuery = `
       SELECT DISTINCT
@@ -590,7 +625,7 @@ export class CollectorService {
       FROM users u
       INNER JOIN building_owners bo ON bo.owner_id = u.id
       INNER JOIN collector_buildings cb ON cb.building_id = bo.building_id
-      WHERE cb.collector_id = $1 AND u.role = 'owner'
+      WHERE cb.collector_id = $1 AND u.role = 'owner'${buildingFilterOwners}
       ORDER BY u.name ASC
     `;
 
@@ -600,12 +635,12 @@ export class CollectorService {
       FROM leases l
       INNER JOIN units u ON u.id = l.unit_id
       INNER JOIN collector_buildings cb ON cb.building_id = u.building_id
-      WHERE cb.collector_id = $1 AND l.status = 'active'
+      WHERE cb.collector_id = $1 AND l.status = 'active'${buildingFilterExpected}
     `;
 
     const [ownersResult, expectedResult] = await Promise.all([
-      DatabaseService.query<{ id: string; name: string }>(ownersQuery, [collectorId]),
-      DatabaseService.query<{ total_expected_collection: string }>(expectedCollectionQuery, [collectorId]),
+      DatabaseService.query<{ id: string; name: string }>(ownersQuery, ownersParams),
+      DatabaseService.query<{ total_expected_collection: string }>(expectedCollectionQuery, expectedParams),
     ]);
 
     return {
@@ -752,14 +787,14 @@ export class CollectorService {
   }
 
   /**
-   * Get collector statistics for a specific month/year
+   * Get collector statistics for a specific month/year, optionally scoped to a building
    */
-  static async getCollectorStats(collectorId: string, month?: number, year?: number): Promise<{
+  static async getCollectorStats(collectorId: string, month?: number, year?: number, buildingId?: string): Promise<{
     total_collections_amount: number;
     total_collections_count: number;
   }> {
     const paymentTableExists = await this.paymentTableExists();
-    
+
     if (!paymentTableExists) {
       return {
         total_collections_amount: 0,
@@ -770,6 +805,30 @@ export class CollectorService {
     const now = new Date();
     const targetMonth = month ?? now.getMonth() + 1;
     const targetYear = year ?? now.getFullYear();
+
+    if (buildingId) {
+      const query = `
+        SELECT
+          COALESCE(SUM(pt.amount), 0) as total_collections_amount,
+          COUNT(DISTINCT pt.id) as total_collections_count
+        FROM payment_transactions pt
+        INNER JOIN payments p ON p.id = pt.payment_id
+        INNER JOIN leases l ON l.id = p.lease_id
+        INNER JOIN units u ON u.id = l.unit_id
+        WHERE pt.collector_id = $1
+          AND EXTRACT(MONTH FROM pt.transaction_date) = $2
+          AND EXTRACT(YEAR FROM pt.transaction_date) = $3
+          AND u.building_id = $4
+      `;
+      const result = await DatabaseService.query<{
+        total_collections_amount: string;
+        total_collections_count: string;
+      }>(query, [collectorId, targetMonth, targetYear, buildingId]);
+      return {
+        total_collections_amount: parseFloat(result.rows[0]?.total_collections_amount || '0'),
+        total_collections_count: parseInt(result.rows[0]?.total_collections_count || '0', 10),
+      };
+    }
 
     const query = `
       SELECT 
@@ -1262,11 +1321,11 @@ export class CollectorService {
     ]);
 
     // Create maps for quick lookup
-    const collectedMap = new Map(
-      collectedResult.rows.map((r: any) => [r.building_id, parseFloat(r.collected_amount || 0)])
+    const collectedMap = new Map<string, number>(
+      collectedResult.rows.map((r: any) => [r.building_id, parseFloat(r.collected_amount || 0)] as [string, number])
     );
-    const expensesMap = new Map(
-      expensesResult.rows.map((r: any) => [r.building_id, parseFloat(r.expenses || 0)])
+    const expensesMap = new Map<string, number>(
+      expensesResult.rows.map((r: any) => [r.building_id, parseFloat(r.expenses || 0)] as [string, number])
     );
 
     // Combine results

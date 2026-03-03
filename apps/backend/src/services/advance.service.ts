@@ -55,11 +55,14 @@ export class AdvanceService {
   }
 
   /**
-   * Create a new advance transaction
+   * Create a new advance transaction.
+   * If callerRole is 'collector', the advance is stored with status 'awaiting_approval'
+   * and the receipt/owner notification are deferred until admin approves.
    */
   static async createAdvance(
     data: CreateAdvanceRequest,
-    adminId: string
+    callerId: string,
+    callerRole: 'admin' | 'collector' = 'admin'
   ): Promise<OwnerAdvanceWithDetails> {
     const {
       owner_id,
@@ -71,6 +74,8 @@ export class AdvanceService {
       receipt_file,
       auto_deduct = true,
     } = data;
+
+    const isCollector = callerRole === 'collector';
 
     // Validate owner exists
     const ownerQuery = 'SELECT id, name FROM users WHERE id = $1 AND role = $2';
@@ -101,13 +106,18 @@ export class AdvanceService {
       receipt_url = await this.saveReceiptFile(receipt_file, owner_id);
     }
 
+    const status = isCollector ? 'awaiting_approval' : 'pending';
+    const adminId = isCollector ? null : callerId;
+    const collectorId = isCollector ? callerId : null;
+
     // Insert advance transaction
     const insertQuery = `
       INSERT INTO owner_advances (
-        owner_id, building_id, admin_id, transaction_type, amount, 
-        remaining_balance, status, auto_deduct, notes, notes_ar, receipt_url
+        owner_id, building_id, admin_id, transaction_type, amount,
+        remaining_balance, status, auto_deduct, notes, notes_ar, receipt_url,
+        requested_by_collector_id
       )
-      VALUES ($1, $2, $3, $4, $5, $5, 'pending', $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10, $11)
       RETURNING *
     `;
 
@@ -117,81 +127,287 @@ export class AdvanceService {
       adminId,
       transaction_type,
       amount,
+      status,
       auto_deduct,
       notes || null,
       notes_ar || null,
       receipt_url || null,
+      collectorId,
     ]);
 
     const advance = result.rows[0];
 
-    // Generate loan creation receipt
-    try {
-      const { AdvanceReceiptService } = await import('./advance-receipt.service');
-      await AdvanceReceiptService.generateLoanCreationReceipt(advance.id);
-    } catch (error) {
-      console.error('Error generating loan creation receipt:', error);
-      // Don't fail the advance creation if receipt generation fails
-    }
+    if (isCollector) {
+      // Notify all admins that a collector has submitted a loan request
+      try {
+        const formattedAmount = new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(parseFloat(amount.toString()));
 
-    // Send notification to owner
-    try {
-      const formattedAmount = new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(parseFloat(amount.toString()));
+        const ownerName = ownerResult.rows[0]?.name || 'مالك';
 
-      const isLoan = transaction_type === 'loan';
-      
-      const deductMethod = auto_deduct ? 'تلقائي' : 'يدوي';
-      
-      await FCMService.sendNotificationToUser(owner_id, {
-        type: `advance_${transaction_type}`,
-        title: isLoan ? 'Advance/Loan Recorded' : 'Debt Recorded',
-        title_ar: isLoan ? 'تسجيل سلفة' : 'تسجيل دين',
-        body: isLoan 
-          ? `You received an advance: ${formattedAmount} IQD`
-          : `A debt was recorded: ${formattedAmount} IQD`,
-        body_ar: isLoan
-          ? `تم إيداع سلفة بقيمة ${formattedAmount} دينار، وسيتم الخصم بشكل ${deductMethod} من حصة الإيجارات`
-          : `تم تسجيل دين عليك: ${formattedAmount} دينار`,
-        data: {
+        await FCMService.sendNotificationToRole('admin', {
+          type: 'advance_approval_requested',
+          title: 'Loan Request Pending Approval',
+          title_ar: 'طلب سلفة بانتظار الموافقة',
+          body: `Collector requested a loan of ${formattedAmount} IQD for ${ownerName}`,
+          body_ar: `محصل طلب سلفة بقيمة ${formattedAmount} دينار للمالك ${ownerName}`,
+          data: {
+            advance_id: advance.id,
+            owner_id,
+            owner_name: ownerName,
+            amount: amount.toString(),
+            collector_id: callerId,
+          },
+        });
+      } catch (error) {
+        console.error('Error sending admin notification for loan request:', error);
+      }
+
+      // Emit socket event so admin dashboard updates in real-time
+      try {
+        emitSocketEvent('advance_approval_requested', {
+          advance_id: advance.id,
+          owner_id,
+          amount: parseFloat(amount.toString()),
+          requested_by_collector_id: callerId,
+        });
+      } catch (error) {
+        console.error('Error emitting advance_approval_requested socket event:', error);
+      }
+    } else {
+      // Admin-created: generate receipt and notify owner immediately
+      try {
+        const { AdvanceReceiptService } = await import('./advance-receipt.service');
+        await AdvanceReceiptService.generateLoanCreationReceipt(advance.id);
+      } catch (error) {
+        console.error('Error generating loan creation receipt:', error);
+      }
+
+      try {
+        const formattedAmount = new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(parseFloat(amount.toString()));
+
+        const isLoan = transaction_type === 'loan';
+        const deductMethod = auto_deduct ? 'تلقائي' : 'يدوي';
+
+        await FCMService.sendNotificationToUser(owner_id, {
+          type: `advance_${transaction_type}`,
+          title: isLoan ? 'Advance/Loan Recorded' : 'Debt Recorded',
+          title_ar: isLoan ? 'تسجيل سلفة' : 'تسجيل دين',
+          body: isLoan
+            ? `You received an advance: ${formattedAmount} IQD`
+            : `A debt was recorded: ${formattedAmount} IQD`,
+          body_ar: isLoan
+            ? `تم إيداع سلفة بقيمة ${formattedAmount} دينار، وسيتم الخصم بشكل ${deductMethod} من حصة الإيجارات`
+            : `تم تسجيل دين عليك: ${formattedAmount} دينار`,
+          data: {
+            advance_id: advance.id,
+            transaction_type,
+            amount: amount.toString(),
+            auto_deduct: auto_deduct.toString(),
+          },
+        });
+      } catch (error) {
+        console.error('Error sending advance notification:', error);
+      }
+
+      try {
+        emitSocketEvent('advance_created', {
+          owner_id,
           advance_id: advance.id,
           transaction_type,
-          amount: amount.toString(),
-          auto_deduct: auto_deduct.toString(),
-        },
-      });
-    } catch (error) {
-      console.error('Error sending advance notification:', error);
-    }
-
-    // Emit socket event for real-time dashboard updates
-    try {
-      emitSocketEvent('advance_created', {
-        owner_id,
-        advance_id: advance.id,
-        transaction_type,
-        amount: parseFloat(amount.toString()),
-        auto_deduct,
-      });
-    } catch (error) {
-      console.error('Error emitting socket event:', error);
+          amount: parseFloat(amount.toString()),
+          auto_deduct,
+        });
+      } catch (error) {
+        console.error('Error emitting socket event:', error);
+      }
     }
 
     return this.getAdvanceById(advance.id);
   }
 
   /**
-   * Get advance by ID with details
+   * Approve a collector-submitted loan request.
+   * Transitions status from 'awaiting_approval' → 'pending',
+   * generates the loan creation receipt, and notifies collector + owner.
    */
-  static async getAdvanceById(id: string): Promise<OwnerAdvanceWithDetails> {
+  static async approveAdvance(
+    id: string,
+    adminId: string,
+    autoDeduct: boolean = true
+  ): Promise<OwnerAdvanceWithDetails> {
+    const advance = await this.getAdvanceById(id);
+
+    if (advance.status !== 'awaiting_approval') {
+      throw new Error('Advance is not pending approval');
+    }
+
+    const updateQuery = `
+      UPDATE owner_advances
+      SET status = 'pending',
+          auto_deduct = $1,
+          admin_id = $2,
+          approved_by_admin_id = $2,
+          approved_at = NOW()
+      WHERE id = $3
+    `;
+    await DatabaseService.query(updateQuery, [autoDeduct, adminId, id]);
+
+    // Generate loan creation receipt (same as admin-created)
+    try {
+      const { AdvanceReceiptService } = await import('./advance-receipt.service');
+      await AdvanceReceiptService.generateLoanCreationReceipt(id);
+    } catch (error) {
+      console.error('Error generating loan creation receipt on approval:', error);
+    }
+
+    const approved = await this.getAdvanceById(id);
+    const formattedAmount = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(parseFloat(advance.amount.toString()));
+
+    const ownerName = approved.owner?.name || 'مالك';
+    const deductMethod = autoDeduct ? 'تلقائي' : 'يدوي';
+
+    // FCM to the collector who submitted the request
+    if (advance.requested_by_collector_id) {
+      try {
+        await FCMService.sendNotificationToUser(advance.requested_by_collector_id, {
+          type: 'advance_approved',
+          title: 'Loan Request Approved',
+          title_ar: 'تمت الموافقة على طلب السلفة',
+          body: `Your loan request of ${formattedAmount} IQD for ${ownerName} was approved`,
+          body_ar: `تمت الموافقة على طلب السلفة بقيمة ${formattedAmount} دينار للمالك ${ownerName}`,
+          data: {
+            advance_id: id,
+            owner_id: advance.owner_id,
+            amount: advance.amount.toString(),
+          },
+        });
+      } catch (error) {
+        console.error('Error sending approval notification to collector:', error);
+      }
+    }
+
+    // FCM to the owner
+    try {
+      await FCMService.sendNotificationToUser(advance.owner_id, {
+        type: 'advance_loan',
+        title: 'Advance/Loan Recorded',
+        title_ar: 'تسجيل سلفة',
+        body: `You received an advance: ${formattedAmount} IQD`,
+        body_ar: `تم إيداع سلفة بقيمة ${formattedAmount} دينار، وسيتم الخصم بشكل ${deductMethod} من حصة الإيجارات`,
+        data: {
+          advance_id: id,
+          amount: advance.amount.toString(),
+          auto_deduct: autoDeduct.toString(),
+        },
+      });
+    } catch (error) {
+      console.error('Error sending approval notification to owner:', error);
+    }
+
+    // Socket event so admin dashboard and owner page update
+    try {
+      emitSocketEvent('advance_approved', {
+        advance_id: id,
+        owner_id: advance.owner_id,
+        requested_by_collector_id: advance.requested_by_collector_id,
+        amount: parseFloat(advance.amount.toString()),
+        auto_deduct: autoDeduct,
+      });
+    } catch (error) {
+      console.error('Error emitting advance_approved socket event:', error);
+    }
+
+    return approved;
+  }
+
+  /**
+   * Reject a collector-submitted loan request.
+   * Transitions status to 'rejected' and notifies the collector.
+   */
+  static async rejectAdvance(
+    id: string,
+    adminId: string,
+    reason?: string
+  ): Promise<OwnerAdvanceWithDetails> {
+    const advance = await this.getAdvanceById(id);
+
+    if (advance.status !== 'awaiting_approval') {
+      throw new Error('Advance is not pending approval');
+    }
+
+    const updateQuery = `
+      UPDATE owner_advances
+      SET status = 'rejected',
+          approved_by_admin_id = $1,
+          rejection_reason = $2,
+          rejected_at = NOW()
+      WHERE id = $3
+    `;
+    await DatabaseService.query(updateQuery, [adminId, reason || null, id]);
+
+    const formattedAmount = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(parseFloat(advance.amount.toString()));
+
+    const ownerName = advance.owner?.name || 'مالك';
+
+    // FCM to the collector who submitted the request
+    if (advance.requested_by_collector_id) {
+      try {
+        await FCMService.sendNotificationToUser(advance.requested_by_collector_id, {
+          type: 'advance_rejected',
+          title: 'Loan Request Rejected',
+          title_ar: 'تم رفض طلب السلفة',
+          body: `Your loan request of ${formattedAmount} IQD for ${ownerName} was rejected${reason ? `: ${reason}` : ''}`,
+          body_ar: `تم رفض طلب السلفة بقيمة ${formattedAmount} دينار للمالك ${ownerName}${reason ? `\nالسبب: ${reason}` : ''}`,
+          data: {
+            advance_id: id,
+            owner_id: advance.owner_id,
+            amount: advance.amount.toString(),
+            rejection_reason: reason || '',
+          },
+        });
+      } catch (error) {
+        console.error('Error sending rejection notification to collector:', error);
+      }
+    }
+
+    // Socket event
+    try {
+      emitSocketEvent('advance_rejected', {
+        advance_id: id,
+        owner_id: advance.owner_id,
+        requested_by_collector_id: advance.requested_by_collector_id,
+        rejection_reason: reason,
+      });
+    } catch (error) {
+      console.error('Error emitting advance_rejected socket event:', error);
+    }
+
+    return this.getAdvanceById(id);
+  }
+
+  /**
+   * Get all advances submitted by a specific collector (admin view)
+   */
+  static async getCollectorAdvances(collectorId: string): Promise<OwnerAdvanceWithDetails[]> {
     const query = `
-      SELECT 
+      SELECT
         oa.*,
         json_build_object('id', o.id, 'name', o.name) as owner,
         json_build_object('id', b.id, 'name_ar', b.name_ar) as building,
-        json_build_object('id', a.id, 'name', a.name) as admin,
+        CASE WHEN a.id IS NOT NULL THEN json_build_object('id', a.id, 'name', a.name) ELSE NULL END as admin,
+        json_build_object('id', c.id, 'name', c.name) as requested_by_collector,
         COALESCE(
           (SELECT SUM(settled_amount) FROM owner_advance_settlements WHERE advance_id = oa.id),
           0
@@ -199,7 +415,42 @@ export class AdvanceService {
       FROM owner_advances oa
       INNER JOIN users o ON o.id = oa.owner_id
       LEFT JOIN buildings b ON b.id = oa.building_id
-      INNER JOIN users a ON a.id = oa.admin_id
+      LEFT JOIN users a ON a.id = oa.admin_id
+      INNER JOIN users c ON c.id = oa.requested_by_collector_id
+      WHERE oa.requested_by_collector_id = $1
+      ORDER BY oa.created_at DESC
+    `;
+    const result = await DatabaseService.query(query, [collectorId]);
+    return result.rows;
+  }
+
+  /**
+   * Get advances created by the currently authenticated collector (self-service)
+   */
+  static async getMyCreatedAdvances(collectorId: string): Promise<OwnerAdvanceWithDetails[]> {
+    return this.getCollectorAdvances(collectorId);
+  }
+
+  /**
+   * Get advance by ID with details
+   */
+  static async getAdvanceById(id: string): Promise<OwnerAdvanceWithDetails> {
+    const query = `
+      SELECT
+        oa.*,
+        json_build_object('id', o.id, 'name', o.name) as owner,
+        json_build_object('id', b.id, 'name_ar', b.name_ar) as building,
+        CASE WHEN a.id IS NOT NULL THEN json_build_object('id', a.id, 'name', a.name) ELSE NULL END as admin,
+        CASE WHEN c.id IS NOT NULL THEN json_build_object('id', c.id, 'name', c.name) ELSE NULL END as requested_by_collector,
+        COALESCE(
+          (SELECT SUM(settled_amount) FROM owner_advance_settlements WHERE advance_id = oa.id),
+          0
+        ) as total_settled_amount
+      FROM owner_advances oa
+      INNER JOIN users o ON o.id = oa.owner_id
+      LEFT JOIN buildings b ON b.id = oa.building_id
+      LEFT JOIN users a ON a.id = oa.admin_id
+      LEFT JOIN users c ON c.id = oa.requested_by_collector_id
       WHERE oa.id = $1
     `;
 
@@ -222,6 +473,7 @@ export class AdvanceService {
     transaction_type?: string;
     from_date?: string;
     to_date?: string;
+    exclude_statuses?: string[];
   }): Promise<OwnerAdvanceWithDetails[]> {
     let whereConditions: string[] = [];
     let params: any[] = [];
@@ -257,16 +509,23 @@ export class AdvanceService {
       params.push(filters.to_date);
     }
 
-    const whereClause = whereConditions.length > 0 
+    if (filters?.exclude_statuses && filters.exclude_statuses.length > 0) {
+      const placeholders = filters.exclude_statuses.map(() => `$${paramCount++}`).join(', ');
+      whereConditions.push(`oa.status NOT IN (${placeholders})`);
+      params.push(...filters.exclude_statuses);
+    }
+
+    const whereClause = whereConditions.length > 0
       ? `WHERE ${whereConditions.join(' AND ')}`
       : '';
 
     const query = `
-      SELECT 
+      SELECT
         oa.*,
         json_build_object('id', o.id, 'name', o.name) as owner,
         json_build_object('id', b.id, 'name_ar', b.name_ar) as building,
-        json_build_object('id', a.id, 'name', a.name) as admin,
+        CASE WHEN a.id IS NOT NULL THEN json_build_object('id', a.id, 'name', a.name) ELSE NULL END as admin,
+        CASE WHEN c.id IS NOT NULL THEN json_build_object('id', c.id, 'name', c.name) ELSE NULL END as requested_by_collector,
         COALESCE(
           (SELECT SUM(settled_amount) FROM owner_advance_settlements WHERE advance_id = oa.id),
           0
@@ -274,7 +533,8 @@ export class AdvanceService {
       FROM owner_advances oa
       INNER JOIN users o ON o.id = oa.owner_id
       LEFT JOIN buildings b ON b.id = oa.building_id
-      INNER JOIN users a ON a.id = oa.admin_id
+      LEFT JOIN users a ON a.id = oa.admin_id
+      LEFT JOIN users c ON c.id = oa.requested_by_collector_id
       ${whereClause}
       ORDER BY oa.transaction_date DESC
     `;
@@ -284,15 +544,27 @@ export class AdvanceService {
   }
 
   /**
-   * Get pending advances for owner (auto_deduct enabled)
+   * Get advances for a specific owner — excludes awaiting_approval and rejected
+   * so the owner page never shows unapproved collector-submitted loans.
+   */
+  static async getOwnerAdvances(ownerId: string): Promise<OwnerAdvanceWithDetails[]> {
+    return this.getAdvances({
+      owner_id: ownerId,
+      exclude_statuses: ['awaiting_approval', 'rejected'],
+    });
+  }
+
+  /**
+   * Get pending advances for owner (auto_deduct enabled).
+   * Only includes active advances — awaiting_approval/rejected are excluded.
    */
   static async getPendingAdvancesForOwner(ownerId: string): Promise<OwnerAdvanceWithDetails[]> {
     const query = `
-      SELECT 
+      SELECT
         oa.*,
         json_build_object('id', o.id, 'name', o.name) as owner,
         json_build_object('id', b.id, 'name_ar', b.name_ar) as building,
-        json_build_object('id', a.id, 'name', a.name) as admin,
+        CASE WHEN a.id IS NOT NULL THEN json_build_object('id', a.id, 'name', a.name) ELSE NULL END as admin,
         COALESCE(
           (SELECT SUM(settled_amount) FROM owner_advance_settlements WHERE advance_id = oa.id),
           0
@@ -300,8 +572,8 @@ export class AdvanceService {
       FROM owner_advances oa
       INNER JOIN users o ON o.id = oa.owner_id
       LEFT JOIN buildings b ON b.id = oa.building_id
-      INNER JOIN users a ON a.id = oa.admin_id
-      WHERE oa.owner_id = $1 
+      LEFT JOIN users a ON a.id = oa.admin_id
+      WHERE oa.owner_id = $1
         AND oa.status IN ('pending', 'partially_settled')
         AND oa.auto_deduct = true
         AND oa.remaining_balance > 0
@@ -690,7 +962,7 @@ export class AdvanceService {
   static async deleteAdvance(id: string): Promise<void> {
     const advance = await this.getAdvanceById(id);
 
-    if (advance.status !== 'pending') {
+    if (!['pending', 'awaiting_approval', 'rejected'].includes(advance.status)) {
       throw new Error('Cannot delete an advance that has been partially or fully settled');
     }
 

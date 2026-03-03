@@ -120,6 +120,20 @@ export class UtilityBillService {
       // Create recipients
       const recipients: UtilityBillRecipient[] = [];
       for (const recipient of recipientIds) {
+        let unitId = recipient.unit_id || null;
+        if (unitId == null) {
+          const leaseQuery = `
+            SELECT l.unit_id FROM leases l
+            INNER JOIN renters r ON r.id = l.renter_id
+            WHERE r.user_id = $1 AND l.status = 'active'
+            LIMIT 1
+          `;
+          const leaseResult = await client.query<{ unit_id: string }>(leaseQuery, [recipient.tenant_id]);
+          if (leaseResult.rows.length > 0 && leaseResult.rows[0].unit_id) {
+            unitId = leaseResult.rows[0].unit_id;
+          }
+        }
+
         const recipientQuery = `
           INSERT INTO utility_bill_recipients (
             bill_id,
@@ -134,7 +148,7 @@ export class UtilityBillService {
         const recipientResult = await client.query<UtilityBillRecipient>(recipientQuery, [
           bill.id,
           recipient.tenant_id,
-          recipient.unit_id || null,
+          unitId,
           recipient.renter_id || null,
         ]);
 
@@ -176,7 +190,7 @@ export class UtilityBillService {
               bill_id: bill.id,
               collector_id: collectorId,
               collector_name: collectorName,
-              unit_id: recipient.unit_id || '',
+              unit_id: unitId || '',
               unit_number: tenantInfo?.unit_number || '',
               building_name_ar: tenantInfo?.building_name_ar || '',
               amount: amount?.toString() || '',
@@ -261,6 +275,7 @@ export class UtilityBillService {
               'bill_id', ubr.bill_id,
               'tenant_id', ubr.tenant_id,
               'unit_id', ubr.unit_id,
+              'building_id', un.building_id,
               'renter_id', ubr.renter_id,
               'acknowledged', ubr.acknowledged,
               'acknowledged_at', ubr.acknowledged_at,

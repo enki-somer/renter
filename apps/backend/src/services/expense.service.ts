@@ -139,17 +139,22 @@ export class ExpenseService {
   }
 
   /**
-   * Get expense receipts for a collector
+   * Get expense receipts for a collector, optionally filtered by building
    */
-  static async getCollectorExpenses(collectorId: string): Promise<ExpenseReceipt[]> {
-    const query = `
+  static async getCollectorExpenses(collectorId: string, buildingId?: string): Promise<ExpenseReceipt[]> {
+    let query = `
       SELECT *
       FROM expense_receipts
       WHERE collector_id = $1
-      ORDER BY created_at DESC
     `;
+    const params: string[] = [collectorId];
+    if (buildingId) {
+      query += ` AND building_id = $2`;
+      params.push(buildingId);
+    }
+    query += ` ORDER BY created_at DESC`;
 
-    const result = await DatabaseService.query<ExpenseReceipt>(query, [collectorId]);
+    const result = await DatabaseService.query<ExpenseReceipt>(query, params);
     return result.rows;
   }
 

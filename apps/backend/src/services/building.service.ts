@@ -131,8 +131,8 @@ export class BuildingService {
   }
 
   static async updateBuilding(id: string, data: UpdateBuildingRequest): Promise<Building | null> {
-    const fields = [];
-    const values = [];
+    const fields: string[] = [];
+    const values: any[] = [];
     let paramCount = 1;
 
     if (data.name !== undefined) {
@@ -229,8 +229,8 @@ export class BuildingService {
   }
 
   static async updateFloor(id: string, data: UpdateFloorRequest): Promise<Floor | null> {
-    const fields = [];
-    const values = [];
+    const fields: string[] = [];
+    const values: any[] = [];
     let paramCount = 1;
 
     if (data.floor_number !== undefined) {
@@ -343,8 +343,8 @@ export class BuildingService {
   }
 
   static async updateUnit(id: string, data: UpdateUnitRequest): Promise<Unit | null> {
-    const fields = [];
-    const values = [];
+    const fields: string[] = [];
+    const values: any[] = [];
     let paramCount = 1;
 
     // Build dynamic update query
@@ -418,7 +418,7 @@ export class BuildingService {
       const building = buildingResult.rows[0];
       
       // 2. Create floors and units
-      const floors = [];
+      const floors: any[] = [];
       
       for (const floorData of floorsData) {
         // Create floor
@@ -441,7 +441,7 @@ export class BuildingService {
         const floor = floorResult.rows[0];
         
         // Create units for this floor
-        const units = [];
+        const units: any[] = [];
         if (floorData.units && Array.isArray(floorData.units)) {
           for (const unitData of floorData.units) {
             const unitQuery = `

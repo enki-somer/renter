@@ -4,6 +4,7 @@ import { PaymentService } from '../services/payment.service';
 import { BuildingRulesService } from '../services/building-rules.service';
 import { DatabaseService } from '../services/database.service';
 import { ApiResponse, TenantDashboard, TenantPaymentHistory } from '../types';
+import bcrypt from 'bcryptjs';
 
 export class TenantController {
   /**
@@ -37,7 +38,18 @@ export class TenantController {
 
       // Get active lease
       const leaseQuery = `
-        SELECT l.*, u.*, f.floor_number, b.*
+        SELECT l.*, 
+               u.id as unit_id, u.floor_id, u.building_id, u.unit_number, u.unit_display_name, 
+               u.unit_type, u.unit_type_ar, u.area_sqm, u.bedrooms, u.bathrooms,
+               u.description as unit_description, u.description_ar as unit_description_ar,
+               u.position_x, u.position_y, u.width, u.height,
+               u.created_at as unit_created_at, u.updated_at as unit_updated_at,
+               f.floor_number,
+               b.id as building_id, b.name as building_name, b.name_ar as building_name_ar,
+               b.address as building_address, b.address_ar as building_address_ar,
+               b.total_floors as building_total_floors,
+               b.description as building_description, b.description_ar as building_description_ar,
+               b.created_at as building_created_at, b.updated_at as building_updated_at
         FROM leases l
         INNER JOIN units u ON l.unit_id = u.id
         INNER JOIN floors f ON u.floor_id = f.id
@@ -50,9 +62,9 @@ export class TenantController {
       const lease = leaseResult.rows[0] || null;
 
       // Get current/next payment
-      let currentPayment = null;
-      let daysUntilNextPayment = null;
-      let nextPaymentDueDate = null;
+      let currentPayment: { id: any; amount: number; due_date: any; status: any; status_ar: any; days_remaining: number } | null = null;
+      let daysUntilNextPayment: number | null = null;
+      let nextPaymentDueDate: any = null;
 
       if (lease) {
         const today = new Date();
@@ -242,17 +254,20 @@ export class TenantController {
       }
 
       // Get all payments grouped by month
+      // Include receipt.id to create unique entries for partial payments
       const paymentsQuery = `
         SELECT 
           p.*,
+          r.id as receipt_id,
           r.receipt_number,
           r.receipt_data,
+          r.amount as receipt_amount,
           EXTRACT(MONTH FROM p.period_start) as month,
           EXTRACT(YEAR FROM p.period_start) as year
         FROM payments p
         LEFT JOIN receipts r ON r.payment_id = p.id
         WHERE p.lease_id = $1
-        ORDER BY p.period_start DESC
+        ORDER BY p.period_start DESC, r.created_at DESC
       `;
       const paymentsResult = await DatabaseService.query(paymentsQuery, [leaseId]);
       
@@ -262,6 +277,11 @@ export class TenantController {
                          'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
       const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June',
                            'July', 'August', 'September', 'October', 'November', 'December'];
+
+      // Track processed payment-receipt combinations to avoid duplicates
+      const processedEntries = new Set<string>();
+      // Track payment IDs per month to avoid double-counting total_amount
+      const paymentIdsByMonth = new Map<string, Set<string>>();
 
       paymentsResult.rows.forEach((row: any) => {
         // For promotional payments, only include the one with a receipt
@@ -283,22 +303,49 @@ export class TenantController {
             total_amount: 0,
             total_paid: 0,
           });
+          paymentIdsByMonth.set(key, new Set<string>());
         }
 
         const monthData = monthMap.get(key)!;
-        let receiptData = null;
+        let receiptData: any = null;
         if (row.receipt_data) {
           receiptData = typeof row.receipt_data === 'string' ? JSON.parse(row.receipt_data) : row.receipt_data;
         }
         
+        // Create unique identifier for this payment-receipt combination
+        const entryKey = row.receipt_id 
+          ? `${row.id}-${row.receipt_id}` 
+          : `${row.id}-no-receipt`;
+        
+        // Skip if we've already processed this entry
+        if (processedEntries.has(entryKey)) {
+          return;
+        }
+        processedEntries.add(entryKey);
+        
         // For promotional payments, use the total amount from receipt_data
         const isPromotional = row.payment_method === 'promotional' && receiptData?.is_promotional;
+        
+        // Payment amount is the total due for this payment period
         const paymentAmount = isPromotional && receiptData?.amount 
           ? parseFloat(receiptData.amount.toString())
           : parseFloat(row.amount);
-        const paidAmount = isPromotional && receiptData?.amount
-          ? parseFloat(receiptData.amount.toString())
-          : parseFloat(row.paid_amount || '0');
+        
+        // Paid amount: if there's a receipt, use the receipt amount (for partial payments)
+        // Otherwise, use the payment's paid_amount (for payments without receipts yet)
+        let paidAmount = 0;
+        if (row.receipt_id && row.receipt_amount) {
+          // Use receipt amount for this specific receipt (partial payment)
+          paidAmount = parseFloat(row.receipt_amount.toString());
+        } else if (receiptData?.amount) {
+          // Fallback to receipt_data amount
+          paidAmount = parseFloat(receiptData.amount.toString());
+        } else if (isPromotional && receiptData?.amount) {
+          paidAmount = parseFloat(receiptData.amount.toString());
+        } else {
+          // No receipt yet, use payment's current paid_amount
+          paidAmount = parseFloat(row.paid_amount || '0');
+        }
         
         monthData.payments.push({
           id: row.id,
@@ -311,8 +358,17 @@ export class TenantController {
           receipt_number: row.receipt_number,
           payment_method: row.payment_method,
           receipt_data: receiptData,
+          receipt_id: row.receipt_id || undefined,
         });
-        monthData.total_amount += paymentAmount;
+        
+        // Add payment amount only once per payment per month
+        const processedPaymentIds = paymentIdsByMonth.get(key)!;
+        if (!processedPaymentIds.has(row.id)) {
+          monthData.total_amount += paymentAmount;
+          processedPaymentIds.add(row.id);
+        }
+        
+        // Add receipt amount (or paid_amount) to total_paid
         monthData.total_paid += paidAmount;
       });
 
@@ -344,12 +400,13 @@ export class TenantController {
 
   /**
    * Get payment receipt details
-   * GET /api/tenant/payments/:id/receipt
+   * GET /api/tenant/payments/:id/receipt?receipt_id=xxx
    */
   static async getPaymentReceipt(req: Request, res: Response) {
     try {
       const userId = req.user?.id;
       const paymentId = req.params.id;
+      const receiptId = req.query.receipt_id as string | undefined;
 
       if (!userId) {
         const response: ApiResponse = {
@@ -390,14 +447,29 @@ export class TenantController {
         return res.status(404).json(response);
       }
 
-      // Get receipt first
-      const receiptQuery = `
-        SELECT * FROM receipts
-        WHERE payment_id = $1
-        ORDER BY created_at DESC
-        LIMIT 1
-      `;
-      const receiptResult = await DatabaseService.query(receiptQuery, [paymentId]);
+      // Get receipt - use receipt_id if provided, otherwise get the most recent one
+      let receiptQuery: string;
+      let receiptParams: any[];
+      
+      if (receiptId) {
+        // Get specific receipt by receipt_id, but verify it belongs to this payment
+        receiptQuery = `
+          SELECT * FROM receipts
+          WHERE id = $1 AND payment_id = $2
+        `;
+        receiptParams = [receiptId, paymentId];
+      } else {
+        // Get most recent receipt for this payment
+        receiptQuery = `
+          SELECT * FROM receipts
+          WHERE payment_id = $1
+          ORDER BY created_at DESC
+          LIMIT 1
+        `;
+        receiptParams = [paymentId];
+      }
+      
+      const receiptResult = await DatabaseService.query(receiptQuery, receiptParams);
 
       if (receiptResult.rows.length === 0) {
         const response: ApiResponse = {
@@ -554,6 +626,233 @@ export class TenantController {
         success: false,
         message: 'Failed to retrieve building rules',
         message_ar: 'فشل في جلب قواعد المبنى',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get tenant profile
+   * GET /api/tenant/profile
+   */
+  static async getProfile(req: Request, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'User not authenticated',
+          message_ar: 'المستخدم غير مسجل الدخول',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      // Get renter by user_id
+      const renter = await RenterService.getRenterByUserId(userId);
+      if (!renter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Tenant not found',
+          message_ar: 'المستأجر غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      const response: ApiResponse = {
+        success: true,
+        data: renter,
+        message: 'Profile retrieved successfully',
+        message_ar: 'تم جلب الملف الشخصي بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting tenant profile:', error);
+      const response: ApiResponse = {
+        success: false,
+        message: 'Failed to retrieve profile',
+        message_ar: 'فشل في جلب الملف الشخصي',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Update tenant profile
+   * PUT /api/tenant/profile
+   */
+  static async updateProfile(req: Request, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'User not authenticated',
+          message_ar: 'المستخدم غير مسجل الدخول',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      // Get renter by user_id
+      const renter = await RenterService.getRenterByUserId(userId);
+      if (!renter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Tenant not found',
+          message_ar: 'المستأجر غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      // Build update data
+      const updateData: any = {};
+
+      // Handle text fields
+      if (req.body.name !== undefined) {
+        updateData.name = req.body.name;
+      }
+      if (req.body.phone !== undefined) {
+        updateData.phone = req.body.phone;
+      }
+      if (req.body.email !== undefined) {
+        updateData.email = req.body.email;
+      }
+
+      // Handle profile picture upload
+      if (req.file) {
+        // Convert buffer to base64 string with data URI prefix
+        const base64Image = req.file.buffer.toString('base64');
+        const mimeType = req.file.mimetype;
+        updateData.profile_picture = `data:${mimeType};base64,${base64Image}`;
+        updateData.profile_picture_mime_type = mimeType;
+      }
+
+      // Update renter
+      const updatedRenter = await RenterService.updateRenter(renter.id, updateData);
+      
+      if (!updatedRenter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Failed to update profile',
+          message_ar: 'فشل في تحديث الملف الشخصي',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(500).json(response);
+      }
+
+      const response: ApiResponse = {
+        success: true,
+        data: updatedRenter,
+        message: 'Profile updated successfully',
+        message_ar: 'تم تحديث الملف الشخصي بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error updating tenant profile:', error);
+      const response: ApiResponse = {
+        success: false,
+        message: error.message || 'Failed to update profile',
+        message_ar: 'فشل في تحديث الملف الشخصي',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Change tenant password
+   * PUT /api/tenant/password
+   */
+  static async changePassword(req: Request, res: Response) {
+    try {
+      const userId = req.user?.id;
+      const { current_password, new_password } = req.body;
+
+      if (!userId) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'User not authenticated',
+          message_ar: 'المستخدم غير مسجل الدخول',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      // Get renter by user_id
+      const renter = await RenterService.getRenterByUserId(userId);
+      if (!renter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Tenant not found',
+          message_ar: 'المستأجر غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      if (!renter.user_id) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'User account not found',
+          message_ar: 'حساب المستخدم غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      // Verify current password
+      const userQuery = `SELECT password_hash FROM users WHERE id = $1`;
+      const userResult = await DatabaseService.query(userQuery, [renter.user_id]);
+      
+      if (userResult.rows.length === 0) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'User account not found',
+          message_ar: 'حساب المستخدم غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      const currentPasswordHash = userResult.rows[0].password_hash;
+      const passwordMatch = await bcrypt.compare(current_password, currentPasswordHash);
+
+      if (!passwordMatch) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Current password is incorrect',
+          message_ar: 'كلمة المرور الحالية غير صحيحة',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
+      // Update password via RenterService
+      await RenterService.updateRenter(renter.id, { password: new_password });
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'Password changed successfully',
+        message_ar: 'تم تغيير كلمة المرور بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error changing password:', error);
+      const response: ApiResponse = {
+        success: false,
+        message: error.message || 'Failed to change password',
+        message_ar: 'فشل في تغيير كلمة المرور',
         timestamp: new Date().toISOString(),
       };
       res.status(500).json(response);

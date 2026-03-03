@@ -76,7 +76,7 @@ export class RenterService {
       `;
       
       // Convert base64 to Buffer if profile picture is provided
-      let profilePictureBuffer = null;
+      let profilePictureBuffer: Buffer | null = null;
       if (data.profile_picture) {
         profilePictureBuffer = this.base64ToBuffer(data.profile_picture);
       }
@@ -301,8 +301,8 @@ export class RenterService {
       }
 
       // Update renter fields
-      const fields = [];
-      const values = [];
+      const fields: string[] = [];
+      const values: any[] = [];
       let paramCount = 1;
 
       // Build dynamic update query (excluding username/password)
@@ -754,8 +754,8 @@ export class RenterService {
   }
 
   static async updateLease(id: string, data: UpdateLeaseRequest): Promise<Lease | null> {
-    const fields = [];
-    const values = [];
+    const fields: string[] = [];
+    const values: any[] = [];
     let paramCount = 1;
 
     // Handle payment type update logic

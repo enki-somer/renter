@@ -188,7 +188,7 @@ export class FCMService {
 
     try {
       // Store notification in database
-      await this.storeNotification(userId, notification);
+      const notificationId = await this.storeNotification(userId, notification);
 
       // Get user's active tokens
       const tokens = await this.getUserTokens(userId);
@@ -206,6 +206,7 @@ export class FCMService {
           body: notification.body_ar,
         },
         data: {
+          notification_id: notificationId,
           type: notification.type,
           title: notification.title,
           title_ar: notification.title_ar,
@@ -361,6 +362,7 @@ export class FCMService {
       let query = `
         SELECT * FROM notifications 
         WHERE user_id = $1
+        AND (read_at IS NULL OR read_at >= NOW() - INTERVAL '48 hours')
       `;
 
       const params: any[] = [userId];
