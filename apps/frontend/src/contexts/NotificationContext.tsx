@@ -1,15 +1,36 @@
 'use client';
 
-import { createContext, useContext, useCallback, useEffect } from 'react';
+import { createContext, useContext, useCallback, useState, useMemo } from 'react';
+
+export interface ContextNotification {
+  id: string;
+  type: string;
+  title: string;
+  title_ar: string;
+  body: string;
+  body_ar: string;
+  data: any;
+  read_at: string | null;
+  created_at: string;
+}
 
 interface NotificationContextType {
   triggerNotificationRefresh: () => void;
   onNotificationReceived: (callback: () => void) => () => void;
+  notifications: ContextNotification[];
+  setNotifications: React.Dispatch<React.SetStateAction<ContextNotification[]>>;
+  unreadCount: number;
 }
 
 const NotificationContext = createContext<NotificationContextType | null>(null);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
+  const [notifications, setNotifications] = useState<ContextNotification[]>([]);
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read_at).length,
+    [notifications]
+  );
+
   const triggerNotificationRefresh = useCallback(() => {
     // Only dispatch events in browser environment
     if (typeof window === 'undefined') return;
@@ -40,7 +61,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   return (
-    <NotificationContext.Provider value={{ triggerNotificationRefresh, onNotificationReceived }}>
+    <NotificationContext.Provider value={{ triggerNotificationRefresh, onNotificationReceived, notifications, setNotifications, unreadCount }}>
       {children}
     </NotificationContext.Provider>
   );
@@ -59,6 +80,9 @@ export function useNotificationContext() {
     return {
       triggerNotificationRefresh: () => {},
       onNotificationReceived: () => () => {},
+      notifications: [],
+      setNotifications: () => {},
+      unreadCount: 0,
     };
   }
   

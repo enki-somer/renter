@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, Save, Building2, Percent, AlertTriangle, Ruler } from 'lucide-react';
+import { X, Save, Building2, Percent, AlertTriangle, Ruler, Eye, EyeOff } from 'lucide-react';
 import { ownerApi } from '../../lib/api';
 import { OwnerBuilding } from '../../types';
 import { Button } from '../ui/button';
@@ -21,14 +21,17 @@ const formatNumberWithDecimals = (value: number | null | undefined, decimals: nu
 interface UpdateAreaModalProps {
   ownerId: string;
   ownerBuilding: OwnerBuilding;
+  /** Owner status from OwnerFormModal - when inactive, owner is hidden in all contracts */
+  ownerStatus?: 'active' | 'inactive';
   onClose: () => void;
   onSuccess?: () => void;
 }
 
-export default function UpdateAreaModal({ ownerId, ownerBuilding, onClose, onSuccess }: UpdateAreaModalProps) {
+export default function UpdateAreaModal({ ownerId, ownerBuilding, ownerStatus = 'active', onClose, onSuccess }: UpdateAreaModalProps) {
   const queryClient = useQueryClient();
 
   const [areaSqm, setAreaSqm] = useState<string>(ownerBuilding.owner_area_sqm.toString());
+  const [isVisible, setIsVisible] = useState<boolean>(ownerBuilding.is_visible !== false);
   const [errors, setErrors] = useState<{ area?: string }>({});
 
   const building = ownerBuilding.building;
@@ -60,8 +63,8 @@ export default function UpdateAreaModal({ ownerId, ownerBuilding, onClose, onSuc
   }, [building, areaSqm, ownerBuilding]);
 
   const updateMutation = useMutation({
-    mutationFn: ({ buildingId, area }: { buildingId: string; area: number }) =>
-      ownerApi.updateBuildingArea(ownerId, buildingId, area),
+    mutationFn: ({ buildingId, area, isVisible }: { buildingId: string; area: number; isVisible?: boolean }) =>
+      ownerApi.updateBuildingArea(ownerId, buildingId, area, isVisible),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owners', ownerId] });
       queryClient.invalidateQueries({ queryKey: ['owners'] });
@@ -157,6 +160,7 @@ export default function UpdateAreaModal({ ownerId, ownerBuilding, onClose, onSuc
       await updateMutation.mutateAsync({
         buildingId: building.id,
         area: parseFloat(areaSqm),
+        isVisible,
       });
     } catch (error) {
       // Error handling is done in onError callback
@@ -247,6 +251,33 @@ export default function UpdateAreaModal({ ownerId, ownerBuilding, onClose, onSuc
             )}
           </div>
 
+          {/* Visibility in contracts - same label as OwnerFormModal */}
+          <div className={`rounded-lg px-4 py-3 border ${ownerStatus === 'inactive' ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-200'}`}>
+            {ownerStatus === 'inactive' && (
+              <p className="text-xs text-amber-700 mb-2 font-medium">المالك مخفي في جميع العقود (من إعدادات المالك)</p>
+            )}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-900">إظهار في العقود</p>
+                <p className="text-xs text-gray-500">لهذا المبنى فقط — عند الإخفاء لن يظهر في الطرف الأول</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsVisible(!isVisible)}
+                disabled={ownerStatus === 'inactive'}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  ownerStatus === 'inactive'
+                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                    : isVisible
+                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                    : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                }`}
+              >
+                {isVisible ? <><Eye className="w-4 h-4" /> ظاهر</> : <><EyeOff className="w-4 h-4" /> مخفي</>}
+              </button>
+            </div>
+          </div>
+
           {/* Preview */}
           {areaSqm && parseFloat(areaSqm) > 0 && (
             <div className="bg-[#10B981]/5 border border-[#10B981]/20 p-4">
@@ -282,7 +313,7 @@ export default function UpdateAreaModal({ ownerId, ownerBuilding, onClose, onSuc
             </Button>
             <Button
               type="submit"
-              disabled={isLoading || !areaSqm || parseFloat(areaSqm) === ownerBuilding.owner_area_sqm || parseFloat(areaSqm) <= 0}
+              disabled={isLoading || !areaSqm || (parseFloat(areaSqm) === ownerBuilding.owner_area_sqm && isVisible === (ownerBuilding.is_visible !== false)) || parseFloat(areaSqm) <= 0}
               className="bg-[#6d1625] hover:bg-[#5a121e] text-white"
             >
               <Save className="w-4 h-4 ml-2" />

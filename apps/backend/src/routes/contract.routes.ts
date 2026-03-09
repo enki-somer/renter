@@ -353,6 +353,35 @@ router.get(
 );
 
 /**
+ * GET /contracts/building/:buildingId/preview
+ * Generate a building-level contract preview with placeholder tenant data (dev use)
+ */
+router.get(
+  '/contracts/building/:buildingId/preview',
+  [
+    param('buildingId').isUUID().withMessage('Invalid building ID format'),
+  ],
+  validateRequest,
+  async (req: Request, res: Response) => {
+    try {
+      const { buildingId } = req.params;
+      const html = await ContractHTMLService.generateBuildingPreviewHTML(buildingId);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(html);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const statusCode = errorMessage.includes('not found') ? 404 : 500;
+      res.status(statusCode).json({
+        success: false,
+        message: statusCode === 404 ? 'Building not found' : 'Failed to generate building preview',
+        error: errorMessage,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+);
+
+/**
  * GET /contracts/:leaseId/variables
  * Get contract variables
  */

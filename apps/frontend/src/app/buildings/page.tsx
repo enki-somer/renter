@@ -17,6 +17,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
 import BuildingsHeroSection from '../../components/building/BuildingsHeroSection';
 import BuildingCardModern from '../../components/building/BuildingCardModern';
+import BuildingContractPreviewModal from '../../components/building/BuildingContractPreviewModal';
 import EmptyState from '../../components/building/EmptyState';
 import { SkeletonGrid } from '../../components/ui/UnifiedLoadingSystem';
 import { 
@@ -26,11 +27,13 @@ import {
   filterBuildings, 
   sortBuildings 
 } from '../../utils/buildingFilters';
+import { useBuildingUnreadCounts } from '../../hooks/useBuildingUnreadCounts';
 
 export default function BuildingsPage() {
   const router = useRouter();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
+  const [contractPreviewBuilding, setContractPreviewBuilding] = useState<Building | null>(null);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
   const [editingBuildingFloors, setEditingBuildingFloors] = useState<Floor[]>([]);
   const [editingBuildingUnits, setEditingBuildingUnits] = useState<Unit[]>([]);
@@ -95,6 +98,19 @@ export default function BuildingsPage() {
     },
     enabled: !!allFloors?.length,
     staleTime: 0,
+  });
+
+  const floorToBuilding = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of allFloors) m.set(f.id, f.building_id);
+    return m;
+  }, [allFloors]);
+
+  const buildingUnreadCounts = useBuildingUnreadCounts({
+    buildings: buildings ?? [],
+    units: allUnits,
+    occupiedUnits,
+    floorToBuilding,
   });
 
   // Filter and sort buildings based on search term, filters, and sort option
@@ -512,9 +528,11 @@ export default function BuildingsPage() {
                   building={building}
                   index={index}
                   stats={building.stats}
+                  hasUnreadNotifications={(buildingUnreadCounts.get(building.id) ?? 0) > 0}
                   onView={(building) => window.location.href = `/buildings/${building.id}`}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
+                  onContractPreview={(b) => setContractPreviewBuilding(b)}
                 />
               ))}
             </div>
@@ -606,6 +624,14 @@ export default function BuildingsPage() {
               queryClient.invalidateQueries({ queryKey: ['buildings'] });
               router.push('/buildings');
             }}
+          />
+        )}
+
+        {/* Building Contract Preview Modal */}
+        {contractPreviewBuilding && (
+          <BuildingContractPreviewModal
+            building={contractPreviewBuilding}
+            onClose={() => setContractPreviewBuilding(null)}
           />
         )}
 

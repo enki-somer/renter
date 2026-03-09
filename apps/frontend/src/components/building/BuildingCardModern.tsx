@@ -14,7 +14,8 @@ import {
   MoreVertical,
   TrendingUp,
   AlertCircle,
-  Ruler
+  Ruler,
+  FileText
 } from 'lucide-react';
 import { Building } from '../../types';
 import { Card } from '../ui/card';
@@ -29,20 +30,24 @@ interface BuildingCardModernProps {
     monthlyRevenue: number;
     occupancyRate: number;
   };
+  hasUnreadNotifications?: boolean;
   onView: (building: Building) => void;
   onEdit: (building: Building) => void;
   onDelete: (buildingId: string) => void;
   onSettings?: (building: Building) => void;
+  onContractPreview?: (building: Building) => void;
 }
 
 export default function BuildingCardModern({ 
   building, 
   index = 0,
   stats,
+  hasUnreadNotifications = false,
   onView, 
   onEdit, 
   onDelete, 
-  onSettings 
+  onSettings,
+  onContractPreview,
 }: BuildingCardModernProps) {
   const [showActions, setShowActions] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -94,21 +99,55 @@ export default function BuildingCardModern({
   const StatusIcon = statusBadge.icon;
 
   return (
-    <Card 
-      className={`
-        glass-card hover-lift card-entrance-delayed interactive-scale ripple
-        relative overflow-hidden group cursor-pointer
-        transition-all duration-300 ease-out
-        ${isHovered ? 'shadow-2xl' : 'shadow-lg'}
-      `}
-      style={{ '--delay': index } as React.CSSProperties}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onClick={() => onView(building)}
-    >
+    <div className="relative">
+      {hasUnreadNotifications && (
+        <style>{`
+          @keyframes card-pulse-ring {
+            0%, 100% {
+              opacity: 0.5;
+              box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.5), 0 0 8px rgba(245, 158, 11, 0.1);
+            }
+            50% {
+              opacity: 1;
+              box-shadow: inset 0 0 0 4px rgba(245, 158, 11, 0.95), 0 0 24px 4px rgba(245, 158, 11, 0.45), 0 0 40px 8px rgba(245, 158, 11, 0.2);
+            }
+          }
+        `}</style>
+      )}
+      <Card 
+        className={`
+          glass-card hover-lift card-entrance-delayed interactive-scale ripple
+          relative overflow-hidden group cursor-pointer
+          transition-all duration-300 ease-out
+          ${isHovered ? 'shadow-2xl' : 'shadow-lg'}
+        `}
+        style={{ '--delay': index } as React.CSSProperties}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onClick={() => onView(building)}
+        title={hasUnreadNotifications ? 'إشعارات غير مقروءة' : undefined}
+        aria-label={hasUnreadNotifications ? 'إشعارات غير مقروءة' : undefined}
+      >
+      {/* Unread: pulsing ring + badge */}
+      {hasUnreadNotifications && (
+        <>
+          <div
+            className="absolute inset-0 rounded-[inherit] pointer-events-none z-[1]"
+            style={{
+              animation: 'card-pulse-ring 6s ease-in-out infinite',
+            }}
+          />
+          <div
+            className="absolute top-4 left-12 z-10 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/90 text-white backdrop-blur-sm"
+            title="إشعارات غير مقروءة"
+          >
+            إشعارات
+          </div>
+        </>
+      )}
       {/* Background Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-      
+
       {/* Status Badge */}
       <div className="absolute top-4 right-4 z-10">
         <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${statusBadge.color} backdrop-blur-sm`}>
@@ -167,6 +206,19 @@ export default function BuildingCardModern({
                 >
                   <Settings className="w-4 h-4" />
                   إعدادات
+                </button>
+              )}
+              {onContractPreview && (
+                <button
+                  className="w-full px-4 py-2 text-sm text-left hover:bg-gray-100 flex items-center gap-2 text-blue-600"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onContractPreview(building);
+                    setShowActions(false);
+                  }}
+                >
+                  <FileText className="w-4 h-4" />
+                  عقد نموذجي
                 </button>
               )}
               <hr className="my-1" />
@@ -277,5 +329,6 @@ export default function BuildingCardModern({
       {/* Hover Overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
     </Card>
+    </div>
   );
 }

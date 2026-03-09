@@ -1,12 +1,14 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { buildingApi } from '../lib/api';
+import { buildingApi, ownerApi, collectorApi } from '../lib/api';
 import { UNIT_TYPES } from '../types';
 import {
   WizardState,
   WizardBuilding,
   WizardFloor,
   WizardUnit,
+  WizardOwnerWithArea,
+  WizardCollector,
   UnitNumberingPattern,
   FloorTemplate,
   BulkAction,
@@ -20,6 +22,11 @@ const initialBuilding: WizardBuilding = {
   address_ar: '',
   total_floors: 1,
   description_ar: '',
+  building_number: undefined,
+  mahalla: undefined,
+  zuqaq: undefined,
+  street: undefined,
+  qit3a: undefined,
 };
 
 const initialFloor: WizardFloor = {
@@ -36,6 +43,8 @@ export const useBuildingWizard = () => {
     currentStep: 1,
     building: initialBuilding,
     floors: [initialFloor],
+    owners: [],
+    collectors: [],
     errors: {},
     isLoading: false,
   });
@@ -73,6 +82,48 @@ export const useBuildingWizard = () => {
       ...prev,
       building: { ...prev.building, ...data },
       errors: {},
+    }));
+  }, []);
+
+  // Add wizard owner
+  const addWizardOwner = useCallback((owner: WizardOwnerWithArea) => {
+    setState(prev => ({
+      ...prev,
+      owners: [...prev.owners, owner],
+    }));
+  }, []);
+
+  // Remove wizard owner by index
+  const removeWizardOwner = useCallback((index: number) => {
+    setState(prev => ({
+      ...prev,
+      owners: prev.owners.filter((_, i) => i !== index),
+    }));
+  }, []);
+
+  // Toggle owner visibility
+  const toggleOwnerVisibility = useCallback((index: number) => {
+    setState(prev => ({
+      ...prev,
+      owners: prev.owners.map((o, i) =>
+        i === index ? { ...o, is_visible: !o.is_visible } : o
+      ),
+    }));
+  }, []);
+
+  // Add wizard collector
+  const addWizardCollector = useCallback((collector: WizardCollector) => {
+    setState(prev => ({
+      ...prev,
+      collectors: [...prev.collectors, collector],
+    }));
+  }, []);
+
+  // Remove wizard collector by index
+  const removeWizardCollector = useCallback((index: number) => {
+    setState(prev => ({
+      ...prev,
+      collectors: prev.collectors.filter((_, i) => i !== index),
     }));
   }, []);
 
@@ -312,6 +363,9 @@ export const useBuildingWizard = () => {
         if (!state.building.total_area_sqm || state.building.total_area_sqm <= 0) {
           errors.total_area_sqm = 'المساحة الإجمالية مطلوبة ويجب أن تكون أكبر من صفر';
         }
+        if (state.collectors.length < 1) {
+          errors.collectors = 'يجب تعيين محصل واحد على الأقل';
+        }
         break;
         
       case 2: // Floor configuration
@@ -435,22 +489,81 @@ export const useBuildingWizard = () => {
         })),
       }));
 
-      await createBuildingMutation.mutateAsync({
+      const createdBuilding = await createBuildingMutation.mutateAsync({
         building: {
           name_ar: state.building.name_ar,
           address_ar: state.building.address_ar,
           total_floors: state.building.total_floors,
           total_area_sqm: state.building.total_area_sqm || undefined,
           description_ar: state.building.description_ar,
+          building_number: state.building.building_number || undefined,
+          mahalla: state.building.mahalla || undefined,
+          zuqaq: state.building.zuqaq || undefined,
+          street: state.building.street || undefined,
+          qit3a: state.building.qit3a || undefined,
         },
         floors: floorsData,
       });
-      
+
+      // Create and link each wizard owner sequentially
+      if (state.owners.length > 0 && createdBuilding?.id) {
+        for (const wizardOwner of state.owners) {
+          try {
+            const created = await ownerApi.create({
+              name: wizardOwner.name,
+              phone: wizardOwner.phone,
+              username: wizardOwner.username,
+              password: wizardOwner.password,
+              national_id: wizardOwner.national_id || undefined,
+              documents: wizardOwner.documents.length > 0 ? wizardOwner.documents : undefined,
+            });
+            await ownerApi.linkToBuilding(
+              created.id,
+              createdBuilding.id,
+              wizardOwner.area_sqm,
+              wizardOwner.is_visible,
+            );
+          } catch (ownerErr) {
+            console.error('Failed to create/link owner:', ownerErr);
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ['owners'] });
+      }
+
+      // Create collectors and assign to building
+      if (state.collectors.length > 0 && createdBuilding?.id) {
+        for (const wizardCollector of state.collectors) {
+          try {
+            if (wizardCollector.type === 'new') {
+              const created = await collectorApi.create({
+                name: wizardCollector.name,
+                phone: wizardCollector.phone,
+                username: wizardCollector.username,
+                password: wizardCollector.password,
+                national_id: wizardCollector.national_id,
+                documents: wizardCollector.documents.length > 0 ? wizardCollector.documents : undefined,
+              });
+              await collectorApi.assignBuildings(created.id, [createdBuilding.id]);
+            } else {
+              const currentCollector = await collectorApi.getById(wizardCollector.collector_id);
+              const currentBuildingIds = currentCollector?.buildings?.map((b) => b.id) || [];
+              const newIds = [...new Set([...currentBuildingIds, createdBuilding.id])];
+              await collectorApi.assignBuildings(wizardCollector.collector_id, newIds);
+            }
+          } catch (collectorErr) {
+            console.error('Failed to create/assign collector:', collectorErr);
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ['collectors'] });
+      }
+
       // Reset wizard state
       setState({
         currentStep: 1,
         building: initialBuilding,
         floors: [initialFloor],
+        owners: [],
+        collectors: [],
         errors: {},
         isLoading: false,
       });
@@ -501,6 +614,11 @@ export const useBuildingWizard = () => {
     goToStep,
     submitBuilding,
     generateUnitNumbers,
+    addWizardOwner,
+    removeWizardOwner,
+    toggleOwnerVisibility,
+    addWizardCollector,
+    removeWizardCollector,
     isLoading: state.isLoading || createBuildingMutation.isPending,
     error: createBuildingMutation.error,
   };

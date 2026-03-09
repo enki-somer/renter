@@ -29,18 +29,61 @@ export interface WizardOwner {
   password: string;
 }
 
+export interface OwnerDocument {
+  name: string;
+  data: string; // base64 data URL
+  mime_type: string;
+}
+
+export interface WizardOwnerWithArea {
+  name: string;
+  phone?: string;
+  username: string;
+  password: string;
+  national_id?: string;
+  area_sqm: number;
+  is_visible: boolean;
+  documents: OwnerDocument[];
+}
+
+export interface WizardCollectorNew {
+  type: 'new';
+  name: string;
+  phone?: string;
+  username: string;
+  password: string;
+  national_id?: string;
+  documents: OwnerDocument[];
+}
+
+export interface WizardCollectorExisting {
+  type: 'existing';
+  collector_id: string;
+  name?: string;
+  username?: string;
+}
+
+export type WizardCollector = WizardCollectorNew | WizardCollectorExisting;
+
 export interface WizardBuilding {
   name_ar: string;
   address_ar: string;
   total_floors: number;
   total_area_sqm?: number;
   description_ar: string;
+  building_number?: string;
+  mahalla?: string;
+  zuqaq?: string;
+  street?: string;
+  qit3a?: string;
 }
 
 export interface WizardState {
   currentStep: number;
   building: WizardBuilding;
   floors: WizardFloor[];
+  owners: WizardOwnerWithArea[];
+  collectors: WizardCollector[];
   errors: Record<string, string>;
   isLoading: boolean;
 }
@@ -93,4 +136,9 @@ export interface WizardStepProps {
   prevStep: () => void;
   goToStep: (step: number) => void;
   submitBuilding: () => Promise<void>;
+  addWizardOwner: (owner: WizardOwnerWithArea) => void;
+  removeWizardOwner: (index: number) => void;
+  toggleOwnerVisibility: (index: number) => void;
+  addWizardCollector: (collector: WizardCollector) => void;
+  removeWizardCollector: (index: number) => void;
 }

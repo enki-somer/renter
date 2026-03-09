@@ -10,6 +10,11 @@ export interface Building {
   total_area_sqm?: number;
   description?: string;
   description_ar?: string;
+  building_number?: string;
+  mahalla?: string;
+  zuqaq?: string;
+  street?: string;
+  qit3a?: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -48,6 +53,12 @@ export interface Unit {
 }
 
 // Database model interface (with Buffer for profile_picture)
+export interface RenterDocument {
+  name: string;
+  data: string; // base64 data URL
+  mime_type: string;
+}
+
 export interface Renter {
   id: string;
   name: string;
@@ -62,7 +73,9 @@ export interface Renter {
   notes_ar?: string;
   profile_picture?: Buffer;
   profile_picture_mime_type?: string;
+  documents?: RenterDocument[];
   user_id?: string;
+  deleted_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -82,7 +95,9 @@ export interface RenterResponse {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  documents?: RenterDocument[];
   user_id?: string;
+  deleted_at?: Date | string | null;
   created_at: Date;
   updated_at: Date;
   active_lease?: {
@@ -92,7 +107,7 @@ export interface RenterResponse {
     rent_type_ar: string;
     lease_start_date: Date | string;
     lease_end_date?: Date | string;
-    status: 'active' | 'expired' | 'terminated';
+    status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
     status_ar: string;
     insurance_amount?: number;
     has_unpaid_insurance?: boolean;
@@ -101,6 +116,20 @@ export interface RenterResponse {
       unit_number: string;
       unit_display_name?: string;
       unit_type: 'apartment' | 'shop' | 'office';
+      unit_type_ar: string;
+      floor_number: number;
+      building_name: string;
+      building_name_ar: string;
+    };
+  } | null;
+  last_lease?: {
+    id: string;
+    status: string;
+    status_ar: string;
+    unit?: {
+      unit_number: string;
+      unit_display_name?: string;
+      unit_type: string;
       unit_type_ar: string;
       floor_number: number;
       building_name: string;
@@ -122,7 +151,7 @@ export interface Lease {
   lease_start_date: Date;
   lease_end_date?: Date;
   payment_day: number;
-  status: 'active' | 'expired' | 'terminated';
+  status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
   status_ar: string;
   contract_file?: string;
   notes?: string;
@@ -189,13 +218,22 @@ export interface GenerateContractPDFRequest {
 
 export interface ContractVariables {
   contract_Date: string;
+  contract_number: string;
   tenant_name: string;
   nationaID_number: string;
-  ID_number: string; // Alias for nationaID_number
+  ID_number: string;
   mobile_number: string;
   unit_number: string;
   floor_number: number;
   building_name: string;
+  building_number: string;
+  mahalla: string;
+  zuqaq: string;
+  street: string;
+  qit3a: string;
+  address_ar: string;
+  owner_display: string;
+  owner_names: string;
   rent_amount: string;
   insurance_amount: string;
   services_fee: string;
@@ -214,6 +252,11 @@ export interface CreateBuildingRequest {
   total_area_sqm?: number;
   description?: string;
   description_ar?: string;
+  building_number?: string;
+  mahalla?: string;
+  zuqaq?: string;
+  street?: string;
+  qit3a?: string;
 }
 
 export interface UpdateBuildingRequest extends Partial<CreateBuildingRequest> {}
@@ -262,6 +305,7 @@ export interface CreateRenterRequest {
   notes_ar?: string;
   profile_picture?: string; // base64 encoded image
   profile_picture_mime_type?: string;
+  documents?: RenterDocument[];
   username?: string; // For creating tenant user account
   password?: string; // For creating tenant user account
 }
@@ -280,7 +324,7 @@ export interface CreateLeaseRequest {
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;
-  status?: 'active' | 'expired' | 'terminated';
+  status?: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
   status_ar?: string;
   contract_file?: string;
   notes?: string;
@@ -360,12 +404,15 @@ export interface Collector extends User {
   total_collections_amount?: number;
   total_collections_count?: number;
   total_expected_collection?: number;
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface OwnerBuilding {
   building: Building;
   owner_area_sqm: number;
   share_percentage: number;
+  is_visible: boolean;
 }
 
 export interface Owner extends User {
@@ -373,6 +420,8 @@ export interface Owner extends User {
   username?: string;
   buildings?: Building[];
   owner_buildings?: OwnerBuilding[];
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface OwnerWithBuildings extends Owner {
@@ -404,6 +453,8 @@ export interface CreateCollectorRequest {
   username: string; // email_or_phone
   password: string;
   building_ids?: string[];
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface UpdateCollectorRequest {
@@ -423,6 +474,8 @@ export interface CreateOwnerRequest {
   phone?: string;
   username: string; // email_or_phone
   password: string;
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface UpdateOwnerRequest {
@@ -431,15 +484,19 @@ export interface UpdateOwnerRequest {
   username?: string;
   password?: string;
   status?: 'active' | 'inactive';
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface LinkOwnerToBuildingRequest {
   building_id: string;
   owner_area_sqm: number;
+  is_visible?: boolean;
 }
 
 export interface UpdateOwnerBuildingAreaRequest {
   owner_area_sqm: number;
+  is_visible?: boolean;
 }
 
 // Payment collection types

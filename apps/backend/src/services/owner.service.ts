@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { DatabaseService } from './database.service';
+import { ContractHTMLService } from './contract-html.service';
 import {
   Owner,
   OwnerWithBuildings,
@@ -30,9 +31,9 @@ export class OwnerService {
 
       // Create user with owner role
       const createUserQuery = `
-        INSERT INTO users (email_or_phone, password_hash, role, status, name, phone)
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id, email_or_phone, role, status, name, phone, created_at, updated_at
+        INSERT INTO users (email_or_phone, password_hash, role, status, name, phone, documents, national_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING id, email_or_phone, role, status, name, phone, documents, national_id, created_at, updated_at
       `;
       
       const userResult = await dbClient.query(createUserQuery, [
@@ -42,9 +43,11 @@ export class OwnerService {
         'active',
         data.name,
         data.phone || null,
+        data.documents ? JSON.stringify(data.documents) : '[]',
+        data.national_id || null,
       ]);
 
-      const user = userResult.rows[0] as User;
+      const user = userResult.rows[0] as User & { documents?: any; national_id?: string };
 
       if (!client) {
         await dbClient.query('COMMIT');
@@ -54,6 +57,8 @@ export class OwnerService {
         ...user,
         username: user.email_or_phone,
         buildings: [],
+        documents: user.documents || [],
+        national_id: user.national_id || undefined,
       } as Owner;
     } catch (error: any) {
       if (!client) {
@@ -123,13 +128,15 @@ export class OwnerService {
         u.status,
         u.name,
         u.phone,
+        u.documents,
+        u.national_id,
         u.created_at,
         u.updated_at
       FROM users u
       WHERE u.id = $1 AND u.role = 'owner'
     `;
 
-    const result = await DatabaseService.query<User & { username: string }>(query, [id]);
+    const result = await DatabaseService.query<User & { username: string; documents?: any; national_id?: string }>(query, [id]);
     
     if (result.rows.length === 0) {
       return null;
@@ -148,6 +155,8 @@ export class OwnerService {
       owner_buildings: ownerBuildings,
       total_area_owned: parseFloat(total_area_owned.toFixed(2)),
       total_buildings_count: ownerBuildings.length,
+      documents: row.documents || [],
+      national_id: row.national_id || undefined,
       ...financialShares,
     } as OwnerWithBuildings;
   }
@@ -173,10 +182,11 @@ export class OwnerService {
    */
   static async getOwnerBuildingsWithArea(ownerId: string): Promise<OwnerBuilding[]> {
     const query = `
-      SELECT 
+      SELECT
         b.*,
         bo.owner_area_sqm,
-        CASE 
+        bo.is_visible,
+        CASE
           WHEN b.total_area_sqm > 0 THEN (bo.owner_area_sqm / b.total_area_sqm * 100)
           ELSE 0
         END as share_percentage
@@ -186,8 +196,8 @@ export class OwnerService {
       ORDER BY b.name_ar ASC
     `;
 
-    const result = await DatabaseService.query<Building & { owner_area_sqm: number; share_percentage: number }>(query, [ownerId]);
-    
+    const result = await DatabaseService.query<Building & { owner_area_sqm: number; share_percentage: number; is_visible: boolean }>(query, [ownerId]);
+
     return result.rows.map(row => ({
       building: {
         id: row.id,
@@ -199,11 +209,17 @@ export class OwnerService {
         total_area_sqm: row.total_area_sqm,
         description: row.description,
         description_ar: row.description_ar,
+        building_number: row.building_number,
+        mahalla: row.mahalla,
+        zuqaq: row.zuqaq,
+        street: row.street,
+        qit3a: row.qit3a,
         created_at: row.created_at,
         updated_at: row.updated_at,
       },
       owner_area_sqm: row.owner_area_sqm,
       share_percentage: parseFloat((Number(row.share_percentage) || 0).toFixed(2)),
+      is_visible: row.is_visible !== false,
     }));
   }
 
@@ -242,6 +258,14 @@ export class OwnerService {
         updates.push(`status = $${paramIndex++}`);
         values.push(data.status);
       }
+      if (data.documents !== undefined) {
+        updates.push(`documents = $${paramIndex++}`);
+        values.push(JSON.stringify(data.documents));
+      }
+      if (data.national_id !== undefined) {
+        updates.push(`national_id = $${paramIndex++}`);
+        values.push(data.national_id || null);
+      }
 
       if (updates.length === 0) {
         throw new Error('No fields to update');
@@ -254,10 +278,10 @@ export class OwnerService {
         UPDATE users
         SET ${updates.join(', ')}
         WHERE id = $${paramIndex} AND role = 'owner'
-        RETURNING id, email_or_phone, role, status, name, phone, created_at, updated_at
+        RETURNING id, email_or_phone, role, status, name, phone, documents, national_id, created_at, updated_at
       `;
 
-      const result = await dbClient.query<User>(query, values);
+      const result = await dbClient.query<User & { documents?: any; national_id?: string }>(query, values);
       
       if (result.rows.length === 0) {
         throw new Error('Owner not found');
@@ -266,10 +290,23 @@ export class OwnerService {
       await dbClient.query('COMMIT');
 
       const user = result.rows[0];
+      if (data.status !== undefined) {
+        const buildingsResult = await DatabaseService.query<{ building_id: string }>(
+          'SELECT building_id FROM building_owners WHERE owner_id = $1',
+          [id]
+        );
+        for (const row of buildingsResult.rows) {
+          ContractHTMLService.regenerateContractsForBuilding(row.building_id).catch((err) =>
+            console.error('[OwnerService] Failed to regenerate contracts for building:', err)
+          );
+        }
+      }
       return {
         ...user,
         username: user.email_or_phone,
         buildings: [],
+        documents: user.documents || [],
+        national_id: user.national_id || undefined,
       } as Owner;
     } catch (error) {
       await dbClient.query('ROLLBACK');
@@ -381,15 +418,20 @@ export class OwnerService {
       }
 
       // Insert or update building_owners relationship
+      const isVisible = data.is_visible !== undefined ? data.is_visible : true;
       await dbClient.query(
-        `INSERT INTO building_owners (owner_id, building_id, owner_area_sqm)
-         VALUES ($1, $2, $3)
+        `INSERT INTO building_owners (owner_id, building_id, owner_area_sqm, is_visible)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (owner_id, building_id)
-         DO UPDATE SET owner_area_sqm = $3, created_at = CURRENT_TIMESTAMP`,
-        [ownerId, data.building_id, data.owner_area_sqm]
+         DO UPDATE SET owner_area_sqm = $3, is_visible = $4, created_at = CURRENT_TIMESTAMP`,
+        [ownerId, data.building_id, data.owner_area_sqm, isVisible]
       );
 
       await dbClient.query('COMMIT');
+
+      ContractHTMLService.regenerateContractsForBuilding(data.building_id).catch((err) =>
+        console.error('[OwnerService] Failed to regenerate contracts after link:', err)
+      );
     } catch (error) {
       await dbClient.query('ROLLBACK');
       throw error;
@@ -489,15 +531,29 @@ export class OwnerService {
         );
       }
 
-      // Update owner_area_sqm
+      // Update owner_area_sqm and optionally is_visible
+      const updates: string[] = ['owner_area_sqm = $1'];
+      const values: any[] = [data.owner_area_sqm];
+      let paramIdx = 2;
+      if (data.is_visible !== undefined) {
+        updates.push(`is_visible = $${paramIdx++}`);
+        values.push(data.is_visible);
+      }
+      values.push(ownerId, buildingId);
       await dbClient.query(
         `UPDATE building_owners
-         SET owner_area_sqm = $1
-         WHERE owner_id = $2 AND building_id = $3`,
-        [data.owner_area_sqm, ownerId, buildingId]
+         SET ${updates.join(', ')}
+         WHERE owner_id = $${paramIdx} AND building_id = $${paramIdx + 1}`,
+        values
       );
 
       await dbClient.query('COMMIT');
+
+      if (data.is_visible !== undefined) {
+        ContractHTMLService.regenerateContractsForBuilding(buildingId).catch((err) =>
+          console.error('[OwnerService] Failed to regenerate contracts:', err)
+        );
+      }
     } catch (error) {
       await dbClient.query('ROLLBACK');
       throw error;

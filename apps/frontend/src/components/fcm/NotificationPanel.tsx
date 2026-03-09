@@ -28,10 +28,8 @@ interface NotificationPanelProps {
 }
 
 export default function NotificationPanel({ user }: NotificationPanelProps) {
-  const { onNotificationReceived } = useNotificationContext();
+  const { onNotificationReceived, notifications, setNotifications, unreadCount } = useNotificationContext();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(false);
   const [platform, setPlatform] = useState<'ios' | 'android' | 'web'>('web');
@@ -57,134 +55,64 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Fetch notifications
-  const fetchNotifications = async () => {
-    if (!user) {
-      console.log('[NotificationPanel] No user, skipping fetch');
-      return;
-    }
-
+  // Fetch notifications — updates context; count derived from array (like UnitNotificationIndicator)
+  const fetchNotifications = async (filterOverride?: 'all' | 'unread') => {
+    if (!user) return;
     try {
-      console.log('[NotificationPanel] Fetching notifications...', { filter });
-      setLoading(true);
+      const f = filterOverride ?? filter;
+      if (isOpen) setLoading(true);
       const response = await axios.get(`${API_URL}/notifications`, {
-        params: {
-          unread_only: filter === 'unread',
-        },
+        params: { unread_only: f === 'unread' },
         withCredentials: true,
       });
-
-      console.log('[NotificationPanel] Fetch response:', response.data);
-
       if (response.data.success) {
-        setNotifications(response.data.data.notifications);
-        setUnreadCount(response.data.data.unread_count);
-        console.log('[NotificationPanel] Notifications updated:', {
-          count: response.data.data.notifications.length,
-          unread: response.data.data.unread_count
-        });
+        setNotifications((response.data.data.notifications || []) as Notification[]);
       }
     } catch (error) {
       console.error('[NotificationPanel] Error fetching notifications:', error);
     } finally {
-      setLoading(false);
+      if (isOpen) setLoading(false);
     }
   };
 
-  // Fetch on mount and when filter changes
   useEffect(() => {
-    if (isOpen) {
-      fetchNotifications();
-    }
-  }, [isOpen, filter, user]);
-
-  // Fetch unread count function
-  const fetchUnreadCount = async () => {
     if (!user) return;
-    
-    try {
-      console.log('[NotificationPanel] Fetching unread count...');
-      const response = await axios.get(`${API_URL}/notifications/unread-count`, {
-        withCredentials: true,
-      });
+    fetchNotifications(isOpen ? undefined : 'all');
+  }, [user, isOpen, filter]);
 
-      console.log('[NotificationPanel] Unread count response:', response.data);
-
-      if (response.data.success) {
-        setUnreadCount(response.data.data.count);
-      }
-    } catch (error) {
-      console.error('[NotificationPanel] Error fetching unread count:', error);
-    }
-  };
-
-  // Poll for new notifications every 30 seconds
   useEffect(() => {
-    if (!user) {
-      console.log('[NotificationPanel] No user for polling');
-      return;
-    }
-
-    console.log('[NotificationPanel] Starting polling for user:', user.id);
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
-
-    return () => {
-      console.log('[NotificationPanel] Stopping polling');
-      clearInterval(interval);
-    };
+    if (!user) return;
+    const interval = setInterval(() => fetchNotifications('all'), 30000);
+    return () => clearInterval(interval);
   }, [user]);
 
-  // Listen for real-time notification updates
   useEffect(() => {
     if (!user) return;
-
-    console.log('[NotificationPanel] Setting up real-time notification listener');
-    
     const cleanup = onNotificationReceived(() => {
-      console.log('[NotificationPanel] Received notification event, refreshing...');
-      // Refresh unread count
-      fetchUnreadCount();
-      // If panel is open, refresh notifications list
-      if (isOpen) {
-        fetchNotifications();
-      }
+      fetchNotifications(isOpen ? undefined : 'all');
     });
-
     return cleanup;
   }, [user, isOpen, onNotificationReceived]);
 
-  // Mark notification as read
   const markAsRead = async (notificationId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n
+      )
+    );
     try {
-      await axios.put(
-        `${API_URL}/notifications/${notificationId}/read`,
-        {},
-        { withCredentials: true }
-      );
-
-      // Update local state
-      setNotifications((prev) =>
-        prev.map((n) =>
-          n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n
-        )
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      await axios.put(`${API_URL}/notifications/${notificationId}/read`, {}, { withCredentials: true });
     } catch (error) {
       console.error('Error marking notification as read:', error);
     }
   };
 
-  // Mark all as read
   const markAllAsRead = async () => {
+    setNotifications((prev) =>
+      prev.map((n) => ({ ...n, read_at: new Date().toISOString() }))
+    );
     try {
       await axios.put(`${API_URL}/notifications/read-all`, {}, { withCredentials: true });
-
-      // Update local state
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, read_at: new Date().toISOString() }))
-      );
-      setUnreadCount(0);
     } catch (error) {
       console.error('Error marking all as read:', error);
     }

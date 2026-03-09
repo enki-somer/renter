@@ -1,27 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
-import { buildingApi, unitApi, leaseApi, floorApi } from '../../../lib/api';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { buildingApi, unitApi, leaseApi, floorApi, renterApi } from '../../../lib/api';
 import { Building, Floor, Unit } from '../../../types';
 import { Button } from '../../../components/ui/button';
-import AdminLayout from '../../../components/layout/AdminLayout';
 import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
 import UnifiedBuildingView from '../../../components/building/UnifiedBuildingView';
 import UnitDetailsModal from '../../../components/building/UnitDetailsModal';
 import UnitFormModal from '../../../components/building/UnitFormModal';
 import BuildingSettingsModal from '../../../components/building/BuildingSettingsModal';
 import FloorFormModal from '../../../components/building/FloorFormModal';
-import RenterSelectionModal from '../../../components/building/RenterSelectionModal';
-import LeaseForm from '../../../components/forms/LeaseForm';
 import ConfirmationDialog from '../../../components/ui/confirmation-dialog';
-import { ArrowLeft, X } from 'lucide-react';
+import TenantProfileModal from '../../../components/building/TenantProfileModal';
+import { useAssignTenantFlow } from '../../../hooks/useAssignTenantFlow';
 import { toast } from 'sonner';
 
 export default function BuildingDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const buildingId = params.id as string;
   const queryClient = useQueryClient();
   
@@ -29,14 +28,23 @@ export default function BuildingDetailPage() {
   const [showUnitDetails, setShowUnitDetails] = useState(false);
   const [showUnitForm, setShowUnitForm] = useState(false);
   const [showBuildingSettings, setShowBuildingSettings] = useState(false);
-  const [showRenterSelection, setShowRenterSelection] = useState(false);
-  const [showLeaseForm, setShowLeaseForm] = useState(false);
   const [showFloorForm, setShowFloorForm] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
-  const [selectedRenter, setSelectedRenter] = useState<any>(null);
   const [selectedFloorId, setSelectedFloorId] = useState<string | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
   const [unitToDelete, setUnitToDelete] = useState<Unit | null>(null);
+  const [returnToUnitDetails, setReturnToUnitDetails] = useState<Unit | null>(null);
+  const [tenantProfileModal, setTenantProfileModal] = useState<{ renterId: string; leaseId: string } | null>(null);
+  const [unitDetailsInitialState, setUnitDetailsInitialState] = useState<{
+    tab?: 'payments' | 'complaints' | 'insurance';
+    showTenantProfile?: boolean;
+  } | null>(null);
+  const [vacateConfirm, setVacateConfirm] = useState<{ unit: Unit; renterId: string; renterName: string } | null>(null);
+
+  const assignFlow = useAssignTenantFlow(
+    buildingId,
+    () => queryClient.invalidateQueries({ queryKey: ['building', buildingId] })
+  );
 
   // Fetch building with details
   const { data: building, isLoading, error } = useQuery({
@@ -169,49 +177,111 @@ export default function BuildingDetailPage() {
 
   const handleViewUnitDetails = (unit: Unit) => {
     setSelectedUnit(unit);
+    setUnitDetailsInitialState(null);
     setShowUnitDetails(true);
   };
+
+  const handleViewUnitDetailsWithOptions = (
+    unit: Unit,
+    options: { tab?: 'payments' | 'complaints' | 'insurance'; showTenantProfile?: boolean }
+  ) => {
+    setSelectedUnit(unit);
+    setUnitDetailsInitialState(options);
+    setShowUnitDetails(true);
+  };
+
+  const handleOpenTenantProfile = (renterId: string, leaseId: string) => {
+    setTenantProfileModal({ renterId, leaseId });
+  };
+
+  // Apply URL params from notification panel navigation
+  useEffect(() => {
+    const unitId = searchParams.get('unitId');
+    const unitNumber = searchParams.get('unitNumber');
+    const tab = searchParams.get('tab') as 'payments' | 'complaints' | 'insurance' | null;
+    const showTenantProfile = searchParams.get('showTenantProfile') === '1';
+    const renterId = searchParams.get('renterId');
+    const leaseId = searchParams.get('leaseId');
+
+    if (!building || (!unitId && !unitNumber && !showTenantProfile)) return;
+
+    const floors = building.floors || [];
+    const units = floors.flatMap((f: any) => f.units || []);
+
+    if (showTenantProfile && renterId && leaseId) {
+      setTenantProfileModal({ renterId, leaseId });
+      router.replace(`/buildings/${buildingId}`, { scroll: false });
+      return;
+    }
+
+    const unit = unitId
+      ? units.find((u: Unit) => u.id === unitId)
+      : unitNumber
+      ? units.find((u: Unit) => u.unit_number === unitNumber || u.unit_display_name === unitNumber)
+      : null;
+
+    if (unit) {
+      setSelectedUnit(unit);
+      setUnitDetailsInitialState({
+        tab: tab && ['payments', 'complaints', 'insurance'].includes(tab) ? tab : undefined,
+        showTenantProfile: showTenantProfile || undefined,
+      });
+      setShowUnitDetails(true);
+    }
+
+    router.replace(`/buildings/${buildingId}`, { scroll: false });
+  }, [building, buildingId, searchParams, router]);
 
   // Get renter and lease data for the selected unit
   const getUnitDetails = () => {
     if (!selectedUnit) return { renter: undefined, lease: undefined };
     
-    // Find the occupied unit data
+    const leaseFromUnit = selectedUnit.lease as any;
     const occupiedUnitData = occupiedUnits.find(ou => 
       ou.id === selectedUnit.id || 
-      ou.unit_id === selectedUnit.id ||
-      ou.unit_number === selectedUnit.unit_number
+      ou.unit_id === selectedUnit.id
     );
     
-    if (!occupiedUnitData) return { renter: undefined, lease: undefined };
+    if (!occupiedUnitData && !leaseFromUnit) return { renter: undefined, lease: undefined };
+    
+    const ou = occupiedUnitData || {};
+    const profilePicture =
+      (ou as any).renter_profile_picture ??
+      (leaseFromUnit?.renter?.profile_picture && leaseFromUnit?.renter?.profile_picture_mime_type
+        ? `data:${leaseFromUnit.renter.profile_picture_mime_type};base64,${leaseFromUnit.renter.profile_picture}`
+        : undefined);
     
     // Map the data to the expected format
     const lease = {
-      id: occupiedUnitData.lease_id,
-      unit_id: occupiedUnitData.id,
-      renter_id: occupiedUnitData.renter_id,
-      building_id: buildingId, // Add building_id
-      rent_amount: occupiedUnitData.rent_amount,
-      rent_type: occupiedUnitData.rent_type,
-      rent_type_ar: occupiedUnitData.rent_type_ar,
-      security_deposit: occupiedUnitData.security_deposit,
-      lease_start_date: occupiedUnitData.lease_start_date,
-      lease_end_date: occupiedUnitData.lease_end_date,
-      payment_day: occupiedUnitData.payment_day,
-      status: occupiedUnitData.status,
-      status_ar: occupiedUnitData.status_ar,
-      notes: occupiedUnitData.notes,
-      notes_ar: occupiedUnitData.notes_ar,
-      contract_file: occupiedUnitData.contract_file,
-      created_at: occupiedUnitData.lease_created_at,
-      updated_at: occupiedUnitData.lease_updated_at,
+      id: ou.lease_id ?? leaseFromUnit?.id,
+      unit_id: ou.id ?? selectedUnit.id,
+      renter_id: ou.renter_id ?? leaseFromUnit?.renter?.id,
+      building_id: buildingId,
+      building_name_ar: building?.name_ar || building?.name || ou.building_name_ar || '',
+      rent_amount: ou.rent_amount ?? leaseFromUnit?.rent_amount,
+      rent_type: ou.rent_type ?? leaseFromUnit?.rent_type,
+      rent_type_ar: ou.rent_type_ar ?? leaseFromUnit?.rent_type_ar,
+      security_deposit: ou.security_deposit ?? leaseFromUnit?.security_deposit,
+      insurance_amount: ou.insurance_amount ?? leaseFromUnit?.insurance_amount,
+      services_fee: ou.services_fee ?? leaseFromUnit?.services_fee,
+      lease_start_date: ou.lease_start_date ?? leaseFromUnit?.lease_start_date,
+      lease_end_date: ou.lease_end_date ?? leaseFromUnit?.lease_end_date,
+      payment_day: ou.payment_day ?? leaseFromUnit?.payment_day,
+      status: ou.status ?? leaseFromUnit?.status,
+      status_ar: ou.status_ar ?? leaseFromUnit?.status_ar,
+      notes: ou.notes ?? leaseFromUnit?.notes,
+      notes_ar: ou.notes_ar ?? leaseFromUnit?.notes_ar,
+      contract_file: ou.contract_file ?? leaseFromUnit?.contract_file,
+      created_at: ou.lease_created_at ?? leaseFromUnit?.created_at,
+      updated_at: ou.lease_updated_at ?? leaseFromUnit?.updated_at,
     };
     
     const renter = {
-      id: occupiedUnitData.renter_id,
-      name: occupiedUnitData.renter_name,
-      name_ar: occupiedUnitData.renter_name_ar,
-      phone: occupiedUnitData.renter_phone,
+      id: ou.renter_id ?? leaseFromUnit?.renter?.id,
+      name: ou.renter_name ?? leaseFromUnit?.renter?.name,
+      name_ar: ou.renter_name_ar ?? ou.renter_name ?? leaseFromUnit?.renter?.name,
+      phone: ou.renter_phone ?? leaseFromUnit?.renter?.phone,
+      profile_picture: profilePicture,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -406,6 +476,29 @@ export default function BuildingDetailPage() {
     // TODO: Implement renter details view
   };
 
+  const vacateRenterMutation = useMutation({
+    mutationFn: (renterId: string) => renterApi.delete(renterId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+      queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['renters'] });
+      toast.success('تم فسح الوحدة', { description: 'تم تحديد العقد كمفسوخ وتحرير الوحدة' });
+      setVacateConfirm(null);
+    },
+    onError: () => {
+      toast.error('فشل في فسح الوحدة');
+      setVacateConfirm(null);
+    },
+  });
+
+  const handleVacateUnit = (unit: Unit, renterId: string, renterName: string) => {
+    setVacateConfirm({ unit, renterId, renterName });
+  };
+
+  const handleRenewLease = (unit: Unit, renterId: string, leaseId: string) => {
+    setTenantProfileModal({ renterId, leaseId });
+  };
+
   const handleMoreUnitActions = (unit: Unit) => {
     console.log('More actions for unit:', unit.id);
     // TODO: Implement more actions menu
@@ -420,20 +513,6 @@ export default function BuildingDetailPage() {
       deleteUnitMutation.mutate(unitToDelete.id);
       setUnitToDelete(null);
     }
-  };
-
-  const handleAddRenter = (unit: Unit) => {
-    console.log('Add renter for unit:', unit.id);
-    setSelectedUnit(unit);
-    setShowRenterSelection(true);
-  };
-
-  const handleSelectRenter = (renter: any, unit: Unit) => {
-    console.log('Selected renter:', renter.name, 'for unit:', unit.unit_number);
-    setSelectedRenter(renter);
-    setSelectedUnit(unit);
-    setShowRenterSelection(false);
-    setShowLeaseForm(true);
   };
 
   const handleFloorSettings = (floorId: string) => {
@@ -459,40 +538,32 @@ export default function BuildingDetailPage() {
 
   if (isLoading) {
     return (
-      <AdminLayout>
+      <div className="min-h-screen bg-[#F8F9FB]" dir="rtl">
         <FullPageLoading />
-      </AdminLayout>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <AdminLayout>
-        <div className="container mx-auto px-4 py-8">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-red-600 mb-4">خطأ في تحميل المبنى</h1>
-            <p className="text-gray-600 mb-4">{error.message}</p>
-            <Button onClick={() => router.back()}>
-              العودة
-            </Button>
-          </div>
+      <div className="min-h-screen bg-[#F8F9FB] flex items-center justify-center" dir="rtl">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-red-600 mb-4">خطأ في تحميل المبنى</h1>
+          <p className="text-slate-500 mb-6">{error.message}</p>
+          <Button onClick={() => router.back()} variant="outline">العودة</Button>
         </div>
-      </AdminLayout>
+      </div>
     );
   }
 
   if (!building) {
     return (
-      <AdminLayout>
-        <div className="container mx-auto px-4 py-8">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-600 mb-4">المبنى غير موجود</h1>
-            <Button onClick={() => router.back()}>
-              العودة
-            </Button>
-          </div>
+      <div className="min-h-screen bg-[#F8F9FB] flex items-center justify-center" dir="rtl">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-slate-400 mb-4">المبنى غير موجود</h1>
+          <Button onClick={() => router.back()} variant="outline">العودة</Button>
+        </div>
       </div>
-      </AdminLayout>
     );
   }
 
@@ -505,59 +576,81 @@ export default function BuildingDetailPage() {
   );
 
   return (
-    <AdminLayout>
-      <div className="h-screen flex flex-col">
-      {/* Header */}
-        <div className="flex items-center gap-4 p-4 border-b border-gray-200 bg-white">
-          <Button
-            variant="outline"
-            onClick={() => router.back()}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            العودة
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{building.name_ar}</h1>
-          </div>
-        </div>
+    <div className="h-screen flex flex-col bg-[#F8F9FB] overflow-hidden" dir="rtl">
+      <UnifiedBuildingView
+        building={building}
+        floors={floors}
+        units={uniqueUnits}
+        buildingId={buildingId}
+        assignFlow={assignFlow}
+        onBack={() => router.back()}
+        onRefresh={() => queryClient.invalidateQueries({ queryKey: ['building', buildingId] })}
+        onAddUnit={handleAddUnit}
+        onBuildingSettings={() => setShowBuildingSettings(true)}
+        onFloorSettings={handleFloorSettings}
+        onViewUnitDetails={handleViewUnitDetails}
+        onViewUnitDetailsWithOptions={handleViewUnitDetailsWithOptions}
+        onOpenTenantProfile={handleOpenTenantProfile}
+        onEditUnit={handleEditUnit}
+        onMoreUnitActions={handleMoreUnitActions}
+        onManageLease={handleManageLease}
+        onRenterDetails={handleRenterDetails}
+        onDeleteUnit={handleDeleteUnit}
+        onVacateUnit={handleVacateUnit}
+        onRenewLease={handleRenewLease}
+        onAssignFlowModalClosed={() => {
+          if (returnToUnitDetails) {
+            setSelectedUnit(returnToUnitDetails);
+            setShowUnitDetails(true);
+            setReturnToUnitDetails(null);
+          }
+        }}
+        onAssignFlowLeaseSuccess={() => setReturnToUnitDetails(null)}
+      />
 
-        {/* Unified Building View */}
-        <div className="flex-1 overflow-hidden">
-          <UnifiedBuildingView
-            building={building}
-            floors={floors}
-            units={uniqueUnits}
-            onRefresh={() => {
-              queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
-            }}
-            onAddUnit={handleAddUnit}
-            onBuildingSettings={() => setShowBuildingSettings(true)}
-            onFloorSettings={handleFloorSettings}
-            onViewUnitDetails={handleViewUnitDetails}
-            onEditUnit={handleEditUnit}
-            onMoreUnitActions={handleMoreUnitActions}
-            onManageLease={handleManageLease}
-            onRenterDetails={handleRenterDetails}
-            onDeleteUnit={handleDeleteUnit}
-          />
-          </div>
-          
-        {/* Modals */}
+      {/* Modals */}
         {showUnitDetails && selectedUnit && (() => {
           const { renter, lease } = getUnitDetails();
+          const isPendingLease = assignFlow.pendingLease?.unitId === selectedUnit.id;
+          const unitWithBuilding = {
+            ...selectedUnit,
+            building_name_ar: building?.name_ar || building?.name || '',
+          };
           return (
             <UnitDetailsModal
-              unit={selectedUnit}
+              unit={unitWithBuilding}
               renter={renter}
               lease={lease}
               isOpen={showUnitDetails}
               onClose={() => {
                 setShowUnitDetails(false);
                 setSelectedUnit(null);
+                setUnitDetailsInitialState(null);
               }}
               onManageLease={handleManageLease}
               onRenterDetails={handleRenterDetails}
+              isPendingLease={isPendingLease}
+              pendingRenterName={isPendingLease ? assignFlow.pendingLease?.renterName : undefined}
+              onCreateLease={isPendingLease ? () => {
+                setReturnToUnitDetails(selectedUnit);
+                setShowUnitDetails(false);
+                setSelectedUnit(null);
+                assignFlow.handleCompleteLease(selectedUnit);
+              } : undefined}
+              onEditRenter={isPendingLease ? () => {
+                setReturnToUnitDetails(selectedUnit);
+                setShowUnitDetails(false);
+                setSelectedUnit(null);
+                assignFlow.handleEditTenant(selectedUnit);
+              } : undefined}
+              onAddRenter={() => {
+                setReturnToUnitDetails(selectedUnit);
+                setShowUnitDetails(false);
+                setSelectedUnit(null);
+                assignFlow.handleAddRenter(selectedUnit);
+              }}
+              initialActiveTab={unitDetailsInitialState?.tab}
+              initialShowTenantProfile={unitDetailsInitialState?.showTenantProfile}
             />
           );
         })()}
@@ -605,69 +698,6 @@ export default function BuildingDetailPage() {
           />
         )}
 
-        {/* Renter Selection Modal */}
-        {showRenterSelection && selectedUnit && (
-          <RenterSelectionModal
-            unit={selectedUnit}
-            isOpen={showRenterSelection}
-            onClose={() => {
-              setShowRenterSelection(false);
-              setSelectedUnit(null);
-            }}
-            onSelectRenter={handleSelectRenter}
-          />
-        )}
-
-        {/* Lease Form Modal */}
-        {showLeaseForm && selectedUnit && selectedRenter && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900">
-                      إنشاء عقد إيجار جديد
-                    </h2>
-                    <p className="text-gray-600 mt-1">
-                      {selectedRenter.name_ar || selectedRenter.name} ← الوحدة {selectedUnit.unit_number}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setShowLeaseForm(false);
-                      setSelectedUnit(null);
-                      setSelectedRenter(null);
-                    }}
-                  >
-                    <X className="w-5 h-5" />
-                  </Button>
-                </div>
-                
-                <LeaseForm
-                  unitId={selectedUnit.id}
-                  renterId={selectedRenter.id}
-                  onClose={() => {
-                    setShowLeaseForm(false);
-                    setSelectedUnit(null);
-                    setSelectedRenter(null);
-                  }}
-                  onSuccess={async () => {
-                    // Add a small delay to ensure backend transaction is complete
-                    await new Promise(resolve => setTimeout(resolve, 500));
-                    
-                    // Refresh building data after successful lease creation
-                    queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
-                    queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
-                    console.log('Lease created successfully!');
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Delete Unit Confirmation Dialog */}
         <ConfirmationDialog
           isOpen={!!unitToDelete}
@@ -680,7 +710,33 @@ export default function BuildingDetailPage() {
           variant="destructive"
           isLoading={deleteUnitMutation.isPending}
         />
-      </div>
-    </AdminLayout>
+
+        {/* Vacate Unit Confirmation Dialog */}
+        <ConfirmationDialog
+          isOpen={!!vacateConfirm}
+          onClose={() => setVacateConfirm(null)}
+          onConfirm={() => vacateConfirm && vacateRenterMutation.mutate(vacateConfirm.renterId)}
+          title="فسح الوحدة"
+          description={vacateConfirm ? `سيتم تحديد عقد "${vacateConfirm.renterName}" كـ "عقد مفسوخ" وتحرير الوحدة فوراً. سيتم الاحتفاظ ببيانات المستأجر لمدة 60 يوماً.` : ''}
+          confirmText="فسح الوحدة"
+          cancelText="إلغاء"
+          variant="destructive"
+          isLoading={vacateRenterMutation.isPending}
+        />
+
+        {/* Tenant Profile Modal — opened in edit mode for lease renewal */}
+        {tenantProfileModal && (
+          <TenantProfileModal
+            renterId={tenantProfileModal.renterId}
+            leaseId={tenantProfileModal.leaseId}
+            initialEditMode
+            onClose={() => {
+              setTenantProfileModal(null);
+              queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+              queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+            }}
+          />
+        )}
+    </div>
   );
 }

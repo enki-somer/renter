@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { X, Save, User, Phone, Lock, Building2, AlertTriangle, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
+import { X, Save, User, Phone, Lock, Building2, AlertTriangle, Eye, EyeOff, CheckCircle, XCircle, Paperclip, Upload, Trash2 } from 'lucide-react';
 import { collectorApi, buildingApi } from '../../lib/api';
-import { Collector, CreateCollectorRequest, UpdateCollectorRequest, Building } from '../../types';
+import { Collector, CreateCollectorRequest, UpdateCollectorRequest, Building, RenterDocument } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
@@ -16,9 +16,10 @@ interface CollectorFormProps {
   onClose: () => void;
   onSuccess?: () => void;
   showPasswordFields?: boolean;
+  buildingIdToAssign?: string;
 }
 
-export default function CollectorForm({ collector, onClose, onSuccess, showPasswordFields: initialShowPasswordFields = false }: CollectorFormProps) {
+export default function CollectorForm({ collector, onClose, onSuccess, showPasswordFields: initialShowPasswordFields = false, buildingIdToAssign }: CollectorFormProps) {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const isEditing = !!collector;
@@ -29,10 +30,13 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
     username: collector?.username || '',
     password: '',
     confirmPassword: '',
+    national_id: collector?.national_id || '',
     status: collector?.status || 'active' as 'active' | 'inactive',
-    buildingIds: collector?.buildings?.map(b => b.id) || [] as string[],
+    buildingIds: buildingIdToAssign ? [buildingIdToAssign] : (collector?.buildings?.map(b => b.id) || []),
   });
 
+  const [documents, setDocuments] = useState<RenterDocument[]>(collector?.documents || []);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof typeof formData, string>>>({});
   const [showPasswordFields, setShowPasswordFields] = useState(initialShowPasswordFields);
   const [showPassword, setShowPassword] = useState(false);
@@ -84,6 +88,24 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }));
     }
+  };
+
+  const handleDocumentFiles = useCallback((files: FileList | null) => {
+    if (!files) return;
+    Array.from(files).forEach(file => {
+      if (file.size > 10 * 1024 * 1024) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = e.target?.result as string;
+        setDocuments(prev => [...prev, { name: file.name, data, mime_type: file.type }]);
+      };
+      reader.readAsDataURL(file);
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, []);
+
+  const removeDocument = (idx: number) => {
+    setDocuments(prev => prev.filter((_, i) => i !== idx));
   };
 
   const handleBuildingToggle = (buildingId: string) => {
@@ -152,7 +174,9 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
           username: formData.username.trim(),
           password: formData.password,
           ...(formData.phone.trim() && { phone: formData.phone.trim() }),
-          ...(formData.buildingIds.length > 0 && { building_ids: formData.buildingIds }),
+          ...(formData.national_id.trim() && { national_id: formData.national_id.trim() }),
+          ...(documents.length > 0 && { documents }),
+          building_ids: buildingIdToAssign ? [buildingIdToAssign] : (formData.buildingIds.length > 0 ? formData.buildingIds : undefined),
         };
         await createMutation.mutateAsync(createData);
       }
@@ -239,6 +263,20 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
                   {errors.phone}
                 </p>
               )}
+            </div>
+
+            {/* National ID */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                رقم الهوية / الإقامة
+              </label>
+              <Input
+                type="text"
+                value={formData.national_id}
+                onChange={(e) => handleInputChange('national_id', e.target.value)}
+                placeholder="رقم الهوية أو الإقامة"
+                dir="ltr"
+              />
             </div>
 
             {/* Username */}
@@ -452,7 +490,51 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
               </div>
             )}
 
-            {/* Buildings Selection */}
+            {/* Documents */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <Paperclip className="inline ml-2 h-4 w-4" />
+                المستندات (هوية، جواز سفر، ...)
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(e) => handleDocumentFiles(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 py-3 border-2 border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-primary/50 hover:text-primary transition-all"
+              >
+                <Upload className="w-4 h-4" />
+                رفع مستندات (اختياري)
+              </button>
+              {documents.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {documents.map((doc, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Paperclip className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                        <span className="text-xs text-gray-700 truncate">{doc.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeDocument(idx)}
+                        className="text-gray-400 hover:text-red-500 transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Buildings Selection - hidden when buildingIdToAssign (wizard context) */}
+            {!buildingIdToAssign && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-3">
                 <Building2 className="inline ml-2 h-4 w-4" />
@@ -514,6 +596,7 @@ export default function CollectorForm({ collector, onClose, onSuccess, showPassw
                 </p>
               )}
             </div>
+            )}
 
             {/* Actions */}
             <div className={`flex gap-3 ${isMobile ? 'flex-col' : 'justify-end'} pt-4 border-t ${isMobile ? 'sticky bottom-0 bg-white pb-4' : ''}`}>

@@ -10,7 +10,10 @@ import {
   AlertCircle,
   Users,
   DollarSign,
-  TrendingUp
+  TrendingUp,
+  Eye,
+  EyeOff,
+  UserCheck,
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
@@ -163,6 +166,109 @@ export default function BuildingReviewStep({
         </div>
       </Card>
 
+      {/* Owners Summary */}
+      {state.owners.length > 0 && (
+        <Card className="p-6">
+          <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Users className="w-5 h-5 text-primary" />
+            الملاك ({state.owners.length})
+          </h4>
+          <div className="space-y-3">
+            {state.owners.map((owner, index) => {
+              const totalArea = state.building.total_area_sqm || 0;
+              const sharePercent = totalArea > 0
+                ? ((owner.area_sqm / totalArea) * 100).toFixed(1)
+                : '0';
+
+              return (
+                <div
+                  key={index}
+                  className={`flex items-center justify-between p-3 rounded-lg border ${
+                    owner.is_visible ? 'bg-gray-50 border-gray-200' : 'bg-gray-50 border-dashed border-gray-300 opacity-60'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                      owner.is_visible ? 'bg-primary/10' : 'bg-gray-100'
+                    }`}>
+                      <Users className={`w-4 h-4 ${owner.is_visible ? 'text-primary' : 'text-gray-400'}`} />
+                    </div>
+                    <div>
+                      <p className={`font-bold text-sm ${!owner.is_visible && 'line-through text-gray-400'}`}>
+                        {owner.name}
+                      </p>
+                      <p className="text-xs text-gray-500">{owner.username}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-gray-900">{owner.area_sqm} م²</p>
+                      <p className="text-xs text-gray-500">{sharePercent}%</p>
+                    </div>
+                    {owner.is_visible ? (
+                      <span className="flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                        <Eye className="w-3 h-3" /> ظاهر
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
+                        <EyeOff className="w-3 h-3" /> مخفي
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {state.building.total_area_sqm && (
+            <div className="mt-4 pt-4 border-t border-gray-200">
+              <div className="flex items-center justify-between text-sm text-gray-600">
+                <span>إجمالي المساحة المخصصة</span>
+                <span className="font-bold">
+                  {state.owners.reduce((s, o) => s + o.area_sqm, 0).toFixed(2)} / {state.building.total_area_sqm} م²
+                </span>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Collectors Summary */}
+      {state.collectors.length > 0 && (
+        <Card className="p-6">
+          <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <UserCheck className="w-5 h-5 text-primary" />
+            المحصلون ({state.collectors.length})
+          </h4>
+          <div className="space-y-3">
+            {state.collectors.map((collector, index) => {
+              const isNew = collector.type === 'new';
+              const name = isNew ? collector.name : (collector.name || 'محصل');
+              const username = isNew ? collector.username : (collector.username || '—');
+
+              return (
+                <div
+                  key={index}
+                  className="flex items-center justify-between p-3 rounded-lg border bg-gray-50 border-gray-200"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center bg-primary/10">
+                      <UserCheck className="w-4 h-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-sm">{name}</p>
+                      <p className="text-xs text-gray-500">{username}</p>
+                    </div>
+                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${isNew ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+                    {isNew ? 'جديد' : 'موجود'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Floors Details */}
       <Card className="p-6">
         <h4 className="text-lg font-bold text-gray-900 mb-4">تفاصيل الطوابق</h4>
@@ -237,6 +343,8 @@ export default function BuildingReviewStep({
           <h4 className="text-lg font-bold text-gray-900 mb-2">جاهز للإنشاء</h4>
           <p className="text-gray-600 mb-6">
             سيتم إنشاء المبنى مع {state.floors.length} طابق و {totalUnits} وحدة
+            {state.owners.length > 0 && ` و ${state.owners.length} مالك`}
+            {state.collectors.length > 0 && ` و ${state.collectors.length} محصل`}
           </p>
           
           {error && (

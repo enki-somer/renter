@@ -145,5 +145,5 @@ coolify-build-log.md
 **/*KB*.md
 **/*TRACKER*.md
 fix-*.sql
-
+docs/
  apps/backend/env.example

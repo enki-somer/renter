@@ -10,9 +10,10 @@ interface ContractViewerProps {
   leaseId: string;
   onClose: () => void;
   onEdit?: () => void;
+  viewOnly?: boolean;
 }
 
-export default function ContractViewer({ leaseId, onClose, onEdit }: ContractViewerProps) {
+export default function ContractViewer({ leaseId, onClose, onEdit, viewOnly }: ContractViewerProps) {
   const [showEditor, setShowEditor] = useState(false);
 
   if (showEditor) {
@@ -51,7 +52,7 @@ export default function ContractViewer({ leaseId, onClose, onEdit }: ContractVie
             leaseId={leaseId} 
             showPDFPreview={true}
             hideToolbar={false}
-            onEdit={() => setShowEditor(true)}
+            onEdit={viewOnly ? undefined : (onEdit ?? (() => setShowEditor(true)))}
           />
         </div>
       </div>

@@ -1,17 +1,15 @@
 'use client';
 
 import React from 'react';
-import { 
-  ChevronDown, 
-  ChevronUp, 
-  Home, 
-  Users, 
+import {
+  ChevronDown,
+  ChevronUp,
+  Home,
+  Users,
   DollarSign,
   Plus,
-  Settings
+  Settings,
 } from 'lucide-react';
-import { Card } from '../ui/card';
-import { Button } from '../ui/button';
 import InteractiveUnitCard from './InteractiveUnitCard';
 
 interface FloorData {
@@ -38,12 +36,21 @@ interface FloorAccordionProps {
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: any) => void;
   onDeleteUnit?: (unit: any) => void;
+  onVacateUnit?: (unit: any, lease: any, renter: any) => void;
+  onRenewLease?: (unit: any, lease: any, renter: any) => void;
 }
 
-export default function FloorAccordion({ 
-  floor, 
-  isExpanded, 
-  onToggle, 
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('ar-IQ', {
+    style: 'currency',
+    currency: 'IQD',
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+export default function FloorAccordion({
+  floor,
+  isExpanded,
+  onToggle,
   occupiedUnits,
   onAddUnit,
   onFloorSettings,
@@ -53,164 +60,175 @@ export default function FloorAccordion({
   onManageLease,
   onRenterDetails,
   onAddRenter,
-  onDeleteUnit
+  onDeleteUnit,
 }: FloorAccordionProps) {
-  const occupancyPercentage = floor.units.length > 0 
-    ? (floor.occupiedUnits.length / floor.units.length) * 100 
-    : 0;
+  const occupancyPct =
+    floor.units.length > 0
+      ? (floor.occupiedUnits.length / floor.units.length) * 100
+      : 0;
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'IQD',
-    }).format(amount);
-  };
-
-  const getOccupancyColor = (percentage: number) => {
-    if (percentage >= 80) return 'bg-green-500';
-    if (percentage >= 60) return 'bg-yellow-500';
-    if (percentage >= 40) return 'bg-orange-500';
-    return 'bg-red-500';
-  };
+  const occColor =
+    occupancyPct >= 80
+      ? '#34d399'
+      : occupancyPct >= 50
+      ? '#fbbf24'
+      : '#f87171';
 
   return (
-    <Card 
+    <div
       id={`floor-${floor.id}`}
-      className={`transition-all duration-300 ${
-        isExpanded ? 'shadow-lg' : 'shadow-sm hover:shadow-md'
-      }`}
+      className="rounded-2xl overflow-hidden transition-all duration-300"
+      style={{
+        background: 'rgba(255,255,255,0.03)',
+        border: isExpanded
+          ? '1px solid rgba(255,255,255,0.1)'
+          : '1px solid rgba(255,255,255,0.06)',
+      }}
     >
-      {/* Floor Header */}
-      <div 
-        className="p-4 cursor-pointer"
-        onClick={(e) => {
+      {/* ── Floor Header (always visible) ── */}
+      <div
+        className="px-6 py-4 cursor-pointer select-none"
+        onClick={e => {
           e.preventDefault();
           e.stopPropagation();
-          console.log('Floor accordion toggle clicked:', floor.id);
           onToggle();
         }}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-              <span className="text-blue-600 font-bold text-lg">
-                {floor.floor_number}
-              </span>
+        <div className="flex items-center justify-between gap-4">
+          {/* Floor identity */}
+          <div className="flex items-center gap-4 min-w-0">
+            <div
+              className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm"
+              style={{
+                background: 'rgba(109,22,37,0.25)',
+                border: '1px solid rgba(109,22,37,0.4)',
+                color: '#e8dcc8',
+              }}
+            >
+              {floor.floor_number}
             </div>
-            
-            <div>
-              <h3 className="text-xl font-semibold text-gray-900">
-                {floor.name_ar || `${floor.floor_number}`}
+            <div className="min-w-0">
+              <h3
+                className="text-base font-semibold leading-tight truncate"
+                style={{ color: '#e8dcc8' }}
+              >
+                {floor.name_ar || `طابق ${floor.floor_number}`}
               </h3>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {/* Quick Stats */}
-            <div className="flex items-center gap-6 text-sm">
-              <div className="flex items-center gap-2">
-                <Home className="w-4 h-4 text-gray-500" />
-                <span className="text-gray-600">{floor.units.length} وحدة</span>
+          {/* Stats + chevron */}
+          <div className="flex items-center gap-5 flex-shrink-0">
+            {/* Quick stats */}
+            <div className="hidden sm:flex items-center gap-5 text-sm">
+              <div className="flex items-center gap-1.5">
+                <Home className="w-3.5 h-3.5" style={{ color: 'rgba(232,220,200,0.4)' }} />
+                <span style={{ color: 'rgba(232,220,200,0.6)' }}>
+                  {floor.units.length} وحدة
+                </span>
               </div>
-              
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-green-500" />
-                <span className="text-green-600">{floor.occupiedUnits.length} مؤجرة</span>
+              <div className="flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" style={{ color: '#34d399' }} />
+                <span style={{ color: 'rgba(52,211,153,0.85)' }}>
+                  {floor.occupiedUnits.length} مؤجرة
+                </span>
               </div>
-              
               {floor.revenue > 0 && (
-                <div className="flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-purple-500" />
-                  <span className="text-purple-600 font-medium">
+                <div className="flex items-center gap-1.5">
+                  <DollarSign className="w-3.5 h-3.5" style={{ color: '#fbbf24' }} />
+                  <span style={{ color: 'rgba(251,191,36,0.85)' }}>
                     {formatCurrency(floor.revenue)}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Occupancy Indicator */}
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-lg font-bold text-gray-900">
-                  {occupancyPercentage.toFixed(0)}%
-                </div>
-                <div className="text-xs text-gray-500">إشغال</div>
-              </div>
-              
-              <div className="w-16 bg-gray-200 rounded-full h-3">
-                <div 
-                  className={`h-3 rounded-full transition-all duration-500 ${getOccupancyColor(occupancyPercentage)}`}
-                  style={{ width: `${occupancyPercentage}%` }}
+            {/* Occupancy mini-bar */}
+            <div className="hidden md:flex items-center gap-3">
+              <div
+                className="w-20 h-1.5 rounded-full overflow-hidden"
+                style={{ background: 'rgba(255,255,255,0.08)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${occupancyPct}%`, background: occColor }}
                 />
               </div>
+              <span
+                className="text-xs font-semibold tabular-nums w-9 text-left"
+                style={{ color: occColor }}
+              >
+                {occupancyPct.toFixed(0)}%
+              </span>
             </div>
 
-            {/* Expand/Collapse Button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('Floor accordion expand/collapse button clicked:', floor.id);
-                onToggle();
+            {/* Chevron */}
+            <div
+              className="w-7 h-7 rounded-lg flex items-center justify-center transition-all"
+              style={{
+                background: 'rgba(255,255,255,0.05)',
+                color: 'rgba(232,220,200,0.5)',
               }}
-              className="p-2"
             >
               {isExpanded ? (
-                <ChevronUp className="w-5 h-5" />
+                <ChevronUp className="w-4 h-4" />
               ) : (
-                <ChevronDown className="w-5 h-5" />
+                <ChevronDown className="w-4 h-4" />
               )}
-            </Button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Floor Content */}
+      {/* ── Floor Content (expanded) ── */}
       {isExpanded && (
-        <div className="border-t border-gray-200">
-          {/* Actions Bar */}
-          <div className="p-4 bg-gray-50 border-b border-gray-200">
-            <div className="flex items-center justify-end">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    console.log('Add unit to floor clicked:', floor.id);
-                    onAddUnit?.(floor.id);
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  إضافة وحدة
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    console.log('Floor settings clicked:', floor.id);
-                    onFloorSettings?.(floor.id);
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <Settings className="w-4 h-4" />
-                  إعدادات الطابق
-                </Button>
-              </div>
-            </div>
+        <div
+          style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          {/* Actions bar */}
+          <div
+            className="px-6 py-3 flex items-center justify-end gap-2"
+            style={{ background: 'rgba(0,0,0,0.15)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
+          >
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onAddUnit?.(floor.id);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all"
+              style={{
+                background: 'rgba(109,22,37,0.4)',
+                border: '1px solid rgba(109,22,37,0.6)',
+                color: '#e8dcc8',
+              }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              إضافة وحدة
+            </button>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onFloorSettings?.(floor.id);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-all"
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                color: 'rgba(232,220,200,0.6)',
+              }}
+            >
+              <Settings className="w-3.5 h-3.5" />
+              إعدادات الطابق
+            </button>
           </div>
 
-          {/* Units Content */}
-          <div className="p-4">
+          {/* Units grid */}
+          <div className="p-6">
             {floor.units.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {floor.units.map((unit) => (
+                {floor.units.map(unit => (
                   <InteractiveUnitCard
                     key={unit.id}
                     unit={unit}
@@ -226,33 +244,37 @@ export default function FloorAccordion({
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Home className="w-8 h-8 text-gray-400" />
+              <div className="flex flex-col items-center justify-center py-16">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  style={{ background: 'rgba(255,255,255,0.05)' }}
+                >
+                  <Home className="w-6 h-6" style={{ color: 'rgba(232,220,200,0.25)' }} />
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                <p className="text-sm mb-4" style={{ color: 'rgba(232,220,200,0.4)' }}>
                   لا توجد وحدات في هذا الطابق
-                </h3>
-                <p className="text-gray-600 mb-4">
-                  ابدأ بإضافة وحدات جديدة إلى هذا الطابق
                 </p>
-                <Button 
-                  className="flex items-center gap-2"
-                  onClick={(e) => {
+                <button
+                  onClick={e => {
                     e.preventDefault();
                     e.stopPropagation();
-                    console.log('Add first unit to floor clicked:', floor.id);
                     onAddUnit?.(floor.id);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm transition-all"
+                  style={{
+                    background: 'rgba(109,22,37,0.4)',
+                    border: '1px solid rgba(109,22,37,0.6)',
+                    color: '#e8dcc8',
                   }}
                 >
                   <Plus className="w-4 h-4" />
                   إضافة أول وحدة
-                </Button>
+                </button>
               </div>
             )}
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

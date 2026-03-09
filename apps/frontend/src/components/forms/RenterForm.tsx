@@ -25,7 +25,8 @@ import ProfilePictureUpload from '../ui/profile-picture-upload';
 interface RenterFormProps {
   renter?: Renter;
   onClose: () => void;
-  onSuccess?: () => void;
+  onSuccess?: (renter?: Renter) => void;
+  closeOnSuccess?: boolean;
 }
 
 // Section Card Component - Teal/Cyan accent
@@ -77,7 +78,7 @@ const FieldError = ({ error }: { error?: string }) => {
   );
 };
 
-export default function RenterForm({ renter, onClose, onSuccess }: RenterFormProps) {
+export default function RenterForm({ renter, onClose, onSuccess, closeOnSuccess = true }: RenterFormProps) {
   const queryClient = useQueryClient();
   const isEditing = !!renter;
 
@@ -125,10 +126,10 @@ export default function RenterForm({ renter, onClose, onSuccess }: RenterFormPro
   // Create renter mutation
   const createRenterMutation = useMutation({
     mutationFn: renterApi.create,
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['renters'] });
-      onSuccess?.();
-      onClose();
+      onSuccess?.(data);
+      if (closeOnSuccess) onClose();
     },
     onError: (error: any) => {
       console.error('Error creating renter:', error);

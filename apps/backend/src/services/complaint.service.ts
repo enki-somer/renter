@@ -287,7 +287,7 @@ export class ComplaintService {
    * Get all complaints (for admin/collector)
    * For collectors, only show complaints from their assigned buildings
    */
-  static async getAllComplaints(status?: string, collectorId?: string): Promise<any[]> {
+  static async getAllComplaints(status?: string, collectorId?: string, tenantId?: string, buildingId?: string): Promise<any[]> {
     let query = `
       SELECT 
         c.*,
@@ -326,10 +326,22 @@ export class ComplaintService {
       }
     }
 
+    // Filter by tenant ID
+    if (tenantId) {
+      conditions.push(`c.tenant_id = $${params.length + 1}`);
+      params.push(tenantId);
+    }
+
     // Filter by status
     if (status) {
       conditions.push(`c.status = $${params.length + 1}`);
       params.push(status);
+    }
+
+    // Filter by building
+    if (buildingId) {
+      conditions.push(`c.building_id = $${params.length + 1}`);
+      params.push(buildingId);
     }
 
     if (conditions.length > 0) {

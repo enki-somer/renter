@@ -54,6 +54,11 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             state={wizard.state}
             updateBuilding={wizard.updateBuilding}
             setErrors={wizard.setErrors}
+            addWizardOwner={wizard.addWizardOwner}
+            removeWizardOwner={wizard.removeWizardOwner}
+            toggleOwnerVisibility={wizard.toggleOwnerVisibility}
+            addWizardCollector={wizard.addWizardCollector}
+            removeWizardCollector={wizard.removeWizardCollector}
           />
         );
       case 2:
@@ -151,7 +156,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
         </div>
 
         {/* Step Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 min-h-0">
           {renderStep()}
         </div>
 

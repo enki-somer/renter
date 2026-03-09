@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import axios from 'axios';
 import { formatDistanceToNow } from 'date-fns';
@@ -9,6 +10,13 @@ import { useNotificationContext } from '@/contexts/NotificationContext';
 import NotificationBadge from './NotificationBadge';
 
 const API_URL = '/api';
+const HOURS_72_MS = 72 * 60 * 60 * 1000;
+
+function isWithin72h(dateStr: string | null): boolean {
+  if (!dateStr) return true;
+  const d = new Date(dateStr).getTime();
+  return Date.now() - d < HOURS_72_MS;
+}
 
 interface Notification {
   id: string;
@@ -27,11 +35,10 @@ interface NotificationPanelDesktopProps {
 }
 
 export default function NotificationPanelDesktop({ user }: NotificationPanelDesktopProps) {
-  const { onNotificationReceived } = useNotificationContext();
+  const router = useRouter();
+  const { onNotificationReceived, notifications, setNotifications, unreadCount } = useNotificationContext();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
   const [loading, setLoading] = useState(false);
   const [platform, setPlatform] = useState<'ios' | 'android' | 'web'>('web');
   const [positionAbove, setPositionAbove] = useState(false);
@@ -49,102 +56,44 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     }
   }, []);
 
-  // Fetch notifications
-  const fetchNotifications = async () => {
-    if (!user) {
-      console.log('[NotificationPanelDesktop] No user, skipping fetch');
-      return;
-    }
-
+  const fetchNotifications = useCallback(async () => {
+    if (!user) return;
     try {
-      console.log('[NotificationPanelDesktop] Fetching notifications...', { filter });
-      setLoading(true);
+      if (isOpen) setLoading(true);
       const response = await axios.get(`${API_URL}/notifications`, {
-        params: {
-          unread_only: filter === 'unread',
-        },
+        params: { unread_only: false },
         withCredentials: true,
       });
-
-      console.log('[NotificationPanelDesktop] Fetch response:', response.data);
-
       if (response.data.success) {
-        setNotifications(response.data.data.notifications);
-        setUnreadCount(response.data.data.unread_count);
-        console.log('[NotificationPanelDesktop] Notifications updated:', {
-          count: response.data.data.notifications.length,
-          unread: response.data.data.unread_count
-        });
+        const raw = (response.data.data.notifications || []) as Notification[];
+        const filtered = raw.filter(
+          (n) => !n.read_at || isWithin72h(n.read_at)
+        );
+        setNotifications(filtered);
       }
     } catch (error) {
       console.error('[NotificationPanelDesktop] Error fetching notifications:', error);
     } finally {
-      setLoading(false);
+      if (isOpen) setLoading(false);
     }
-  };
+  }, [user, isOpen]);
 
-  // Fetch on mount and when filter changes
-  useEffect(() => {
-    if (isOpen) {
-      fetchNotifications();
-    }
-  }, [isOpen, filter, user]);
-
-  // Fetch unread count function
-  const fetchUnreadCount = async () => {
-    if (!user) return;
-    
-    try {
-      console.log('[NotificationPanelDesktop] Fetching unread count...');
-      const response = await axios.get(`${API_URL}/notifications/unread-count`, {
-        withCredentials: true,
-      });
-
-      console.log('[NotificationPanelDesktop] Unread count response:', response.data);
-
-      if (response.data.success) {
-        setUnreadCount(response.data.data.count);
-      }
-    } catch (error) {
-      console.error('[NotificationPanelDesktop] Error fetching unread count:', error);
-    }
-  };
-
-  // Poll for new notifications every 30 seconds
-  useEffect(() => {
-    if (!user) {
-      console.log('[NotificationPanelDesktop] No user for polling');
-      return;
-    }
-
-    console.log('[NotificationPanelDesktop] Starting polling for user:', user.id);
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
-
-    return () => {
-      console.log('[NotificationPanelDesktop] Stopping polling');
-      clearInterval(interval);
-    };
-  }, [user]);
-
-  // Listen for real-time notification updates
   useEffect(() => {
     if (!user) return;
+    fetchNotifications();
+  }, [user, isOpen, fetchNotifications]);
 
-    console.log('[NotificationPanelDesktop] Setting up real-time notification listener');
-    
-    const cleanup = onNotificationReceived(() => {
-      console.log('[NotificationPanelDesktop] Received notification event, refreshing...');
-      // Refresh unread count
-      fetchUnreadCount();
-      // If panel is open, refresh notifications list
-      if (isOpen) {
-        fetchNotifications();
-      }
-    });
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+  }, [user, fetchNotifications]);
 
+  useEffect(() => {
+    if (!user) return;
+    const cleanup = onNotificationReceived(fetchNotifications);
     return cleanup;
-  }, [user, isOpen, onNotificationReceived]);
+  }, [user, onNotificationReceived, fetchNotifications]);
 
   // Calculate dropdown position when opening
   useEffect(() => {
@@ -192,51 +141,75 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     };
   }, [isOpen]);
 
-  // Mark notification as read
-  const markAsRead = async (notificationId: string) => {
+  // Mark notification as read — optimistic update on array; count derived
+  const markAsRead = async (notificationId: string, skipStateUpdate?: boolean) => {
     try {
       await axios.put(
         `${API_URL}/notifications/${notificationId}/read`,
         {},
         { withCredentials: true }
       );
-
-      // Update local state
-      setNotifications((prev) =>
-        prev.map((n) =>
-          n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n
-        )
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      if (!skipStateUpdate) {
+        setNotifications((prev) =>
+          prev.map((n) =>
+            n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n
+          )
+        );
+      }
     } catch (error) {
       console.error('Error marking notification as read:', error);
     }
   };
 
-  // Mark all as read
+  // Mark all as read — optimistic update on array; count derived
   const markAllAsRead = async () => {
+    setNotifications((prev) =>
+      prev.map((n) => ({ ...n, read_at: new Date().toISOString() }))
+    );
     try {
       await axios.put(`${API_URL}/notifications/read-all`, {}, { withCredentials: true });
-
-      // Update local state
-      setNotifications((prev) =>
-        prev.map((n) => ({ ...n, read_at: new Date().toISOString() }))
-      );
-      setUnreadCount(0);
     } catch (error) {
       console.error('Error marking all as read:', error);
     }
   };
 
-  // Handle notification click
-  const handleNotificationClick = (notification: Notification) => {
-    // Mark as read
+  // Handle notification click — optimistic update on array (count derived); then navigate
+  const handleNotificationClick = async (notification: Notification) => {
     if (!notification.read_at) {
-      markAsRead(notification.id);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === notification.id ? { ...n, read_at: new Date().toISOString() } : n
+        )
+      );
+      await markAsRead(notification.id, true);
     }
+    setIsOpen(false);
 
-    // Navigation disabled as per user request
-    // Just mark as read for now
+    const data = notification.data || {};
+    const buildingId = data.building_id;
+    if (!buildingId) return;
+
+    const unitId = data.unit_id;
+    const unitNumber = data.unit_number;
+    const leaseId = data.lease_id;
+    const renterId = data.renter_id;
+
+    const collectionTypes = ['payment_collected', 'promotional_payment_collected', 'insurance_collected', 'prorata_collected'];
+    const isCollection = collectionTypes.includes(notification.type);
+    const isLease = ['lease_expiring_soon', 'lease_created'].includes(notification.type);
+
+    const params = new URLSearchParams();
+    if (unitId) params.set('unitId', unitId);
+    else if (unitNumber) params.set('unitNumber', unitNumber);
+    if (isCollection) params.set('tab', 'payments');
+    else if (isLease && renterId && leaseId) {
+      params.set('showTenantProfile', '1');
+      params.set('renterId', renterId);
+      params.set('leaseId', leaseId);
+    } else if (isLease) params.set('tab', 'payments');
+
+    const qs = params.toString();
+    router.push(`/buildings/${buildingId}${qs ? `?${qs}` : ''}`);
   };
 
   // Get type badge configuration
@@ -487,6 +460,14 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     return parts.join(' ');
   };
 
+  const readCount = notifications.filter((n) => n.read_at).length;
+  const displayedNotifications =
+    filter === 'all'
+      ? notifications
+      : filter === 'unread'
+        ? notifications.filter((n) => !n.read_at)
+        : notifications.filter((n) => n.read_at);
+
   if (!user) return null;
 
   return (
@@ -562,37 +543,39 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                 </div>
               </div>
 
-              {/* Segmented Control */}
-              <div className="relative bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5">
-                <div 
-                  className="absolute top-0.5 bottom-0.5 bg-white dark:bg-gray-700 rounded-md shadow-sm transition-all duration-200 ease-out"
-                  style={{
-                    left: filter === 'all' ? '2px' : '50%',
-                    right: filter === 'all' ? '50%' : '2px'
-                  }}
-                />
-                <div className="relative flex gap-0.5">
+              {/* Tabs: All | Unread | Read */}
+              <div className="flex gap-1 p-1 rounded-xl bg-gray-100/80 dark:bg-gray-800/80">
+                {[
+                  { key: 'all' as const, label: 'الكل', count: notifications.length },
+                  { key: 'unread' as const, label: 'غير مقروءة', count: unreadCount },
+                  { key: 'read' as const, label: 'مقروءة', count: readCount },
+                ].map((tab) => (
                   <button
-                    onClick={() => setFilter('all')}
-                    className={`flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors z-10 ${
-                      filter === 'all'
-                        ? 'text-gray-900 dark:text-white'
-                        : 'text-gray-600 dark:text-gray-400'
+                    key={tab.key}
+                    onClick={() => setFilter(tab.key)}
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-lg transition-all duration-200 z-10 flex items-center justify-center gap-1.5 ${
+                      filter === tab.key
+                        ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-300'
                     }`}
+                    style={tab.key === 'unread' && tab.count > 0 ? { animation: 'redPulse 2s ease-in-out infinite' } : undefined}
                   >
-                    الكل
+                    <span className="text-[13px] font-medium">{tab.label}</span>
+                    {tab.count > 0 && (
+                      <span
+                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold ${
+                          filter === tab.key
+                            ? tab.key === 'unread'
+                              ? 'bg-red-500/20 text-red-600 dark:text-red-400'
+                              : 'bg-gray-200/80 dark:bg-gray-600/80 text-gray-700 dark:text-gray-300'
+                            : 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'
+                        }`}
+                      >
+                        {tab.count > 99 ? '99+' : tab.count}
+                      </span>
+                    )}
                   </button>
-                  <button
-                    onClick={() => setFilter('unread')}
-                    className={`flex-1 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors z-10 ${
-                      filter === 'unread'
-                        ? 'text-gray-900 dark:text-white'
-                        : 'text-gray-600 dark:text-gray-400'
-                    }`}
-                  >
-                    غير المقروءة {unreadCount > 0 && `(${unreadCount})`}
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
 
@@ -608,18 +591,18 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
                   <p className="mt-2 text-[15px]">جاري التحميل...</p>
                 </div>
-              ) : notifications.length === 0 ? (
+              ) : displayedNotifications.length === 0 ? (
                 <div className="p-12 text-center">
                   <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
                     <Bell className="w-8 h-8 text-gray-400" />
                   </div>
                   <p className="text-gray-500 dark:text-gray-400 text-[15px] font-medium">
-                    {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات'}
+                    {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة' : filter === 'read' ? 'لا توجد إشعارات مقروءة' : 'لا توجد إشعارات'}
                   </p>
                 </div>
               ) : (
                 <div className="px-2 py-2">
-                  {notifications.map((notification, index) => {
+                  {displayedNotifications.map((notification, index) => {
                     const data = notification.data || {};
                     const badge = getTypeBadge(notification.type);
                     const notificationText = formatNotificationText(notification, data);
@@ -634,7 +617,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                             : 'bg-gray-50/50 dark:bg-gray-800/30'
                         }`}
                         style={{
-                          borderBottom: index < notifications.length - 1 ? '0.5px solid rgba(0,0,0,0.05)' : 'none'
+                          borderBottom: index < displayedNotifications.length - 1 ? '0.5px solid rgba(0,0,0,0.05)' : 'none'
                         }}
                       >
                         <div className="px-4 py-3 flex items-start gap-2.5">

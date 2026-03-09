@@ -17,8 +17,8 @@ export class BuildingService {
   // Building CRUD operations
   static async createBuilding(data: CreateBuildingRequest): Promise<Building> {
     const query = `
-      INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar, building_number, mahalla, zuqaq, street, qit3a)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
     `;
     
@@ -31,6 +31,11 @@ export class BuildingService {
       data.total_area_sqm || null,
       data.description || null,
       data.description_ar || null,
+      data.building_number || null,
+      data.mahalla || null,
+      data.zuqaq || null,
+      data.street || null,
+      data.qit3a || null,
     ];
 
     const result = await DatabaseService.query<Building>(query, values);
@@ -97,11 +102,17 @@ export class BuildingService {
                   'lease_start_date', l.lease_start_date,
                   'lease_end_date', l.lease_end_date,
                   'payment_day', l.payment_day,
+                  'payment_type', l.payment_type,
+                  'promotional_rent_amount', l.promotional_rent_amount,
+                  'promotional_period_months', l.promotional_period_months,
+                  'regular_rent_amount', l.regular_rent_amount,
                   'renter', json_build_object(
                     'id', r.id,
                     'name', r.name,
                     'phone', r.phone,
-                    'email', r.email
+                    'email', r.email,
+                    'profile_picture', CASE WHEN r.profile_picture IS NOT NULL AND r.profile_picture_mime_type IS NOT NULL THEN encode(r.profile_picture, 'base64') ELSE NULL END,
+                    'profile_picture_mime_type', r.profile_picture_mime_type
                   )
                 ) ELSE NULL END
             )
@@ -116,17 +127,64 @@ export class BuildingService {
       ORDER BY f.floor_number ASC
     `;
 
-    const [buildingResult, floorsResult] = await Promise.all([
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+
+    const [buildingResult, floorsResult, paymentStatusResult] = await Promise.all([
       DatabaseService.query<Building>(buildingQuery, [id]),
-      DatabaseService.query<Floor & { units: Unit[] }>(floorsQuery, [id]),
+      DatabaseService.query<Floor & { units: any[] }>(floorsQuery, [id]),
+      DatabaseService.query<{ unit_id: string; payment_status: string; is_promotional: boolean }>(
+        `SELECT u.id as unit_id,
+          CASE
+            WHEN l.payment_type = 'promotional' AND l.promotional_period_months IS NOT NULL
+              AND (($2 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($1 - EXTRACT(MONTH FROM l.lease_start_date))) >= 0
+              AND (($2 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($1 - EXTRACT(MONTH FROM l.lease_start_date))) < l.promotional_period_months
+              AND EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND p.status = 'paid' AND p.payment_method = 'promotional')
+            THEN 'paid'
+            WHEN EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND (p.payment_type IS NULL OR p.payment_type = 'rent') AND p.status = 'paid') THEN 'paid'
+            WHEN EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND (p.payment_type IS NULL OR p.payment_type = 'rent') AND p.status IN ('partial', 'partial_overdue')) THEN 'partial'
+            ELSE 'unpaid'
+          END as payment_status,
+          (l.payment_type = 'promotional' AND l.promotional_period_months IS NOT NULL
+            AND (($2 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($1 - EXTRACT(MONTH FROM l.lease_start_date))) >= 0
+            AND (($2 - EXTRACT(YEAR FROM l.lease_start_date)) * 12 + ($1 - EXTRACT(MONTH FROM l.lease_start_date))) < l.promotional_period_months
+            AND EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND p.status = 'paid' AND p.payment_method = 'promotional')) as is_promotional
+        FROM units u
+        INNER JOIN leases l ON u.id = l.unit_id AND l.status = 'active'
+        WHERE u.building_id = $3`,
+        [currentMonth, currentYear, id]
+      ),
     ]);
 
     const building = buildingResult.rows[0];
     if (!building) return null;
 
+    const paymentStatusMap = Object.fromEntries(
+      paymentStatusResult.rows.map(r => [r.unit_id, { payment_status: r.payment_status, is_promotional: r.is_promotional }])
+    );
+
+    const floorsWithStatus = floorsResult.rows.map(floor => ({
+      ...floor,
+      units: (floor.units || []).map((unit: any) => {
+        const ps = paymentStatusMap[unit.id];
+        const lease = unit.lease;
+        return {
+          ...unit,
+          lease: lease
+            ? {
+                ...lease,
+                payment_status: ps?.payment_status ?? 'unpaid',
+                is_promotional: ps?.is_promotional ?? false,
+              }
+            : lease,
+        };
+      }),
+    }));
+
     return {
       ...building,
-      floors: floorsResult.rows,
+      floors: floorsWithStatus,
     };
   }
 
@@ -166,6 +224,26 @@ export class BuildingService {
     if (data.total_area_sqm !== undefined) {
       fields.push(`total_area_sqm = $${paramCount++}`);
       values.push(data.total_area_sqm);
+    }
+    if (data.building_number !== undefined) {
+      fields.push(`building_number = $${paramCount++}`);
+      values.push(data.building_number);
+    }
+    if (data.mahalla !== undefined) {
+      fields.push(`mahalla = $${paramCount++}`);
+      values.push(data.mahalla);
+    }
+    if (data.zuqaq !== undefined) {
+      fields.push(`zuqaq = $${paramCount++}`);
+      values.push(data.zuqaq);
+    }
+    if (data.street !== undefined) {
+      fields.push(`street = $${paramCount++}`);
+      values.push(data.street);
+    }
+    if (data.qit3a !== undefined) {
+      fields.push(`qit3a = $${paramCount++}`);
+      values.push(data.qit3a);
     }
 
     if (fields.length === 0) {
@@ -398,8 +476,8 @@ export class BuildingService {
       
       // 1. Create building
       const buildingQuery = `
-        INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO buildings (name, name_ar, address, address_ar, total_floors, total_area_sqm, description, description_ar, building_number, mahalla, zuqaq, street, qit3a)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING *
       `;
       
@@ -412,6 +490,11 @@ export class BuildingService {
         buildingData.total_area_sqm || null,
         buildingData.description || null,
         buildingData.description_ar || null,
+        buildingData.building_number || null,
+        buildingData.mahalla || null,
+        buildingData.zuqaq || null,
+        buildingData.street || null,
+        buildingData.qit3a || null,
       ];
       
       const buildingResult = await client.query(buildingQuery, buildingValues);

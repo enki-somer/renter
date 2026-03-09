@@ -4,12 +4,13 @@ import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Plus, Search, User, Phone, ChevronLeft } from 'lucide-react';
-import { ownerApi } from '../../lib/api';
+import { ownerApi, buildingApi } from '../../lib/api';
 import { Owner } from '../../types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card } from '../../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import AdminLayout from '../../components/layout/AdminLayout';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
@@ -39,6 +40,7 @@ export default function OwnersPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   const { data: owners = [], isLoading, error } = useQuery({
@@ -46,16 +48,27 @@ export default function OwnersPage() {
     queryFn: ownerApi.getAll,
   });
 
+  const { data: buildings = [] } = useQuery({
+    queryKey: ['buildings'],
+    queryFn: buildingApi.getAll,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const filteredOwners = useMemo(() => {
-    if (!searchTerm.trim()) return owners;
-    const term = searchTerm.toLowerCase();
     return owners.filter((owner) => {
-      const name = owner.name?.toLowerCase() || '';
-      const phone = owner.phone?.toLowerCase() || '';
-      const username = owner.username?.toLowerCase() || '';
-      return name.includes(term) || phone.includes(term) || username.includes(term);
+      const term = searchTerm.trim().toLowerCase();
+      const matchesSearch = !term ||
+        (owner.name?.toLowerCase() || '').includes(term) ||
+        (owner.phone?.toLowerCase() || '').includes(term) ||
+        (owner.username?.toLowerCase() || '').includes(term);
+      if (!matchesSearch) return false;
+      if (selectedBuildingId !== 'all') {
+        const hasBuilding = owner.owner_buildings?.some((ob) => ob.building?.id === selectedBuildingId);
+        if (!hasBuilding) return false;
+      }
+      return true;
     });
-  }, [owners, searchTerm]);
+  }, [owners, searchTerm, selectedBuildingId]);
 
   // Summary stats
   const stats = useMemo(() => ({
@@ -102,21 +115,37 @@ export default function OwnersPage() {
                 {owners.length} مالك مسجل في النظام
               </p>
             </div>
-            <Button onClick={() => setShowCreateModal(true)}>
+            <Button onClick={() => setShowCreateModal(true)} className="hidden">
               <Plus className="w-4 h-4 ml-2" />
               إضافة مالك
             </Button>
           </div>
 
-          {/* Search */}
-          <div className="relative max-w-sm">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="البحث بالاسم أو الهاتف..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pr-10"
-            />
+          {/* Filters */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative max-w-sm">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="البحث بالاسم أو الهاتف..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pr-10"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">المبنى</span>
+              <Select value={selectedBuildingId} onValueChange={setSelectedBuildingId}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="كل المباني" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">كل المباني</SelectItem>
+                  {buildings.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{b.name_ar || b.name || b.id}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {/* Table */}
@@ -142,10 +171,10 @@ export default function OwnersPage() {
                       <div className="flex flex-col items-center gap-2">
                         <User className="w-10 h-10 text-muted-foreground/50" />
                         <p className="text-muted-foreground">
-                          {searchTerm ? 'لا توجد نتائج' : 'لا يوجد ملاك'}
+                          {searchTerm || selectedBuildingId !== 'all' ? 'لا توجد نتائج' : 'لا يوجد ملاك'}
                         </p>
-                        {!searchTerm && (
-                          <Button variant="outline" size="sm" onClick={() => setShowCreateModal(true)}>
+                        {!searchTerm && selectedBuildingId === 'all' && (
+                          <Button variant="outline" size="sm" onClick={() => setShowCreateModal(true)} className="hidden">
                             <Plus className="w-4 h-4 ml-1" />
                             إضافة مالك
                           </Button>

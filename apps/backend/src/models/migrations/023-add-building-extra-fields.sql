@@ -1,0 +1,6 @@
+ALTER TABLE buildings
+  ADD COLUMN IF NOT EXISTS building_number VARCHAR,
+  ADD COLUMN IF NOT EXISTS mahalla         VARCHAR,
+  ADD COLUMN IF NOT EXISTS zuqaq           VARCHAR,
+  ADD COLUMN IF NOT EXISTS street          VARCHAR,
+  ADD COLUMN IF NOT EXISTS qit3a           VARCHAR;

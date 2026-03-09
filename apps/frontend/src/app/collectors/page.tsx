@@ -189,7 +189,7 @@ export default function CollectorsPage() {
                   >
                     <LogOut className="h-5 w-5" />
                   </button>
-                  <Button
+                  {/*<Button
                     onClick={() => setShowCreateForm(true)}
                     size="sm"
                     className="h-11 px-4 bg-primary hover:bg-primary/90 text-white touch-target transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg shadow-primary/20 font-semibold"
@@ -197,6 +197,7 @@ export default function CollectorsPage() {
                     <Plus className="w-4 h-4 ml-1.5" />
                     <span className="text-sm">إضافة</span>
                   </Button>
+                  */}
                 </div>
               </div>
               {mobileView === 'list' && (
@@ -363,13 +364,14 @@ export default function CollectorsPage() {
               </div>
               <div className="flex items-center gap-3">
               
-                <Button
+                {/*<Button
                   onClick={() => setShowCreateForm(true)}
                   className="bg-primary hover:bg-primary/90 text-white"
                 >
                   <Plus className="w-5 h-5 ml-2" />
                   إضافة محصل
                 </Button>
+                */}
               </div>
             </div>
           </div>

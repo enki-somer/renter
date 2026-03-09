@@ -26,6 +26,7 @@
     "migrate-production": "ts-node src/scripts/migrate-production.ts",
     "migrate-add-insurance": "ts-node src/scripts/migrate-add-insurance.ts",
     "migrate": "ts-node src/scripts/migrate.ts",
+    "migrate:users-columns": "ts-node src/scripts/run-users-columns-migration.ts",
     "migrate:status": "ts-node src/scripts/migrate.ts --status",
     "migrate:prod": "node dist/scripts/migrate.js",
     "test": "jest",

@@ -3,9 +3,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Edit, Trash2, User, Calendar, FileText, AlertCircle, Building2, X, Filter, Clock, ShieldAlert, CheckCircle2, Download, MoreVertical, Columns3, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Trash2, User, Calendar, Building2, X, Download, Columns3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { renterApi, buildingApi } from '../../lib/api';
-import { Renter, Building } from '../../types';
+import { Renter } from '../../types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card } from '../../components/ui/card';
@@ -13,9 +13,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { DatePicker } from '../../components/ui/date-picker';
-import RenterForm from '../../components/forms/RenterForm';
-import LeaseForm from '../../components/forms/LeaseForm';
-import ContractViewer from '../../components/lease/ContractViewer';
 import AdminLayout from '../../components/layout/AdminLayout';
 import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
@@ -27,10 +24,6 @@ export default function RentersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState<string>('all');
   const [selectedFloor, setSelectedFloor] = useState<string>('all');
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [editingRenter, setEditingRenter] = useState<Renter | null>(null);
-  const [assigningRenter, setAssigningRenter] = useState<Renter | null>(null);
-  const [viewingContract, setViewingContract] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const confirm = useConfirm();
 
@@ -41,6 +34,7 @@ export default function RentersPage() {
   const [dateRangeEnd, setDateRangeEnd] = useState<string | null>(null);
   const [visibleColumns, setVisibleColumns] = useState<string[]>(['renter', 'building', 'leaseStart', 'leaseEnd', 'status', 'actions']);
   const [showColumnManager, setShowColumnManager] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
   // Fetch renters
   const { data: renters = [], isLoading, error } = useQuery({
@@ -60,9 +54,7 @@ export default function RentersPage() {
     mutationFn: renterApi.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['renters'] });
-      toast.success('تم حذف المستأجر بنجاح', {
-        description: 'تم حذف بيانات المستأجر من النظام',
-      });
+      queryClient.invalidateQueries({ queryKey: ['buildings'] });
     },
     onError: (error: any) => {
       toast.error('فشل في حذف المستأجر', {
@@ -92,6 +84,33 @@ export default function RentersPage() {
     });
     return Array.from(floorSet).sort((a, b) => a - b);
   }, [renters, selectedBuilding]);
+
+  // Calculate days until lease end
+  const getDaysUntilEnd = (endDate: string | undefined): number | null => {
+    if (!endDate) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setHours(0, 0, 0, 0);
+    const diffTime = end.getTime() - today.getTime();
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  };
+
+  // Get status key for filtering (must match getStatusInfo logic)
+  const getStatusKey = (renter: Renter): string => {
+    if (renter.deleted_at) return 'cancelled';
+    if (!renter.active_lease) {
+      if (renter.last_lease?.status === 'expired') return 'expired';
+      if (renter.last_lease?.status === 'renewed') return 'renewed';
+      if (renter.last_lease?.status === 'terminated' || renter.last_lease?.status === 'cancelled') return 'cancelled';
+      return 'no_lease';
+    }
+    const daysLeft = getDaysUntilEnd(renter.active_lease.lease_end_date);
+    if (daysLeft !== null && daysLeft <= 0) return 'expired';
+    if (renter.active_lease.lease_ending_soon && daysLeft !== null && daysLeft > 0) return 'ending_soon';
+    if (renter.active_lease.has_unpaid_insurance) return 'unpaid_insurance';
+    return 'active';
+  };
 
   // Filter renters based on search term, building, floor, and date range
   const filteredRenters = useMemo(() => {
@@ -133,9 +152,15 @@ export default function RentersPage() {
         if (!leaseOverlaps) return false;
       }
 
+      // Contract status filter
+      if (selectedStatus !== 'all') {
+        const statusKey = getStatusKey(renter);
+        if (statusKey !== selectedStatus) return false;
+      }
+
       return true;
     });
-  }, [renters, searchTerm, selectedBuilding, selectedFloor, dateRangeStart, dateRangeEnd]);
+  }, [renters, searchTerm, selectedBuilding, selectedFloor, dateRangeStart, dateRangeEnd, selectedStatus]);
 
   // Pagination calculations
   const totalPages = Math.ceil(filteredRenters.length / rowsPerPage);
@@ -148,15 +173,16 @@ export default function RentersPage() {
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedBuilding, selectedFloor, dateRangeStart, dateRangeEnd, rowsPerPage]);
+  }, [searchTerm, selectedBuilding, selectedFloor, dateRangeStart, dateRangeEnd, selectedStatus, rowsPerPage]);
 
   const clearFilters = () => {
     setSelectedBuilding('all');
     setSelectedFloor('all');
     setSearchTerm('');
+    setSelectedStatus('all');
   };
 
-  const hasActiveFilters = selectedBuilding !== 'all' || selectedFloor !== 'all' || searchTerm !== '';
+  const hasActiveFilters = selectedBuilding !== 'all' || selectedFloor !== 'all' || searchTerm !== '' || selectedStatus !== 'all';
 
   // Format date helper
   const formatDate = (dateString: string) => {
@@ -165,18 +191,6 @@ export default function RentersPage() {
       month: 'long',
       day: 'numeric'
     });
-  };
-
-  // Calculate days until lease end
-  const getDaysUntilEnd = (endDate: string | undefined): number | null => {
-    if (!endDate) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const end = new Date(endDate);
-    end.setHours(0, 0, 0, 0);
-    const diffTime = end.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
   };
 
   // Export to CSV function
@@ -247,8 +261,31 @@ export default function RentersPage() {
   };
 
   // Get status badge info
+  const getDaysUntilPurge = (deletedAt: string): number => {
+    const deleted = new Date(deletedAt);
+    const purgeDate = new Date(deleted.getTime() + 60 * 24 * 60 * 60 * 1000);
+    const today = new Date();
+    return Math.max(0, Math.ceil((purgeDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+  };
+
   const getStatusInfo = (renter: Renter) => {
+    // Soft-deleted: show countdown until permanent purge
+    if (renter.deleted_at) {
+      const daysLeft = getDaysUntilPurge(renter.deleted_at);
+      return { label: 'عقد مفسوخ', color: 'bg-red-100', textColor: 'text-red-700', daysLeft, isCancelled: true };
+    }
+
     if (!renter.active_lease) {
+      // Check last lease status
+      if (renter.last_lease?.status === 'expired') {
+        return { label: 'منتهي', color: 'bg-red-500', textColor: 'text-white' };
+      }
+      if (renter.last_lease?.status === 'renewed') {
+        return { label: 'عقد مُجدد', color: 'bg-amber-500', textColor: 'text-white' };
+      }
+      if (renter.last_lease?.status === 'terminated' || renter.last_lease?.status === 'cancelled') {
+        return { label: 'عقد مفسوخ', color: 'bg-red-100', textColor: 'text-red-700' };
+      }
       return { label: 'غير مؤجر', color: 'bg-gray-500', textColor: 'text-white' };
     }
     
@@ -279,18 +316,47 @@ export default function RentersPage() {
     return <FullPageLoading text="جاري إعادة المحاولة..." />;
   }
 
-  const handleDeleteRenter = async (id: string, name: string) => {
+  const handleDeleteRenter = async (renter: Renter) => {
+    const isActiveLease = renter.active_lease?.status === 'active';
+    const hasLease = isActiveLease || !!(renter.active_lease || renter.last_lease);
+
+    let title = 'تأكيد حذف المستأجر';
+    let description = '';
+    let confirmText = 'حذف المستأجر';
+
+    if (isActiveLease) {
+      // Case A: active lease
+      description = `سيتم إلغاء عقد المستأجر "${renter.name}" وتحديد حالته كـ "عقد مفسوخ"، وسيتم تحرير الوحدة فوراً. سيتم الاحتفاظ ببيانات المستأجر لمدة 60 يوماً قبل الحذف النهائي.`;
+    } else if (hasLease) {
+      // Case B: expired/terminated lease
+      description = `سيتم حذف المستأجر "${renter.name}" وتحديد حالة عقده كـ "عقد مفسوخ". سيتم الاحتفاظ بالبيانات لمدة 60 يوماً قبل الحذف النهائي.`;
+    } else {
+      // Case C: no lease
+      description = `المستأجر "${renter.name}" لا يملك أي عقد. سيتم الحذف الفوري والدائم لجميع بياناته. لا يمكن التراجع عن هذا الإجراء.`;
+    }
+
     const confirmed = await confirm.confirm({
-      title: 'تأكيد حذف المستأجر',
-      description: `هل أنت متأكد من حذف المستأجر "${name}"؟ سيتم حذف جميع البيانات المرتبطة بهذا المستأجر. لا يمكن التراجع عن هذا الإجراء.`,
-      confirmText: 'حذف المستأجر',
+      title,
+      description,
+      confirmText,
       cancelText: 'إلغاء',
       variant: 'destructive',
     });
 
     if (confirmed) {
       try {
-        await deleteRenterMutation.mutateAsync(id);
+        await deleteRenterMutation.mutateAsync(renter.id);
+        if (isActiveLease) {
+          toast.success('تم إلغاء العقد وتحرير الوحدة', {
+            description: 'سيتم الاحتفاظ بالبيانات لمدة 60 يوماً',
+          });
+        } else if (hasLease) {
+          toast.success('تم حذف المستأجر', {
+            description: 'سيتم الاحتفاظ بالبيانات لمدة 60 يوماً',
+          });
+        } else {
+          toast.success('تم حذف المستأجر نهائياً');
+        }
       } catch (error) {
         console.error('Error deleting renter:', error);
       }
@@ -335,15 +401,6 @@ export default function RentersPage() {
           {/* Top Action Bar */}
           <div className="mb-4 flex flex-wrap items-center gap-3 justify-between">
             <div className="flex items-center gap-3 flex-wrap">
-              {/* Add Agreement Button */}
-              <Button
-                onClick={() => setShowCreateForm(true)}
-                className="bg-red-500 hover:bg-red-600 text-white border-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 ml-2" />
-                إضافة مستأجر جديد
-              </Button>
-
               {/* Export Data Button */}
               <Button
                 onClick={exportToCSV}
@@ -356,7 +413,6 @@ export default function RentersPage() {
 
               {/* Date Range Selector */}
               <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-gray-300 hover:bg-blue-50 hover:border-blue-400 transition-colors cursor-pointer group">
-                <Calendar className="w-4 h-4 text-gray-500 group-hover:text-blue-600 transition-colors" />
                 {dateRangeStart && dateRangeEnd ? (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-700 group-hover:text-blue-700 font-medium transition-colors">
@@ -382,6 +438,7 @@ export default function RentersPage() {
                       onChange={(val) => setDateRangeStart(val)}
                       placeholder="من"
                       className="w-36 h-9 border-0 cursor-pointer"
+                      hideIcon
                     />
                     <span className="text-gray-500 group-hover:text-blue-600 transition-colors">-</span>
                     <DatePicker
@@ -389,23 +446,60 @@ export default function RentersPage() {
                       onChange={(val) => setDateRangeEnd(val)}
                       placeholder="إلى"
                       className="w-36 h-9"
+                      hideIcon
                     />
                   </div>
                 )}
               </div>
 
+              {/* Building Filter */}
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-100/80 border border-gray-200/60">
+                <span className="text-sm text-gray-600">المبنى</span>
+                <Select value={selectedBuilding} onValueChange={(v) => { setSelectedBuilding(v); setSelectedFloor('all'); }}>
+                  <SelectTrigger className="w-[160px] h-9 bg-white/90 border-gray-200/80 text-gray-700 cursor-pointer shadow-sm focus:ring-2 focus:ring-gray-200/40 focus:ring-offset-0 focus:border-gray-300/80">
+                    <SelectValue placeholder="كل المباني" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-50/95 border-gray-200/50 shadow-sm text-gray-700">
+                    <SelectItem value="all" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">كل المباني</SelectItem>
+                    {availableBuildings.map((b) => (
+                      <SelectItem key={b} value={b} className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">{b}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Contract Status Filter */}
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-100/80 border border-gray-200/60">
+                <span className="text-sm text-gray-600">حالة العقد</span>
+                <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                  <SelectTrigger className="w-[140px] h-9 bg-white/90 border-gray-200/80 text-gray-700 cursor-pointer shadow-sm focus:ring-2 focus:ring-gray-200/40 focus:ring-offset-0 focus:border-gray-300/80">
+                    <SelectValue placeholder="كل الحالات" />
+                  </SelectTrigger>
+                <SelectContent className="bg-gray-50/95 border-gray-200/50 shadow-sm text-gray-700">
+                  <SelectItem value="all" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">كل الحالات</SelectItem>
+                  <SelectItem value="active" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">نشط</SelectItem>
+                  <SelectItem value="ending_soon" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">ينتهي قريباً</SelectItem>
+                  <SelectItem value="expired" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">منتهي</SelectItem>
+                  <SelectItem value="unpaid_insurance" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">تأمين غير مدفوع</SelectItem>
+                  <SelectItem value="cancelled" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">عقد مفسوخ</SelectItem>
+                  <SelectItem value="no_lease" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">غير مؤجر</SelectItem>
+                  <SelectItem value="renewed" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">عقد مُجدد</SelectItem>
+                </SelectContent>
+              </Select>
+              </div>
+
               {/* Rows Per Page */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-100/80 border border-gray-200/60">
                 <span className="text-sm text-gray-600">عرض</span>
                 <Select value={rowsPerPage.toString()} onValueChange={(val) => setRowsPerPage(parseInt(val))}>
-                  <SelectTrigger className="w-20 h-9  cursor-pointer">
+                  <SelectTrigger className="w-20 h-9 bg-white/90 border-gray-200/80 text-gray-700 cursor-pointer shadow-sm focus:ring-2 focus:ring-gray-200/40 focus:ring-offset-0 focus:border-gray-300/80">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="8">8</SelectItem>
-                    <SelectItem value="16">16</SelectItem>
-                    <SelectItem value="24">24</SelectItem>
-                    <SelectItem value="32">32</SelectItem>
+                  <SelectContent className="bg-gray-50/95 border-gray-200/50 shadow-sm text-gray-700">
+                    <SelectItem value="8" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">8</SelectItem>
+                    <SelectItem value="16" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">16</SelectItem>
+                    <SelectItem value="24" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">24</SelectItem>
+                    <SelectItem value="32" className="text-gray-700 focus:bg-gray-100/80 focus:text-gray-900">32</SelectItem>
                   </SelectContent>
                 </Select>
                 <span className="text-sm text-gray-600">صفوف</span>
@@ -419,9 +513,9 @@ export default function RentersPage() {
                     إدارة الأعمدة
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-56" align="end">
+                <PopoverContent className="w-56 bg-gray-50/95 border-gray-200/50 shadow-sm text-gray-700 outline-none" align="end">
                   <div className="space-y-2">
-                    <h4 className="font-semibold text-sm mb-3">إظهار الأعمدة</h4>
+                    <h4 className="font-semibold text-sm mb-3 text-gray-700">إظهار الأعمدة</h4>
                     {[
                       { key: 'renter', label: 'المستأجر' },
                       { key: 'building', label: 'المبنى' },
@@ -437,22 +531,13 @@ export default function RentersPage() {
                           onChange={() => toggleColumn(col.key)}
                           className="w-4 h-4 rounded border-gray-300"
                         />
-                        <span className="text-sm">{col.label}</span>
+                        <span className="text-sm text-gray-700">{col.label}</span>
                       </label>
                     ))}
                   </div>
                 </PopoverContent>
               </Popover>
 
-              {/* Filter Icon */}
-              <Button variant="outline" className="h-9">
-                <Filter className="w-4 h-4" />
-              </Button>
-
-              {/* More Options */}
-              <Button variant="outline" className="h-9">
-                <MoreVertical className="w-4 h-4" />
-              </Button>
             </div>
           </div>
 
@@ -482,18 +567,8 @@ export default function RentersPage() {
               <p className="text-gray-600 mb-6 text-lg">
                 {searchTerm
                   ? 'لم يتم العثور على مستأجرين يطابقون البحث'
-                  : 'ابدأ بإضافة مستأجر جديد لإدارة العقارات'}
+                  : 'يتم إدارة المستأجرين من صفحة المبنى'}
               </p>
-              {!searchTerm && (
-                <Button
-                  onClick={() => setShowCreateForm(true)}
-                  size="lg"
-                  className="px-8 bg-red-500 hover:bg-red-600 text-white"
-                >
-                  <Plus className="w-5 h-5 ml-2" />
-                  إضافة مستأجر جديد
-                </Button>
-              )}
             </Card>
           ) : (
             <Card className="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
@@ -513,12 +588,12 @@ export default function RentersPage() {
                       )}
                       {visibleColumns.includes('leaseStart') && (
                         <TableHead className="text-start py-3 px-4 text-sm font-semibold text-gray-700">
-                          تاريخ بدء الإيجار
+                          تاريخ بداية العقد
                         </TableHead>
                       )}
                       {visibleColumns.includes('leaseEnd') && (
                         <TableHead className="text-start py-3 px-4 text-sm font-semibold text-gray-700">
-                          تاريخ انتهاء الإيجار
+                          تاريخ انتهاء العقد
                         </TableHead>
                       )}
                       {visibleColumns.includes('status') && (
@@ -554,10 +629,15 @@ export default function RentersPage() {
                         return colors[index];
                       };
 
+                      const isSoftDeleted = !!renter.deleted_at;
+                      const displayUnit = renter.active_lease?.unit ?? renter.last_lease?.unit;
+                      const displayLeaseStart = renter.active_lease?.lease_start_date;
+                      const displayLeaseEnd = renter.active_lease?.lease_end_date;
+
                       return (
                         <TableRow 
                           key={renter.id}
-                          className="hover:bg-gray-50 transition-colors border-b border-gray-200"
+                          className={`transition-colors border-b border-gray-200 cursor-pointer ${isSoftDeleted ? 'bg-red-50 opacity-75' : 'hover:bg-gray-50'}`}
                           onClick={() => router.push(`/renters/${renter.id}`)}
                         >
                           {/* Renter Column */}
@@ -579,9 +659,9 @@ export default function RentersPage() {
                                   <div className="text-sm font-medium text-gray-900">
                                     {renter.name}
                                   </div>
-                                  {renter.active_lease && (
+                                  {displayUnit && (
                                     <div className="text-xs text-gray-500 mt-0.5">
-                                      الطابق {renter.active_lease.unit.floor_number} - وحدة {renter.active_lease.unit.unit_number}
+                                      الطابق {displayUnit.floor_number} - وحدة {displayUnit.unit_number}
                                     </div>
                                   )}
                                 </div>
@@ -592,11 +672,11 @@ export default function RentersPage() {
                           {/* Building Column */}
                           {visibleColumns.includes('building') && (
                             <TableCell className="py-3 px-4 text-start">
-                              {renter.active_lease ? (
+                              {displayUnit ? (
                                 <div className="flex items-start justify-start text-sm text-gray-700">
                                   <Building2 className="w-4 h-4 text-gray-500 ml-2" />
                                   <span className="font-medium">
-                                    {renter.active_lease.unit.building_name_ar || renter.active_lease.unit.building_name}
+                                    {displayUnit.building_name_ar || displayUnit.building_name}
                                   </span>
                                 </div>
                               ) : (
@@ -608,11 +688,11 @@ export default function RentersPage() {
                           {/* Lease Start Date */}
                           {visibleColumns.includes('leaseStart') && (
                             <TableCell className="py-3 px-4 text-start">
-                              {renter.active_lease ? (
+                              {displayLeaseStart ? (
                                 <div className="flex items-start justify-start text-sm text-gray-700">
                                   <Calendar className="w-4 h-4 text-gray-500 ml-2" />
                                   <span className="font-medium">
-                                    {formatDate(renter.active_lease.lease_start_date)}
+                                    {formatDate(displayLeaseStart)}
                                   </span>
                                 </div>
                               ) : (
@@ -624,12 +704,12 @@ export default function RentersPage() {
                           {/* Lease End Date */}
                           {visibleColumns.includes('leaseEnd') && (
                             <TableCell className="py-3 px-4 text-start">
-                              {renter.active_lease?.lease_end_date ? (
+                              {displayLeaseEnd ? (
                                 <div className="flex flex-col items-start">
                                   <div className="flex items-start text-sm text-gray-700">
                                     <Calendar className="w-4 h-4 text-gray-500 ml-2" />
                                     <span className="font-medium">
-                                      {formatDate(renter.active_lease.lease_end_date)}
+                                      {formatDate(displayLeaseEnd)}
                                     </span>
                                   </div>
                                 </div>
@@ -643,17 +723,17 @@ export default function RentersPage() {
                           {visibleColumns.includes('status') && (
                             <TableCell className="py-3 px-4 text-start">
                               <div className="flex flex-col items-start gap-1">
-                                <span className={`inline-flex items-start px-2.5 py-1 rounded-full text-xs font-medium  ${statusInfo.color} ${statusInfo.textColor}`}>
+                                <span className={`inline-flex items-start px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.color} ${statusInfo.textColor}`}>
                                   {statusInfo.label}
                                 </span>
-                                {statusInfo.daysLeft !== undefined && statusInfo.daysLeft > 0 && (
-                                  <span className="text-xs text-orange-600 font-medium">
-                                    ينتهي خلال {statusInfo.daysLeft} يوم
+                                {(statusInfo as any).isCancelled && statusInfo.daysLeft !== undefined && (
+                                  <span className="text-xs text-red-600 font-medium">
+                                    يُحذف نهائياً خلال {statusInfo.daysLeft} يوم
                                   </span>
                                 )}
-                                {statusInfo.daysLeft !== undefined && statusInfo.daysLeft <= 0 && (
-                                  <span className="text-xs text-red-600 font-medium">
-                                    
+                                {!(statusInfo as any).isCancelled && statusInfo.daysLeft !== undefined && statusInfo.daysLeft > 0 && (
+                                  <span className="text-xs text-orange-600 font-medium">
+                                    ينتهي خلال {statusInfo.daysLeft} يوم
                                   </span>
                                 )}
                               </div>
@@ -666,39 +746,23 @@ export default function RentersPage() {
                               <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                                 <Button
                                   size="sm"
-                                  variant="outline"
-                                  onClick={() => setEditingRenter(renter)}
-                                  className="h-8 px-3"
+                                  variant="ghost"
+                                  onClick={() => router.push(`/renters/${renter.id}`)}
+                                  className="h-8 px-2 text-slate-600 hover:text-slate-900"
+                                  title="عرض التفاصيل"
                                 >
-                                  <Edit className="w-4 h-4" />
+                                  <ChevronLeft className="w-4 h-4" />
                                 </Button>
-                                {renter.active_lease ? (
+                                {!isSoftDeleted && (
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    onClick={() => setViewingContract(renter.active_lease!.id)}
-                                    className="h-8 px-3"
+                                    onClick={() => handleDeleteRenter(renter)}
+                                    className="h-8 px-3 text-red-600 hover:text-red-700 hover:bg-red-50"
                                   >
-                                    <FileText className="w-4 h-4" />
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setAssigningRenter(renter)}
-                                    className="h-8 px-3"
-                                  >
-                                    <User className="w-4 h-4" />
+                                    <Trash2 className="w-4 h-4" />
                                   </Button>
                                 )}
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleDeleteRenter(renter.id, renter.name)}
-                                  className="h-8 px-3 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
                               </div>
                             </TableCell>
                           )}
@@ -819,54 +883,6 @@ export default function RentersPage() {
             </Card>
           )}
       </div>
-
-      {/* Create/Edit Renter Forms */}
-      {showCreateForm && (
-        <RenterForm
-          onClose={() => setShowCreateForm(false)}
-          onSuccess={() => {
-            setShowCreateForm(false);
-          }}
-        />
-      )}
-
-      {editingRenter && (
-        <RenterForm
-          renter={editingRenter}
-          onClose={() => setEditingRenter(null)}
-          onSuccess={() => {
-            setEditingRenter(null);
-          }}
-        />
-      )}
-
-      {assigningRenter && (
-        <LeaseForm
-          renterId={assigningRenter.id}
-          onClose={() => setAssigningRenter(null)}
-          onSuccess={() => {
-            setAssigningRenter(null);
-            // Invalidate building queries to refresh building overview pages
-            queryClient.invalidateQueries({ queryKey: ['building'] });
-            queryClient.invalidateQueries({ queryKey: ['buildings'] });
-          }}
-        />
-      )}
-
-      {viewingContract && (
-        <ContractViewer
-          leaseId={viewingContract}
-          onClose={() => setViewingContract(null)}
-          onEdit={() => {
-            setViewingContract(null);
-            // Find the renter with this lease and open edit form
-            const renterWithLease = renters.find(r => r.active_lease?.id === viewingContract);
-            if (renterWithLease) {
-              setAssigningRenter(renterWithLease);
-            }
-          }}
-        />
-      )}
 
       {/* Confirmation Dialog */}
       <ConfirmationDialog

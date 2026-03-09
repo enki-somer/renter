@@ -315,6 +315,75 @@ export class ContractHTMLService {
   }
 
   /**
+   * Generate a building-level contract preview with placeholder tenant data.
+   * Used for dev/review purposes from the building card.
+   */
+  static async generateBuildingPreviewHTML(buildingId: string): Promise<string> {
+    const buildingResult = await DatabaseService.query(
+      `SELECT id, name_ar, address_ar, building_number, mahalla, zuqaq, street, qit3a FROM buildings WHERE id = $1`,
+      [buildingId]
+    );
+
+    if (buildingResult.rows.length === 0) {
+      throw new Error('Building not found');
+    }
+
+    const building = buildingResult.rows[0];
+
+    // Fetch visible owners
+    const ownersResult = await DatabaseService.query(
+      `SELECT u.name, u.phone, u.national_id
+       FROM users u
+       INNER JOIN building_owners bo ON u.id = bo.owner_id
+       WHERE bo.building_id = $1 AND bo.is_visible = true AND u.status = 'active'
+       ORDER BY bo.created_at ASC`,
+      [buildingId]
+    );
+    const owners = ownersResult.rows as Array<{ name: string; phone: string; national_id: string }>;
+
+    // Contract number = current lease count + 1 (next contract)
+    const countResult = await DatabaseService.query(
+      `SELECT COUNT(*)::int as cnt FROM leases l JOIN units u ON l.unit_id = u.id WHERE u.building_id = $1`,
+      [buildingId]
+    );
+    const nextNumber = (countResult.rows[0]?.cnt ?? 0) + 1;
+
+    const ownerFormatted = TemplateService['formatOwnerDisplay'](owners);
+    const now = new Date();
+
+    const variables: ContractVariables = {
+      contract_Date: TemplateService['formatDate'](now),
+      contract_number: String(nextNumber),
+      tenant_name: '— اسم المستأجر —',
+      nationaID_number: '—',
+      ID_number: '—',
+      mobile_number: '—',
+      unit_number: '—',
+      floor_number: 0,
+      building_name: building.name_ar || '',
+      building_number: building.building_number || '',
+      mahalla: building.mahalla || '',
+      zuqaq: building.zuqaq || '',
+      street: building.street || '',
+      qit3a: building.qit3a || '',
+      address_ar: building.address_ar || '',
+      owner_display: ownerFormatted.display,
+      owner_names: ownerFormatted.names,
+      rent_amount: '—',
+      insurance_amount: '—',
+      services_fee: '—',
+      start_lease_date: '—',
+      end_lease_date: '—',
+      calculated_period: '—',
+    };
+
+    const template = await TemplateService['readTemplate']();
+    const Handlebars = require('handlebars');
+    const compiled = Handlebars.compile(template);
+    return compiled(variables);
+  }
+
+  /**
    * Get contract version
    */
   static async getContractVersion(leaseId: string, userId?: string, userRole?: string): Promise<number> {
@@ -335,6 +404,36 @@ export class ContractHTMLService {
     }
 
     return result.rows[0].contract_html_version || 1;
+  }
+
+  /**
+   * Regenerate contract HTML for all leases in a building.
+   * Call when owner visibility/status changes so tenant contracts show correct owner data.
+   */
+  static async regenerateContractsForBuilding(buildingId: string): Promise<void> {
+    const leasesResult = await DatabaseService.query<{ id: string }>(
+      `SELECT l.id FROM leases l
+       JOIN units u ON l.unit_id = u.id
+       WHERE u.building_id = $1`,
+      [buildingId]
+    );
+    for (const row of leasesResult.rows) {
+      try {
+        const filledHTML = await TemplateService.fillContractTemplate(row.id);
+        const variables = await TemplateService.getTemplateVariables(row.id);
+        await DatabaseService.query(
+          `UPDATE leases SET
+            contract_html_filled = $1,
+            contract_html_edited = $1,
+            contract_variables = $2,
+            updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3`,
+          [filledHTML, JSON.stringify(variables), row.id]
+        );
+      } catch (err) {
+        console.error(`[ContractHTMLService] Failed to regenerate contract for lease ${row.id}:`, err);
+      }
+    }
   }
 }
 

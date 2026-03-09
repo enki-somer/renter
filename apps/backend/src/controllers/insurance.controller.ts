@@ -19,11 +19,13 @@ export class InsuranceController {
       const buildingId = req.query.building_id as string | undefined;
       const paymentStatus = req.query.payment_status as PaymentStatus | undefined;
       const insuranceStatus = req.query.insurance_status as InsuranceStatus | undefined;
+      const unitId = req.query.unit_id as string | undefined;
 
       const insurances = await InsuranceService.getAllInsurances(
         buildingId,
         paymentStatus,
-        insuranceStatus
+        insuranceStatus,
+        unitId
       );
 
       const response: ApiResponse = {

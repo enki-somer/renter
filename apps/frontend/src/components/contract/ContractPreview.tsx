@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { contractApi } from '../../lib/api';
 import { Button } from '../ui/button';
-import { Download, Printer, Loader2, Edit } from 'lucide-react';
+import { Download, Loader2, Edit } from 'lucide-react';
 import { toast } from 'sonner';
 import DOMPurify from 'dompurify';
 
@@ -18,7 +18,6 @@ interface ContractPreviewProps {
 export default function ContractPreview({ leaseId, showPDFPreview = true, hideToolbar = false, onEdit }: ContractPreviewProps) {
   const [showPDF, setShowPDF] = useState(showPDFPreview);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [isPrinting, setIsPrinting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
 
   const { data: html, isLoading: isLoadingHTML } = useQuery({
@@ -64,14 +63,6 @@ export default function ContractPreview({ leaseId, showPDFPreview = true, hideTo
     } finally {
       setIsDownloading(false);
     }
-  };
-
-  const handlePrint = () => {
-    setIsPrinting(true);
-    setTimeout(() => {
-      window.print();
-      setIsPrinting(false);
-    }, 100);
   };
 
   if (isLoadingHTML && !showPDF) {
@@ -126,16 +117,6 @@ export default function ContractPreview({ leaseId, showPDFPreview = true, hideTo
               <Download className="w-4 h-4" />
               {isDownloading ? 'جاري التحميل...' : 'تحميل PDF'}
             </Button>
-            <Button
-              onClick={handlePrint}
-              disabled={isPrinting}
-              variant="outline"
-              size="default"
-              className="gap-2 border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 hover:text-gray-900 shadow-sm hover:shadow-md font-semibold min-w-[110px] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              {isPrinting ? 'جاري الطباعة...' : 'طباعة'}
-            </Button>
           </div>
         </div>
       )}
@@ -151,7 +132,7 @@ export default function ContractPreview({ leaseId, showPDFPreview = true, hideTo
             />
           </div>
         ) : (
-          <div className="max-w-[210mm] mx-auto bg-white shadow-lg min-h-[297mm] print:shadow-none p-8">
+          <div className="max-w-[210mm] mx-auto bg-white shadow-lg min-h-[297mm] print:shadow-none p-4">
             {html ? (
               <div
                 dangerouslySetInnerHTML={{ __html: sanitizedHTML }}
@@ -161,8 +142,8 @@ export default function ContractPreview({ leaseId, showPDFPreview = true, hideTo
                   fontFamily: '"Amiri", "Noto Naskh Arabic", "Cairo", serif',
                   direction: 'rtl',
                   textAlign: 'right',
-                  lineHeight: '1.9',
-                  fontSize: '15px',
+                  lineHeight: '1.5',
+                  fontSize: '14px',
                   color: '#000000',
                 }}
               />
@@ -190,6 +171,16 @@ export default function ContractPreview({ leaseId, showPDFPreview = true, hideTo
         .contract-content strong,
         .contract-content em {
           color: #000000 !important;
+        }
+        @media print {
+          .contract-content,
+          .contract-content * {
+            orphans: 3;
+            widows: 3;
+          }
+          .contract-content .signature-section {
+            page-break-inside: avoid;
+          }
         }
       `}</style>
     </div>

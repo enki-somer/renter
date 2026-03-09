@@ -40,9 +40,9 @@ export default function ContractEditor({ leaseId, onSave, onCancel }: ContractEd
     content: '',
     editorProps: {
       attributes: {
-        class: 'prose prose-sm sm:prose lg:prose-lg xl:prose-xl max-w-none focus:outline-none min-h-[800px] p-8',
+        class: 'prose prose-sm sm:prose lg:prose-lg xl:prose-xl max-w-none focus:outline-none min-h-[800px] p-4',
         dir: 'rtl',
-        style: 'font-family: "Amiri", "Noto Naskh Arabic", "Cairo", serif; direction: rtl; text-align: right; line-height: 1.9; font-size: 15px; color: #000000;',
+        style: 'font-family: "Amiri", "Noto Naskh Arabic", "Cairo", serif; direction: rtl; text-align: right; line-height: 1.5; font-size: 14px; color: #000000;',
       },
     },
   });

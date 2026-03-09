@@ -40,22 +40,25 @@ export class ContractPDFService {
       // Inject Arabic fonts into HTML if they exist
       const htmlWithFonts = this.injectArabicFonts(completeHTML);
 
+      // Inject print fix (orphans/widows) to prevent last lines on new page
+      const htmlWithPrintFix = this.injectPrintStyles(htmlWithFonts);
+
       // Set content
-      await page.setContent(htmlWithFonts, {
+      await page.setContent(htmlWithPrintFix, {
         waitUntil: 'networkidle',
       });
 
       // Wait for fonts and styles to load
       await page.waitForTimeout(1000);
 
-      // Generate PDF with exact margins from template
+      // Generate PDF with compact margins for fewer pages
       const pdfBuffer = await page.pdf({
         format: 'A4',
         margin: {
-          top: '20mm',
-          right: '18mm',
-          bottom: '20mm',
-          left: '18mm',
+          top: '12mm',
+          right: '15mm',
+          bottom: '12mm',
+          left: '15mm',
         },
         printBackground: true,
         preferCSSPageSize: true,
@@ -115,17 +118,19 @@ ${bodyContent}
    */
   private static getTemplateStyles(): string {
     return `<style>
-    @page { size: A4; margin: 20mm 18mm; }
+    @page { size: A4; margin: 12mm 15mm; }
 
     body {
       font-family: "Amiri", "Noto Naskh Arabic", "Cairo", serif;
       direction: rtl;
       text-align: right;
-      line-height: 1.9;
-      font-size: 15px;
+      line-height: 1.5;
+      font-size: 14px;
       color: #000;
       margin: 0;
-      padding: 20px;
+      padding: 8px;
+      orphans: 3;
+      widows: 3;
     }
 
     .page {
@@ -135,63 +140,63 @@ ${bodyContent}
 
     h1 {
       text-align: center;
-      font-size: 22px;
-      margin: 12px 0;
+      font-size: 20px;
+      margin: 4px 0 6px 0;
       font-weight: bold;
     }
     
     h1 .bismillah {
       display: block;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: bold;
-      margin-top: 8px;
+      margin-top: 2px;
       text-align: center !important;
     }
 
     .center { 
       text-align: center !important;
-      margin: 8px 0;
+      margin: 4px 0;
     }
     
     .bismillah {
       text-align: center !important;
       font-weight: bold;
-      margin: 8px 0 12px 0;
+      margin: 4px 0 6px 0;
       display: block !important;
       width: 100% !important;
     }
     
     p.bismillah {
       text-align: center !important;
-      margin: 8px 0 12px 0 !important;
+      margin: 4px 0 6px 0 !important;
     }
 
     .section-title { 
       font-weight: bold; 
-      margin-top: 14px;
-      margin-bottom: 8px;
-      font-size: 16px;
+      margin-top: 8px;
+      margin-bottom: 4px;
+      font-size: 15px;
     }
 
     .indent { 
-      margin-right: 20px; 
+      margin-right: 16px; 
     }
 
     ul, ol { 
-      padding-right: 22px;
-      margin-right: 20px;
+      padding-right: 18px;
+      margin-right: 16px;
     }
 
     ul li {
-      margin-bottom: 8px;
+      margin-bottom: 4px;
     }
 
     ol li {
-      margin-bottom: 8px;
+      margin-bottom: 4px;
     }
 
     p {
-      margin-bottom: 10px;
+      margin-bottom: 5px;
       text-align: justify;
     }
     
@@ -206,13 +211,14 @@ ${bodyContent}
     }
 
     .signature-section {
-      margin-top: 40px;
-      padding-top: 20px;
+      margin-top: 20px;
+      padding-top: 12px;
+      page-break-inside: avoid;
     }
 
     .signature-section h3 {
       font-weight: bold;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
   </style>`;
   }
@@ -226,6 +232,28 @@ ${bodyContent}
     const html = await ContractHTMLService.getContractHTML(leaseId, 'edited', userId, userRole);
     
     return await this.generatePDFFromHTML(html, leaseId);
+  }
+
+  /**
+   * Inject print styles: prevent orphaned lines + compact layout for fewer pages
+   */
+  private static injectPrintStyles(html: string): string {
+    const printFix = `<style>
+      body { orphans: 3; widows: 3; padding: 8px !important; line-height: 1.5 !important; font-size: 14px !important; }
+      .page { padding: 0 !important; }
+      h1 { margin: 4px 0 6px 0 !important; }
+      h1 .bismillah { margin-top: 2px !important; font-size: 16px !important; }
+      .bismillah, p.bismillah { margin: 4px 0 6px 0 !important; }
+      .section-title { margin-top: 8px !important; margin-bottom: 4px !important; font-size: 15px !important; }
+      p { margin-bottom: 5px !important; }
+      ul li, ol li { margin-bottom: 4px !important; }
+      .signature-section { margin-top: 20px !important; padding-top: 12px !important; page-break-inside: avoid; }
+      .signature-section h3 { margin-bottom: 6px !important; }
+    </style>`;
+    if (html.includes('</head>')) {
+      return html.replace('</head>', `${printFix}</head>`);
+    }
+    return html;
   }
 
   /**

@@ -18,6 +18,7 @@ interface DatePickerProps {
   className?: string;
   minDate?: Date;
   maxDate?: Date;
+  hideIcon?: boolean;
 }
 
 export function DatePicker({
@@ -29,6 +30,7 @@ export function DatePicker({
   className,
   minDate,
   maxDate,
+  hideIcon = false,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
 
@@ -65,25 +67,25 @@ export function DatePicker({
           disabled={disabled}
           className={cn(
             'w-full h-12 justify-between text-right font-normal',
-            'border-2 border-border bg-background px-4',
-            'hover:bg-muted/50 hover:border-primary/50',
-            'focus:border-primary focus:ring-2 focus:ring-primary/20',
-            error && 'border-destructive hover:border-destructive focus:border-destructive focus:ring-destructive/20',
+            'border border-slate-200 bg-white px-4 text-slate-800',
+            'hover:bg-slate-50 hover:border-slate-300',
+            'focus:border-slate-400 focus:ring-2 focus:ring-slate-400/20',
+            error && 'border-red-500 hover:border-red-500 focus:border-red-500 focus:ring-red-500/20',
             disabled && 'opacity-50 cursor-not-allowed',
             className
           )}
         >
-          <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+          {!hideIcon && <CalendarIcon className="h-4 w-4 text-slate-500 shrink-0" />}
           <span className={cn(
             'flex-1 text-right truncate',
-            value ? 'text-foreground font-medium' : 'text-muted-foreground'
+            value ? 'text-slate-800 font-medium' : 'text-slate-500'
           )}>
             {displayValue || placeholder}
           </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent 
-        className="w-[360px] p-0" 
+        className="w-[360px] p-0 z-[80] rounded-lg border-slate-200 bg-white text-slate-900 shadow-lg" 
         align="start" 
         side="bottom"
         sideOffset={8}

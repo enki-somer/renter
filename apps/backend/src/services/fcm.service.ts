@@ -362,7 +362,7 @@ export class FCMService {
       let query = `
         SELECT * FROM notifications 
         WHERE user_id = $1
-        AND (read_at IS NULL OR read_at >= NOW() - INTERVAL '48 hours')
+        AND (read_at IS NULL OR read_at >= NOW() - INTERVAL '72 hours')
       `;
 
       const params: any[] = [userId];

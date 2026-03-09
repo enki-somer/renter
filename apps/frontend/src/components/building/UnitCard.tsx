@@ -49,8 +49,7 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
   // Handle both unit.id and unit.unit_id (in case the API returns different field names)
   const isOccupiedFromOccupiedUnits = occupiedUnits.some(ou => 
     ou.id === unit.id || 
-    ou.unit_id === unit.id ||
-    ou.unit_number === unit.unit_number
+    ou.unit_id === unit.id
   );
   
   // Use unit.lease first, then occupiedUnits, then useUnitLease hook
@@ -60,8 +59,7 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
   // Handle multiple possible field names for unit identification
   const occupiedUnitData = occupiedUnits.find(ou => 
     ou.id === unit.id || 
-    ou.unit_id === unit.id ||
-    ou.unit_number === unit.unit_number
+    ou.unit_id === unit.id
   );
   
   const finalActiveLease = unit.lease || activeLease || (occupiedUnitData ? {
@@ -174,9 +172,14 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
         {/* Occupancy Status */}
         {(finalIsOccupied || finalActiveLease) ? (
           <div className="mt-4 pt-4 border-t border-green-500/30">
-            <div className="flex items-center mb-2">
+            <div className="flex items-center gap-2 mb-2">
               <User className="w-4 h-4 text-green-400 ml-2" />
               <span className="font-medium text-green-400">مؤجرة</span>
+              {finalActiveLease?.status === 'renewed' && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}>
+                  عقد مُجدد
+                </span>
+              )}
             </div>
             
             {/* Renter Info */}

@@ -192,9 +192,11 @@ export class ComplaintController {
       }
 
       const status = req.query.status as string | undefined;
+      const tenantId = req.query.tenantId as string | undefined;
+      const buildingId = req.query.buildingId as string | undefined;
       const collectorId = req.user?.role === 'collector' ? req.user.id : undefined;
 
-      const complaints = await ComplaintService.getAllComplaints(status, collectorId);
+      const complaints = await ComplaintService.getAllComplaints(status, collectorId, tenantId, buildingId);
 
       const response: ApiResponse = {
         success: true,

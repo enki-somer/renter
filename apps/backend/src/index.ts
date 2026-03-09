@@ -31,6 +31,7 @@ import utilityBillRoutes from './routes/utility-bill.routes';
 import contractRoutes from './routes/contract.routes';
 import { RentReminderService } from './services/rent-reminder.service';
 import { LeaseExpirationService } from './services/lease-expiration.service';
+import { RenterService } from './services/renter.service';
 import { authenticate } from './middleware/auth.middleware';
 
 // Load environment variables
@@ -546,6 +547,24 @@ cron.schedule(cronSchedule, async () => {
 });
 
 console.log(`⏰ Lease expiration cron job scheduled: ${scheduleInfo} → ${cronSchedule} (timezone: ${timezone})`);
+
+// Purge soft-deleted renters after 60 days (runs daily at 3:00 AM)
+cron.schedule('0 3 * * *', async () => {
+  console.log('🗑️ Purge expired renters cron job triggered at', new Date().toISOString());
+  try {
+    const purged = await RenterService.purgeExpiredRenters();
+    if (purged > 0) {
+      console.log(`🗑️ Permanently deleted ${purged} renter(s) after 60-day retention period`);
+    }
+  } catch (error) {
+    console.error('🗑️ Purge expired renters cron job failed:', error);
+  }
+}, {
+  scheduled: true,
+  timezone: timezone
+});
+
+console.log(`⏰ Renter purge cron job scheduled: daily at 03:00 (timezone: ${timezone})`);
 
 // Start server
 // In development, listen on 0.0.0.0 to allow network access (for Capacitor emulator)

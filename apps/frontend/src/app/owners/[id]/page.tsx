@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, User, Phone, Mail, Building2, Edit, Trash2, Plus, Unlink, ChevronLeft, DollarSign, Eye } from 'lucide-react';
+import { ArrowLeft, User, Phone, Mail, Building2, Edit, Trash2, Plus, Unlink, DollarSign, Eye, Hash, CalendarDays } from 'lucide-react';
 import { ownerApi, buildingApi, advanceApi } from '../../../lib/api';
 import { Owner, Building, OwnerAdvance } from '../../../types';
 import CreateAdvanceDialog from '../../../components/admin/advances/CreateAdvanceDialog';
@@ -17,7 +17,34 @@ import OwnerFormModal from '../../../components/owners/OwnerFormModal';
 import LinkBuildingModal from '../../../components/owners/LinkBuildingModal';
 import UpdateAreaModal from '../../../components/owners/UpdateAreaModal';
 import ConfirmationDialog from '../../../components/ui/confirmation-dialog';
+import OwnerDocumentsView from '../../../components/owners/OwnerDocumentsView';
 import { toast } from 'sonner';
+
+const formatDisplayDate = (dateStr: string | undefined | null): string => {
+  if (!dateStr) return 'غير محدد';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return 'غير محدد';
+  return `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getFullYear()}`;
+};
+
+function InfoField({ icon: Icon, label, value, mono = false }: {
+  icon: React.ElementType;
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-4">
+      <div className="w-11 h-11 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 mt-0.5">
+        <Icon className="w-5 h-5 text-gray-500" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-gray-500 uppercase tracking-wider leading-none mb-1.5">{label}</div>
+        <div className={`text-gray-900 text-base leading-snug font-medium ${mono ? 'font-mono text-sm break-all' : ''}`}>{value}</div>
+      </div>
+    </div>
+  );
+}
 
 // Format number with commas and decimals
 const formatNumberWithDecimals = (value: number | null | undefined, decimals: number = 2): string => {
@@ -212,39 +239,40 @@ export default function OwnerDetailPage() {
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             {/* Personal Information */}
-            <div className="bg-white border border-gray-300">
-              <div className="px-6 py-4 border-b border-gray-300 bg-gray-50">
-                <h2 className="text-lg font-semibold text-gray-900">المعلومات الشخصية</h2>
+            <div className="bg-white border border-gray-300 rounded-xl shadow-sm min-h-[420px]">
+              <div className="px-8 py-5 border-b border-gray-300 bg-gray-50 rounded-t-xl">
+                <h2 className="text-xl font-semibold text-gray-900">المعلومات الشخصية</h2>
               </div>
-              <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">الاسم الكامل</label>
-                    <div className="flex items-center gap-2 pt-1">
-                      <User className="w-4 h-4 text-gray-400" />
-                      <p className="text-base text-gray-900 font-medium">{owner.name || 'غير محدد'}</p>
-                    </div>
+              <div className="p-8 lg:p-10">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 xl:gap-12">
+                  <div className="space-y-6">
+                    <InfoField icon={User} label="الاسم الكامل" value={owner.name || 'غير محدد'} />
+                    <InfoField icon={Phone} label="الهاتف" value={<span dir="ltr">{owner.phone || 'غير محدد'}</span>} mono />
+                    <InfoField icon={Hash} label="رقم الهوية الوطنية" value={owner.national_id || 'غير محدد'} mono />
                   </div>
-
-                  {owner.phone && (
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">الهاتف</label>
-                      <div className="flex items-center gap-2 pt-1">
-                        <Phone className="w-4 h-4 text-gray-400" />
-                        <p className="text-base text-gray-900 font-medium" dir="ltr">{owner.phone}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {owner.username && (
-                    <div className="space-y-1 md:col-span-2">
-                      <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">البريد الإلكتروني / اسم المستخدم</label>
-                      <div className="flex items-center gap-2 pt-1">
-                        <Mail className="w-4 h-4 text-gray-400" />
-                        <p className="text-base text-gray-900 font-medium break-all" dir="ltr">{owner.username}</p>
-                      </div>
-                    </div>
-                  )}
+                  <div className="space-y-6">
+                    <InfoField icon={Mail} label="البريد الإلكتروني / اسم المستخدم" value={<span dir="ltr" className="break-all">{owner.username || 'غير محدد'}</span>} mono />
+                    <InfoField
+                      icon={User}
+                      label="إظهار في العقود"
+                      value={
+                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                          owner.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {owner.status === 'active' ? 'ظاهر' : 'مخفي'}
+                        </span>
+                      }
+                    />
+                    <InfoField icon={CalendarDays} label="تاريخ التسجيل" value={formatDisplayDate(owner.created_at)} />
+                  </div>
+                  <div className="min-h-[200px]">
+                    <OwnerDocumentsView
+                      documents={owner.documents ?? []}
+                      ownerName={owner.name || 'المالك'}
+                      showPrintAll
+                      gridCols="grid-cols-3 sm:grid-cols-4"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -606,6 +634,7 @@ export default function OwnerDetailPage() {
             <UpdateAreaModal
               ownerId={ownerId}
               ownerBuilding={editingBuildingArea.ownerBuilding}
+              ownerStatus={owner.status}
               onClose={() => setEditingBuildingArea(null)}
               onSuccess={() => {
                 queryClient.invalidateQueries({ queryKey: ['owners', ownerId] });

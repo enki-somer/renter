@@ -5,17 +5,19 @@
   <title>عقد إيجار</title>
 
   <style>
-    @page { size: A4; margin: 20mm 18mm; }
+    @page { size: A4; margin: 12mm 15mm; }
 
     body {
       font-family: "Amiri", "Noto Naskh Arabic", "Cairo", serif;
       direction: rtl;
       text-align: right;
-      line-height: 1.9;
-      font-size: 15px;
+      line-height: 1.5;
+      font-size: 14px;
       color: #000;
       margin: 0;
-      padding: 20px;
+      padding: 8px;
+      orphans: 3;
+      widows: 3;
     }
 
     .page {
@@ -25,28 +27,28 @@
 
     h1 {
       text-align: center;
-      font-size: 22px;
-      margin: 12px 0;
+      font-size: 20px;
+      margin: 4px 0 6px 0;
       font-weight: bold;
     }
     
     h1 .bismillah {
       display: block;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: bold;
-      margin-top: 8px;
+      margin-top: 2px;
       text-align: center !important;
     }
 
     .center { 
       text-align: center !important;
-      margin: 8px 0;
+      margin: 4px 0;
     }
     
     .bismillah {
       text-align: center !important;
       font-weight: bold;
-      margin: 8px 0 12px 0;
+      margin: 4px 0 6px 0;
       display: block !important;
       width: 100% !important;
     }
@@ -64,30 +66,30 @@
 
     .section-title { 
       font-weight: bold; 
-      margin-top: 14px;
-      margin-bottom: 8px;
-      font-size: 16px;
+      margin-top: 8px;
+      margin-bottom: 4px;
+      font-size: 15px;
     }
 
     .indent { 
-      margin-right: 20px; 
+      margin-right: 16px; 
     }
 
     ul, ol { 
-      padding-right: 22px;
-      margin-right: 20px;
+      padding-right: 18px;
+      margin-right: 16px;
     }
 
     ul li {
-      margin-bottom: 8px;
+      margin-bottom: 4px;
     }
 
     ol li {
-      margin-bottom: 8px;
+      margin-bottom: 4px;
     }
 
     p {
-      margin-bottom: 10px;
+      margin-bottom: 5px;
       text-align: justify;
     }
     
@@ -97,18 +99,19 @@
     
     p.bismillah {
       text-align: center !important;
-      margin: 8px 0 12px 0 !important;
+      margin: 4px 0 6px 0 !important;
       text-align: center !important;
     }
 
     .signature-section {
-      margin-top: 40px;
-      padding-top: 20px;
+      margin-top: 20px;
+      padding-top: 12px;
+      page-break-inside: avoid;
     }
 
     .signature-section h3 {
       font-weight: bold;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
   </style>
 </head>
@@ -116,7 +119,7 @@
 <body>
 <div class="page">
 
-<p>العدد:</p>
+<p>العدد: {{contract_number}}</p>
 <p>التاريخ : <strong>{{contract_Date}}</strong></p>
 
 <h1>عــقـــد إيــجــار<br><span class="bismillah">بسم الله الرحمن الرحيم</span></h1>
@@ -127,10 +130,7 @@
 
 <p class="section-title">الطرف الأول (المؤجر):</p>
 <p class="indent">
-الاسم: ضرار حامد عبيد و محمد حسن عبدالله<br>
-الجنسية: عراقية<br>
-رقم الهوية: 197974133864<br>
-رقم الهاتف: 07866666111
+{{{owner_display}}}
 </p>
 
 <p>ويشار له في هذا العقد "بالطرف الاول او المؤجر".</p>
@@ -146,7 +146,7 @@
 <p class="section-title">المادة (1): موضوع العقد ووصف العقار:</p>
 
 <p>
-أجر الطرف الأول إلى الطرف الثاني الشقة رقم ({{unit_number}}) الطابق {{floor_number}} من العقار التجاري الكائن في بغداد / الكرخ / محلة (606) / شارع (8) / زقاق (2) / بناية رقم (108)، والمعروفة باسم ({{building_name}}) الواقع على قطعة الارض المرقمة 3/1900/1 م الخر، ويُستخدم المدخل والمرافق العامة (الدرج والمصعد) بشكل مشترك مع باقي شاغلي العقار. ويُشار إلى العقار المؤجر في هذا العقد بـ"المأجور"، وقد خصص هذة الشقة لاستخدام الطرف الثاني كمقر عمل رسمي ومهني للشركة فقط، دون أن يُستخدم لأي غرض آخر، إلا بموافقة خطّية مسبقة من الطرف الأول.
+أجر الطرف الأول إلى الطرف الثاني الشقة رقم ({{unit_number}}) الطابق {{floor_number}} من العقار التجاري الكائن في {{address_ar}} / محلة ({{mahalla}}) / شارع ({{street}}) / زقاق ({{zuqaq}}) / بناية رقم ({{building_number}})، والمعروفة باسم ({{building_name}}) الواقع على قطعة الارض المرقمة {{qit3a}}، ويُستخدم المدخل والمرافق العامة (الدرج والمصعد) بشكل مشترك مع باقي شاغلي العقار. ويُشار إلى العقار المؤجر في هذا العقد بـ"المأجور"، وقد خصص هذة الشقة لاستخدام الطرف الثاني كمقر عمل رسمي ومهني للشركة فقط، دون أن يُستخدم لأي غرض آخر، إلا بموافقة خطّية مسبقة من الطرف الأول.
 </p>
 
 <p>
@@ -322,7 +322,7 @@
 <div class="signature-section">
   <h3>التواقيع:</h3>
   <p class="section-title">الطرف الأول (المؤجر):</p>
-  <p>الاسم:</p>
+  <p>الاسم: {{owner_names}}</p>
   <p>التاريخ: <strong>{{contract_Date}}</strong></p>
 </div>
 

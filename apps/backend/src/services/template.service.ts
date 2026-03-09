@@ -81,10 +81,29 @@ export class TemplateService {
   }
 
   /**
+   * Format visible owners as HTML for the contract الطرف الأول section.
+   * Returns { display: string (HTML block), names: string (plain joined names) }
+   */
+  private static formatOwnerDisplay(owners: Array<{ name: string; phone: string; national_id: string }>): { display: string; names: string } {
+    if (owners.length === 0) {
+      return {
+        display: 'الاسم: —<br>الجنسية: عراقية<br>رقم الهوية الوطنية: —<br>رقم الهاتف: —',
+        names: '—',
+      };
+    }
+    const names = owners.map(o => o.name || '—').join(' و ');
+    const ids = owners.map(o => o.national_id || '—').join(' و ');
+    const phones = owners.map(o => o.phone || '—').join(' و ');
+    return {
+      display: `الاسم: ${names}<br>الجنسية: عراقية<br>رقم الهوية الوطنية: ${ids}<br>رقم الهاتف: ${phones}`,
+      names,
+    };
+  }
+
+  /**
    * Get template variables from lease data
    */
   static async getTemplateVariables(leaseId: string): Promise<ContractVariables> {
-    // Use LEFT JOIN to handle missing relationships gracefully
     const query = `
       SELECT 
         l.*,
@@ -94,8 +113,21 @@ export class TemplateService {
         COALESCE(u.unit_number, '') as unit_number,
         COALESCE(f.floor_number, 0) as floor_number,
         COALESCE(b.name_ar, '') as building_name_ar,
+        COALESCE(b.building_number, '') as building_number,
+        COALESCE(b.mahalla, '') as mahalla,
+        COALESCE(b.zuqaq, '') as zuqaq,
+        COALESCE(b.street, '') as street,
+        COALESCE(b.qit3a, '') as qit3a,
+        COALESCE(b.address_ar, '') as address_ar,
+        b.id as building_id,
         COALESCE(l.insurance_amount, 0) as insurance_amount,
-        COALESCE(l.services_fee, 0) as services_fee
+        COALESCE(l.services_fee, 0) as services_fee,
+        (
+          SELECT COUNT(*)::int
+          FROM leases l2
+          JOIN units u2 ON l2.unit_id = u2.id
+          WHERE u2.building_id = b.id
+        ) as lease_count
       FROM leases l
       LEFT JOIN renters r ON l.renter_id = r.id
       LEFT JOIN units u ON l.unit_id = u.id
@@ -112,18 +144,43 @@ export class TemplateService {
     }
 
     const lease = result.rows[0];
+
+    // Fetch visible owners for the building
+    let owners: Array<{ name: string; phone: string; national_id: string }> = [];
+    if (lease.building_id) {
+      const ownersResult = await DatabaseService.query(
+        `SELECT u.name, u.phone, u.national_id
+         FROM users u
+         INNER JOIN building_owners bo ON u.id = bo.owner_id
+         WHERE bo.building_id = $1 AND bo.is_visible = true AND u.status = 'active'
+         ORDER BY bo.created_at ASC`,
+        [lease.building_id]
+      );
+      owners = ownersResult.rows;
+    }
+
     const now = new Date();
     const nationalId = lease.renter_national_id || '';
+    const ownerFormatted = this.formatOwnerDisplay(owners);
 
     return {
       contract_Date: this.formatDate(now),
+      contract_number: String(lease.lease_count || 1),
       tenant_name: lease.renter_name || '',
       nationaID_number: nationalId,
-      ID_number: nationalId, // Alias for template compatibility
+      ID_number: nationalId,
       mobile_number: lease.renter_phone || '',
       unit_number: lease.unit_number || '',
       floor_number: lease.floor_number || 0,
       building_name: lease.building_name_ar || '',
+      building_number: lease.building_number || '',
+      mahalla: lease.mahalla || '',
+      zuqaq: lease.zuqaq || '',
+      street: lease.street || '',
+      qit3a: lease.qit3a || '',
+      address_ar: lease.address_ar || '',
+      owner_display: ownerFormatted.display,
+      owner_names: ownerFormatted.names,
       rent_amount: this.formatNumber(lease.rent_amount),
       insurance_amount: this.formatNumber(lease.insurance_amount),
       services_fee: this.formatNumber(lease.services_fee),

@@ -437,6 +437,13 @@ export const contractApi = {
     }
     return response.data.data;
   },
+
+  getBuildingPreviewHTML: async (buildingId: string): Promise<string> => {
+    const response = await api.get(`/contracts/building/${buildingId}/preview`, {
+      responseType: 'text',
+    });
+    return response.data;
+  },
 };
 
 
@@ -802,6 +809,8 @@ export const ownerApi = {
     phone?: string;
     username: string;
     password: string;
+    national_id?: string;
+    documents?: { name: string; data: string; mime_type: string }[];
   }): Promise<Owner> => {
     try {
       const response = await api.post<ApiResponse<Owner>>('/owners', data);
@@ -823,6 +832,8 @@ export const ownerApi = {
     username?: string;
     password?: string;
     status?: 'active' | 'inactive';
+    national_id?: string;
+    documents?: { name: string; data: string; mime_type: string }[];
   }): Promise<Owner> => {
     const response = await api.put<ApiResponse<Owner>>(`/owners/${id}`, data);
     if (!response.data.data) {
@@ -837,10 +848,11 @@ export const ownerApi = {
   },
 
   // Link owner to building
-  linkToBuilding: async (ownerId: string, buildingId: string, areaSqm: number): Promise<void> => {
+  linkToBuilding: async (ownerId: string, buildingId: string, areaSqm: number, isVisible?: boolean): Promise<void> => {
     await api.post(`/owners/${ownerId}/buildings`, {
       building_id: buildingId,
       owner_area_sqm: areaSqm,
+      is_visible: isVisible !== undefined ? isVisible : true,
     });
   },
 
@@ -849,10 +861,11 @@ export const ownerApi = {
     await api.delete(`/owners/${ownerId}/buildings/${buildingId}`);
   },
 
-  // Update owner's area in building
-  updateBuildingArea: async (ownerId: string, buildingId: string, areaSqm: number): Promise<void> => {
+  // Update owner's area and visibility in building
+  updateBuildingArea: async (ownerId: string, buildingId: string, areaSqm: number, isVisible?: boolean): Promise<void> => {
     await api.put(`/owners/${ownerId}/buildings/${buildingId}`, {
       owner_area_sqm: areaSqm,
+      ...(isVisible !== undefined && { is_visible: isVisible }),
     });
   },
 
@@ -1005,16 +1018,24 @@ export const authApi = {
 // Insurance API
 export const insuranceApi = {
   // Get all insurances with optional filters
-  getAll: async (buildingId?: string, paymentStatus?: PaymentStatus, insuranceStatus?: InsuranceStatus): Promise<UnitInsuranceWithDetails[]> => {
+  getAll: async (buildingId?: string, paymentStatus?: PaymentStatus, insuranceStatus?: InsuranceStatus, unitId?: string): Promise<UnitInsuranceWithDetails[]> => {
     const params = new URLSearchParams();
     if (buildingId) params.append('building_id', buildingId);
     if (paymentStatus) params.append('payment_status', paymentStatus);
     if (insuranceStatus) params.append('insurance_status', insuranceStatus);
+    if (unitId) params.append('unit_id', unitId);
     
     const queryString = params.toString();
     const url = `/insurances${queryString ? `?${queryString}` : ''}`;
     const response = await api.get<ApiResponse<UnitInsuranceWithDetails[]>>(url);
     return response.data.data || [];
+  },
+
+  // Get insurance for a specific unit (targeted query — also triggers auto-sync)
+  getByUnitId: async (unitId: string): Promise<UnitInsuranceWithDetails | null> => {
+    const response = await api.get<ApiResponse<UnitInsuranceWithDetails[]>>(`/insurances?unit_id=${unitId}`);
+    const list = response.data.data || [];
+    return list[0] ?? null;
   },
 
   // Get insurance by ID
@@ -1272,10 +1293,19 @@ export const tenantApi = {
 
 // Admin API
 export const adminApi = {
-  // Get all complaints
-  getComplaints: async (status?: string): Promise<any[]> => {
-    const params = status ? `?status=${status}` : '';
-    const response = await api.get<ApiResponse<any[]>>(`/admin/complaints${params}`);
+  // Get all complaints (optional status, buildingId filters)
+  getComplaints: async (status?: string, buildingId?: string): Promise<any[]> => {
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (buildingId) params.append('buildingId', buildingId);
+    const qs = params.toString();
+    const response = await api.get<ApiResponse<any[]>>(`/admin/complaints${qs ? `?${qs}` : ''}`);
+    return response.data.data || [];
+  },
+
+  // Get complaints for a specific renter/tenant
+  getComplaintsByRenterId: async (renterId: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/admin/complaints?tenantId=${renterId}`);
     return response.data.data || [];
   },
 
@@ -1289,6 +1319,38 @@ export const adminApi = {
   updateComplaintStatus: async (id: string, status: string): Promise<any> => {
     const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/update-status`, { status });
     return response.data.data;
+  },
+};
+
+// Notifications API (FCM panel notifications)
+export const notificationsApi = {
+  getNotifications: async (params?: { unread_only?: boolean; limit?: number; offset?: number }): Promise<{
+    notifications: Array<{
+      id: string;
+      type: string;
+      title: string;
+      title_ar: string;
+      body: string;
+      body_ar: string;
+      data: Record<string, unknown>;
+      read_at: string | null;
+      created_at: string;
+    }>;
+    unread_count: number;
+  }> => {
+    const searchParams = new URLSearchParams();
+    if (params?.unread_only) searchParams.append('unread_only', 'true');
+    if (params?.limit) searchParams.append('limit', params.limit.toString());
+    if (params?.offset) searchParams.append('offset', params.offset.toString());
+    const qs = searchParams.toString();
+    const response = await api.get<ApiResponse<{ notifications: any[]; unread_count: number }>>(
+      `/notifications${qs ? `?${qs}` : ''}`
+    );
+    if (!response.data.data) throw new Error('Failed to fetch notifications');
+    return response.data.data;
+  },
+  markAsRead: async (id: string): Promise<void> => {
+    await api.put(`/notifications/${id}/read`);
   },
 };
 

@@ -183,8 +183,8 @@ router.post(
       .withMessage('Payment day must be between 1 and 31'),
     body('status')
       .optional()
-      .isIn(['active', 'expired', 'terminated'])
-      .withMessage('Status must be active, expired, or terminated'),
+      .isIn(['active', 'expired', 'terminated', 'cancelled', 'renewed'])
+      .withMessage('Status must be active, expired, terminated, cancelled, or renewed'),
     body('status_ar')
       .optional()
       .trim(),
@@ -340,8 +340,8 @@ router.put(
       .withMessage('Payment day must be between 1 and 31'),
     body('status')
       .optional()
-      .isIn(['active', 'expired', 'terminated'])
-      .withMessage('Status must be active, expired, or terminated'),
+      .isIn(['active', 'expired', 'terminated', 'cancelled', 'renewed'])
+      .withMessage('Status must be active, expired, terminated, cancelled, or renewed'),
     body('status_ar')
       .optional()
       .trim(),

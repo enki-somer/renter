@@ -69,9 +69,9 @@ export class RenterService {
           name, phone, email, national_id, 
           address, address_ar, emergency_contact_name, 
           emergency_contact_phone, notes, notes_ar,
-          profile_picture, profile_picture_mime_type, user_id
+          profile_picture, profile_picture_mime_type, user_id, documents
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING *
       `;
       
@@ -95,6 +95,7 @@ export class RenterService {
         profilePictureBuffer,
         data.profile_picture_mime_type || null,
         userId,
+        data.documents ? JSON.stringify(data.documents) : '[]',
       ];
 
       const result = await dbClient.query<Renter>(query, values);
@@ -109,6 +110,7 @@ export class RenterService {
           ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
           : undefined,
         profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+        documents: renter.documents || [],
       };
     } catch (error) {
       await dbClient.query('ROLLBACK');
@@ -121,6 +123,7 @@ export class RenterService {
   static async getAllRenters(): Promise<RenterResponse[]> {
     const query = `
       SELECT r.*,
+             r.deleted_at,
              l.id as active_lease_id,
              l.rent_amount,
              l.rent_type,
@@ -156,13 +159,33 @@ export class RenterService {
                  AND l.lease_end_date <= CURRENT_DATE + INTERVAL '3 days' 
                THEN true 
                ELSE false 
-             END as lease_ending_soon
+             END as lease_ending_soon,
+             ll.id as last_lease_id,
+             ll.status as last_lease_status,
+             ll.status_ar as last_lease_status_ar,
+             lu.unit_number as last_unit_number,
+             lu.unit_display_name as last_unit_display_name,
+             lu.unit_type as last_unit_type,
+             lu.unit_type_ar as last_unit_type_ar,
+             lf.floor_number as last_floor_number,
+             lb.name as last_building_name,
+             lb.name_ar as last_building_name_ar
       FROM renters r
       LEFT JOIN leases l ON r.id = l.renter_id AND l.status = 'active'
       LEFT JOIN units u ON l.unit_id = u.id
       LEFT JOIN floors f ON u.floor_id = f.id
       LEFT JOIN buildings b ON u.building_id = b.id
-      ORDER BY r.created_at DESC
+      LEFT JOIN LATERAL (
+        SELECT id, unit_id, status, status_ar
+        FROM leases
+        WHERE renter_id = r.id AND status != 'active'
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) ll ON l.id IS NULL
+      LEFT JOIN units lu ON ll.unit_id = lu.id
+      LEFT JOIN floors lf ON lu.floor_id = lf.id
+      LEFT JOIN buildings lb ON lu.building_id = lb.id
+      ORDER BY r.deleted_at NULLS FIRST, r.created_at DESC
     `;
     
     const result = await DatabaseService.query(query);
@@ -184,7 +207,9 @@ export class RenterService {
         ? this.bufferToBase64(row.profile_picture, row.profile_picture_mime_type)
         : undefined,
       profile_picture_mime_type: row.profile_picture_mime_type || undefined,
+      documents: row.documents || [],
       user_id: row.user_id,
+      deleted_at: row.deleted_at || null,
       created_at: row.created_at,
       updated_at: row.updated_at,
       // Active lease information
@@ -210,6 +235,21 @@ export class RenterService {
           building_name_ar: row.building_name_ar,
         }
       } : null,
+      // Most recent non-active lease (expired / cancelled / terminated)
+      last_lease: row.last_lease_id ? {
+        id: row.last_lease_id,
+        status: row.last_lease_status,
+        status_ar: row.last_lease_status_ar,
+        unit: row.last_unit_number ? {
+          unit_number: row.last_unit_number,
+          unit_display_name: row.last_unit_display_name,
+          unit_type: row.last_unit_type,
+          unit_type_ar: row.last_unit_type_ar,
+          floor_number: row.last_floor_number,
+          building_name: row.last_building_name,
+          building_name_ar: row.last_building_name_ar,
+        } : undefined,
+      } : null,
     }));
   }
 
@@ -230,6 +270,7 @@ export class RenterService {
         ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
         : undefined,
       profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+      documents: renter.documents || [],
       user_id: renter.user_id,
     };
   }
@@ -309,9 +350,11 @@ export class RenterService {
       Object.entries(renterData).forEach(([key, value]) => {
         if (value !== undefined && key !== 'username' && key !== 'password') {
           if (key === 'profile_picture' && value) {
-            // Convert base64 to Buffer for profile picture
             fields.push(`profile_picture = $${paramCount++}`);
             values.push(this.base64ToBuffer(value as string));
+          } else if (key === 'documents') {
+            fields.push(`documents = $${paramCount++}`);
+            values.push(JSON.stringify(value));
           } else {
             fields.push(`${key} = $${paramCount++}`);
             values.push(value);
@@ -357,9 +400,47 @@ export class RenterService {
   }
 
   static async deleteRenter(id: string): Promise<boolean> {
-    const query = `DELETE FROM renters WHERE id = $1`;
-    const result = await DatabaseService.query(query, [id]);
-    return (result.rowCount ?? 0) > 0;
+    const dbClient = await DatabaseService.getClient();
+    try {
+      await dbClient.query('BEGIN');
+
+      // Detect case: does the renter have any lease?
+      const leaseResult = await dbClient.query(
+        `SELECT id FROM leases WHERE renter_id = $1 LIMIT 1`,
+        [id]
+      );
+
+      if (leaseResult.rowCount && leaseResult.rowCount > 0) {
+        // Case A / Case B: has a lease → mark all leases as cancelled + soft-delete renter
+        await dbClient.query(
+          `UPDATE leases SET status = 'cancelled', status_ar = 'عقد مفسوخ', updated_at = NOW()
+           WHERE renter_id = $1`,
+          [id]
+        );
+        await dbClient.query(
+          `UPDATE renters SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1`,
+          [id]
+        );
+      } else {
+        // Case C: no lease → hard delete immediately
+        await dbClient.query(`DELETE FROM renters WHERE id = $1`, [id]);
+      }
+
+      await dbClient.query('COMMIT');
+      return true;
+    } catch (error) {
+      await dbClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      dbClient.release();
+    }
+  }
+
+  static async purgeExpiredRenters(): Promise<number> {
+    const result = await DatabaseService.query(
+      `DELETE FROM renters WHERE deleted_at IS NOT NULL AND deleted_at < NOW() - INTERVAL '60 days'`
+    );
+    return result.rowCount ?? 0;
   }
 
   // Get renter by user_id (for tenant authentication)
@@ -380,6 +461,7 @@ export class RenterService {
         ? this.bufferToBase64(renter.profile_picture, renter.profile_picture_mime_type)
         : undefined,
       profile_picture_mime_type: renter.profile_picture_mime_type || undefined,
+      documents: renter.documents || [],
     };
   }
 
@@ -869,6 +951,10 @@ export class RenterService {
   }
 
   static async getOccupiedUnits(): Promise<any[]> {
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+
     const query = `
       SELECT u.*, f.floor_number, COALESCE(b.name_ar, b.name) as building_name, b.name_ar as building_name_ar,
              l.id as lease_id,
@@ -877,6 +963,8 @@ export class RenterService {
              l.rent_type, 
              l.rent_type_ar,
              l.security_deposit,
+             l.insurance_amount,
+             l.services_fee,
              l.lease_start_date,
              l.lease_end_date,
              l.payment_day,
@@ -888,7 +976,14 @@ export class RenterService {
              l.created_at as lease_created_at,
              l.updated_at as lease_updated_at,
              r.name as renter_name, 
-             r.phone as renter_phone
+             r.phone as renter_phone,
+             r.profile_picture,
+             r.profile_picture_mime_type,
+             CASE
+               WHEN EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND (p.payment_type IS NULL OR p.payment_type = 'rent') AND p.status = 'paid') THEN 'paid'
+               WHEN EXISTS (SELECT 1 FROM payments p WHERE p.lease_id = l.id AND EXTRACT(MONTH FROM p.period_start) = $1 AND EXTRACT(YEAR FROM p.period_start) = $2 AND (p.payment_type IS NULL OR p.payment_type = 'rent') AND p.status IN ('partial', 'partial_overdue')) THEN 'partial'
+               ELSE 'unpaid'
+             END as payment_status
       FROM units u
       JOIN floors f ON u.floor_id = f.id
       JOIN buildings b ON u.building_id = b.id
@@ -897,21 +992,30 @@ export class RenterService {
       ORDER BY COALESCE(b.name_ar, b.name), f.floor_number, u.unit_number
     `;
     
-    const result = await DatabaseService.query(query);
+    const result = await DatabaseService.query(query, [currentMonth, currentYear]);
     
-    // Convert string values to numbers for proper calculations
-    return result.rows.map(row => ({
-      ...row,
-      rent_amount: parseFloat(row.rent_amount) || 0,
-      security_deposit: parseFloat(row.security_deposit) || 0,
-      area_sqm: parseFloat(row.area_sqm) || 0,
-      bedrooms: parseInt(row.bedrooms) || 0,
-      bathrooms: parseInt(row.bathrooms) || 0,
-      position_x: parseFloat(row.position_x) || 0,
-      position_y: parseFloat(row.position_y) || 0,
-      width: parseFloat(row.width) || 0,
-      height: parseFloat(row.height) || 0
-    }));
+    // Convert string values to numbers and build profile picture data URL
+    return result.rows.map(row => {
+      const base = {
+        ...row,
+        rent_amount: parseFloat(row.rent_amount) || 0,
+        security_deposit: parseFloat(row.security_deposit) || 0,
+        area_sqm: parseFloat(row.area_sqm) || 0,
+        bedrooms: parseInt(row.bedrooms) || 0,
+        bathrooms: parseInt(row.bathrooms) || 0,
+        position_x: parseFloat(row.position_x) || 0,
+        position_y: parseFloat(row.position_y) || 0,
+        width: parseFloat(row.width) || 0,
+        height: parseFloat(row.height) || 0,
+      };
+      if (row.profile_picture && row.profile_picture_mime_type) {
+        const buf = Buffer.isBuffer(row.profile_picture) ? row.profile_picture : Buffer.from(row.profile_picture);
+        base.renter_profile_picture = `data:${row.profile_picture_mime_type};base64,${buf.toString('base64')}`;
+      } else {
+        base.renter_profile_picture = null;
+      }
+      return base;
+    });
   }
 
   /**

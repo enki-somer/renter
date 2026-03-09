@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { X, Save, Building2, Square, Percent, AlertTriangle, Search, Link2 } from 'lucide-react';
+import { X, Save, Building2, Square, Percent, AlertTriangle, Search, Link2, Eye, EyeOff } from 'lucide-react';
 import { ownerApi, buildingApi } from '../../lib/api';
 import { Building, OwnerBuilding } from '../../types';
 import { Button } from '../ui/button';
@@ -22,6 +22,7 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
 
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>('');
   const [areaSqm, setAreaSqm] = useState<string>('');
+  const [isVisible, setIsVisible] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [errors, setErrors] = useState<{ building?: string; area?: string }>({});
 
@@ -92,8 +93,8 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
   }, [selectedBuilding, areaSqm]);
 
   const linkMutation = useMutation({
-    mutationFn: ({ buildingId, area }: { buildingId: string; area: number }) =>
-      ownerApi.linkToBuilding(ownerId, buildingId, area),
+    mutationFn: ({ buildingId, area, isVisible }: { buildingId: string; area: number; isVisible?: boolean }) =>
+      ownerApi.linkToBuilding(ownerId, buildingId, area, isVisible),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owners', ownerId] });
       queryClient.invalidateQueries({ queryKey: ['owners'] });
@@ -152,6 +153,7 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
       await linkMutation.mutateAsync({
         buildingId: selectedBuildingId,
         area: parseFloat(areaSqm),
+        isVisible,
       });
     } catch (error) {
       console.error('Form submission error:', error);
@@ -320,6 +322,23 @@ export default function LinkBuildingModal({ ownerId, ownerBuildings = [], onClos
                       {sharePercentage.toFixed(2)}%
                     </p>
                   </div>
+                </div>
+
+                {/* Visibility in contracts - same as UpdateAreaModal */}
+                <div className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3 border border-gray-200">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">إظهار في العقود</p>
+                    <p className="text-xs text-gray-500">لهذا المبنى فقط — عند الإخفاء لن يظهر في الطرف الأول</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsVisible(!isVisible)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      isVisible ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                    }`}
+                  >
+                    {isVisible ? <><Eye className="w-4 h-4" /> ظاهر</> : <><EyeOff className="w-4 h-4" /> مخفي</>}
+                  </button>
                 </div>
 
                 {/* Allocation Summary */}

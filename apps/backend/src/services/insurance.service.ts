@@ -20,25 +20,34 @@ export class InsuranceService {
   static async getAllInsurances(
     buildingId?: string,
     paymentStatus?: PaymentStatus,
-    insuranceStatus?: InsuranceStatus
+    insuranceStatus?: InsuranceStatus,
+    unitId?: string
   ): Promise<UnitInsuranceWithDetails[]> {
     // First, sync insurance records for all active leases with insurance_amount
     try {
-      const leasesToSyncQuery = `
-        SELECT l.id
-        FROM leases l
-        INNER JOIN units u ON u.id = l.unit_id
-        WHERE l.status = 'active'
+      const syncParams: any[] = [];
+      let syncWhere = `l.status = 'active'
           AND l.insurance_amount IS NOT NULL
           AND l.insurance_amount > 0
           AND NOT EXISTS (
             SELECT 1 FROM unit_insurances ui WHERE ui.lease_id = l.id
-          )
-        ${buildingId ? 'AND u.building_id = $1' : ''}
+          )`;
+      if (unitId) {
+        syncParams.push(unitId);
+        syncWhere += ` AND u.id = $${syncParams.length}`;
+      } else if (buildingId) {
+        syncParams.push(buildingId);
+        syncWhere += ` AND u.building_id = $${syncParams.length}`;
+      }
+      const leasesToSyncQuery = `
+        SELECT l.id
+        FROM leases l
+        INNER JOIN units u ON u.id = l.unit_id
+        WHERE ${syncWhere}
       `;
       const leasesToSync = await DatabaseService.query<{ id: string }>(
         leasesToSyncQuery,
-        buildingId ? [buildingId] : []
+        syncParams
       );
 
       // Sync each lease
@@ -102,6 +111,12 @@ export class InsuranceService {
     if (insuranceStatus) {
       query += ` AND ui.insurance_status = $${paramIndex}`;
       params.push(insuranceStatus);
+      paramIndex++;
+    }
+
+    if (unitId) {
+      query += ` AND ui.unit_id = $${paramIndex}`;
+      params.push(unitId);
       paramIndex++;
     }
 

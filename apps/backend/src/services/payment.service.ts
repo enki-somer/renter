@@ -622,7 +622,9 @@ export class PaymentService {
             r.name as renter_name,
             r.phone as renter_phone,
             r.user_id as renter_user_id,
+            u.id as unit_id,
             u.unit_number,
+            u.unit_display_name,
             u.building_id,
             b.name as building_name,
             b.name_ar as building_name_ar,
@@ -706,6 +708,7 @@ export class PaymentService {
             data: {
               payment_id: updatedPayment.id,
               lease_id: leaseId,
+              unit_id: renterInfo.unit_id,
               building_id: renterInfo.building_id,
               building_name: renterInfo.building_name_ar,
               unit_number: renterInfo.unit_number,
@@ -725,6 +728,7 @@ export class PaymentService {
               data: {
                 payment_id: updatedPayment.id,
                 lease_id: leaseId,
+                unit_id: renterInfo.unit_id,
                 building_id: renterInfo.building_id,
                 building_name: renterInfo.building_name_ar,
                 unit_number: renterInfo.unit_number,

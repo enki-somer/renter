@@ -147,6 +147,11 @@ export interface Building {
   total_area_sqm?: number;
   description?: string;
   description_ar?: string;
+  building_number?: string;
+  mahalla?: string;
+  zuqaq?: string;
+  street?: string;
+  qit3a?: string;
   created_at: string;
   updated_at: string;
 }
@@ -188,7 +193,7 @@ export interface Unit {
     rent_amount: number;
     rent_type: 'monthly' | 'annual';
     rent_type_ar: string;
-    status: 'active' | 'expired' | 'terminated';
+    status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
     status_ar: string;
     lease_start_date: string;
     lease_end_date?: string;
@@ -198,6 +203,8 @@ export interface Unit {
     notes_ar?: string;
     contract_file?: string;
     renter_id?: string; // For compatibility with Lease type
+    payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid';
+    is_promotional?: boolean;
     renter?: {
       id: string;
       name: string;
@@ -207,6 +214,12 @@ export interface Unit {
       national_id?: string;
     };
   };
+}
+
+export interface RenterDocument {
+  name: string;
+  data: string; // base64 data URL
+  mime_type: string;
 }
 
 export interface Renter {
@@ -223,7 +236,9 @@ export interface Renter {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  documents?: RenterDocument[];
   user_id?: string;
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
   // Active lease information (if renter has an active lease)
@@ -234,7 +249,7 @@ export interface Renter {
     rent_type_ar: string;
     lease_start_date: string;
     lease_end_date?: string;
-    status: 'active' | 'expired' | 'terminated';
+    status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
     status_ar: string;
     insurance_amount?: number;
     has_unpaid_insurance?: boolean;
@@ -243,6 +258,21 @@ export interface Renter {
       unit_number: string;
       unit_display_name?: string;
       unit_type: 'apartment' | 'shop' | 'office';
+      unit_type_ar: string;
+      floor_number: number;
+      building_name: string;
+      building_name_ar: string;
+    };
+  } | null;
+  // Most recent non-active lease (expired / cancelled / terminated)
+  last_lease?: {
+    id: string;
+    status: string;
+    status_ar: string;
+    unit?: {
+      unit_number: string;
+      unit_display_name?: string;
+      unit_type: string;
       unit_type_ar: string;
       floor_number: number;
       building_name: string;
@@ -265,7 +295,7 @@ export interface Lease {
   lease_start_date: string;
   lease_end_date?: string;
   payment_day: number;
-  status: 'active' | 'expired' | 'terminated';
+  status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
   status_ar: string;
   contract_file?: string;
   notes?: string;
@@ -297,6 +327,11 @@ export interface CreateBuildingRequest {
   total_area_sqm?: number;
   description?: string;
   description_ar?: string;
+  building_number?: string;
+  mahalla?: string;
+  zuqaq?: string;
+  street?: string;
+  qit3a?: string;
 }
 
 export interface UpdateBuildingRequest extends Partial<CreateBuildingRequest> {}
@@ -396,6 +431,7 @@ export interface CreateRenterRequest {
   notes_ar?: string;
   profile_picture?: string; // base64 data URL
   profile_picture_mime_type?: string;
+  documents?: RenterDocument[];
   username?: string; // For creating tenant user account
   password?: string; // For creating tenant user account
 }
@@ -466,7 +502,7 @@ export interface CreateLeaseRequest {
   lease_start_date: string; // ISO date string
   lease_end_date?: string; // ISO date string
   payment_day: number;
-  status?: 'active' | 'expired' | 'terminated';
+  status?: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
   status_ar?: string;
   contract_file?: string;
   notes?: string;
@@ -496,6 +532,7 @@ export interface RenterFormData {
   notes_ar: string;
   profile_picture: string; // base64 data URL
   profile_picture_mime_type: string;
+  documents?: RenterDocument[];
   username?: string; // For creating tenant user account
   password?: string; // For creating tenant user account
 }
@@ -512,7 +549,7 @@ export interface LeaseFormData {
   lease_start_date: string;
   lease_end_date: string;
   payment_day: number | '';
-  status: 'active' | 'expired' | 'terminated';
+  status: 'active' | 'expired' | 'terminated' | 'cancelled' | 'renewed';
   status_ar: string;
   notes: string;
   notes_ar: string;
@@ -543,6 +580,8 @@ export const LEASE_STATUS = [
   { value: 'active', label: 'Active', label_ar: 'نشط' },
   { value: 'expired', label: 'Expired', label_ar: 'منتهي' },
   { value: 'terminated', label: 'Terminated', label_ar: 'مفسوخ' },
+  { value: 'cancelled', label: 'Cancelled', label_ar: 'عقد مفسوخ' },
+  { value: 'renewed', label: 'Renewed', label_ar: 'عقد مُجدد' },
 ] as const;
 
 // User and Collector types
@@ -572,6 +611,8 @@ export interface Collector {
   total_collections_amount?: number;
   total_collections_count?: number;
   total_expected_collection?: number;
+  documents?: RenterDocument[];
+  national_id?: string;
   created_at: string;
   updated_at: string;
 }
@@ -580,6 +621,7 @@ export interface OwnerBuilding {
   building: Building;
   owner_area_sqm: number;
   share_percentage: number;
+  is_visible: boolean;
 }
 
 export interface Owner {
@@ -587,6 +629,7 @@ export interface Owner {
   name?: string;
   phone?: string;
   username?: string;
+  national_id?: string;
   role: 'owner';
   status: 'active' | 'inactive';
   buildings?: Building[];
@@ -596,6 +639,7 @@ export interface Owner {
   total_collections_share?: number;
   total_expenses_share?: number;
   net_amount?: number;
+  documents?: { name: string; data: string; mime_type: string }[];
   created_at: string;
   updated_at: string;
 }
@@ -629,6 +673,8 @@ export interface CreateCollectorRequest {
   username: string;
   password: string;
   building_ids?: string[];
+  documents?: RenterDocument[];
+  national_id?: string;
 }
 
 export interface UpdateCollectorRequest {

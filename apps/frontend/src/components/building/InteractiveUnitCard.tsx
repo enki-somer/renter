@@ -1,22 +1,22 @@
-'use client';
+ 'use client';
 
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { 
-  Home, 
-  User, 
-  Phone, 
+import {
+  Home,
+  User,
+  Phone,
   DollarSign,
   CheckCircle,
   AlertCircle,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  RefreshCw,
+  Unlock,
 } from 'lucide-react';
-import { Unit, Renter, Lease } from '../../types';
-import { renterApi } from '../../lib/api';
-import { Card } from '../ui/card';
-import { Button } from '../ui/button';
+import { Unit } from '../../types';
+import { renterApi, leaseApi } from '../../lib/api';
 
 interface InteractiveUnitCardProps {
   unit: Unit;
@@ -28,201 +28,297 @@ interface InteractiveUnitCardProps {
   onRenterDetails?: (renter: any) => void;
   onAddRenter?: (unit: Unit) => void;
   onDeleteUnit?: (unit: Unit) => void;
+  onVacateUnit?: (unit: Unit, lease: any, renter: any) => void;
+  onRenewLease?: (unit: Unit, lease: any, renter: any) => void;
 }
 
-export default function InteractiveUnitCard({ 
-  unit, 
-  occupiedUnits, 
-  onViewDetails, 
-  onEditUnit, 
+export default function InteractiveUnitCard({
+  unit,
+  occupiedUnits,
+  onViewDetails,
+  onEditUnit,
   onMoreActions,
   onManageLease,
   onRenterDetails,
   onAddRenter,
-  onDeleteUnit
+  onDeleteUnit,
+  onVacateUnit,
+  onRenewLease,
 }: InteractiveUnitCardProps) {
-  // Find active lease for this unit
-  // Handle multiple possible field names for unit identification
-  const activeLease = occupiedUnits.find(lease => 
-    lease.unit_id === unit.id || 
-    lease.id === unit.id ||
-    lease.unit_number === unit.unit_number
+  const activeLease = occupiedUnits.find(
+    l => l.unit_id === unit.id || l.id === unit.id || l.unit_number === unit.unit_number
   );
   const isOccupied = !!activeLease;
 
-  // Get renter info if unit is occupied
   const { data: renter } = useQuery({
     queryKey: ['renters', activeLease?.renter_id],
     queryFn: () => renterApi.getById(activeLease!.renter_id),
     enabled: !!activeLease?.renter_id,
   });
 
-  const getStatusColor = () => {
-    if (isOccupied) {
-      return 'border-green-500/50 bg-green-50 hover:bg-green-100';
-    }
-    return 'border-gray-300 bg-gray-50 hover:bg-gray-100';
-  };
+  // When vacant, check if the unit has a recent expired/terminated lease
+  const { data: unitLeases } = useQuery({
+    queryKey: ['unit-leases', unit.id],
+    queryFn: () => leaseApi.getByUnitId(unit.id),
+    enabled: !isOccupied,
+    staleTime: 30000,
+  });
+  const lastExpiredLease = !isOccupied
+    ? unitLeases?.find(l => l.status === 'expired' || l.status === 'terminated')
+    : undefined;
 
-  const getStatusIcon = () => {
-    if (isOccupied) {
-      return <CheckCircle className="w-5 h-5 text-green-500" />;
-    }
-    return <AlertCircle className="w-5 h-5 text-gray-400" />;
-  };
-
-  const getStatusText = () => {
-    if (isOccupied) {
-      return 'مؤجرة';
-    }
-    return 'فارغة';
-  };
-
-  const getStatusBadgeColor = () => {
-    if (isOccupied) {
-      return 'bg-green-100 text-green-800';
-    }
-    return 'bg-gray-100 text-gray-800';
-  };
+  const { data: expiredRenter } = useQuery({
+    queryKey: ['renters', lastExpiredLease?.renter_id],
+    queryFn: () => renterApi.getById(lastExpiredLease!.renter_id),
+    enabled: !!lastExpiredLease?.renter_id,
+  });
 
   return (
-    <Card 
-      className={`p-4 transition-all duration-200 hover:shadow-lg hover:-translate-y-1 ${getStatusColor()}`}
+    <div
+      className="flex flex-col rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5"
+      style={{
+        background: isOccupied
+          ? 'rgba(16,185,129,0.07)'
+          : lastExpiredLease
+          ? 'rgba(251,191,36,0.05)'
+          : 'rgba(255,255,255,0.04)',
+        border: isOccupied
+          ? '1px solid rgba(52,211,153,0.2)'
+          : lastExpiredLease
+          ? '1px solid rgba(251,191,36,0.2)'
+          : '1px solid rgba(255,255,255,0.08)',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+      }}
     >
-        {/* Unit Header */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Home className="w-4 h-4 text-gray-600" />
-            <span className="font-semibold text-gray-900">
+      {/* Card Header */}
+      <div className="px-4 pt-4 pb-3">
+        <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <Home className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'rgba(232,220,200,0.4)' }} />
+            <span
+              className="text-sm font-semibold truncate"
+              style={{ color: '#e8dcc8' }}
+            >
               {unit.unit_display_name || `وحدة ${unit.unit_number}`}
             </span>
-            {getStatusIcon()}
           </div>
-          
-          <div className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeColor()}`}>
-            {getStatusText()}
-          </div>
-        </div>
-
-        {/* Unit Details */}
-        <div className="space-y-2 text-sm text-gray-600 mb-4">
-          <div className="flex items-center justify-between">
-            <span>النوع:</span>
-            <span className="font-medium">{unit.unit_type_ar}</span>
-          </div>
-          
-          {unit.area_sqm && (
-            <div className="flex items-center justify-between">
-              <span>المساحة:</span>
-              <span className="font-medium">{unit.area_sqm} م²</span>
-            </div>
-          )}
-          
-          {unit.bedrooms && (
-            <div className="flex items-center justify-between">
-              <span>غرف النوم:</span>
-              <span className="font-medium">{unit.bedrooms}</span>
-            </div>
-          )}
-          
-          {unit.bathrooms && (
-            <div className="flex items-center justify-between">
-              <span>الحمامات:</span>
-              <span className="font-medium">{unit.bathrooms}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Occupancy Info */}
-        {isOccupied && renter && activeLease ? (
-          <div className="pt-3 border-t border-gray-200">
-            <div className="flex items-center gap-2 mb-2">
-              <User className="w-4 h-4 text-green-600" />
-              <span className="text-sm font-medium text-gray-900">{renter.name}</span>
-            </div>
-            
-            <div className="space-y-1 text-xs text-gray-600">
-              {renter.phone && (
-                <div className="flex items-center gap-1">
-                  <Phone className="w-3 h-3" />
-                  <span dir="ltr">{renter.phone}</span>
-                </div>
+          {/* Status badge */}
+          <div className="flex-shrink-0 flex items-center gap-1">
+            <span
+              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium"
+              style={
+                isOccupied
+                  ? { background: 'rgba(52,211,153,0.15)', color: '#34d399' }
+                  : lastExpiredLease
+                  ? { background: 'rgba(251,191,36,0.12)', color: '#fbbf24' }
+                  : { background: 'rgba(255,255,255,0.07)', color: 'rgba(232,220,200,0.45)' }
+              }
+            >
+              {isOccupied ? (
+                <CheckCircle className="w-3 h-3" />
+              ) : (
+                <AlertCircle className="w-3 h-3" />
               )}
-              
-              <div className="flex items-center gap-1">
-                <DollarSign className="w-3 h-3" />
-                <span>
-                  {new Intl.NumberFormat('en-US', {
-                    style: 'currency',
-                    currency: 'IQD',
-                  }).format(activeLease.rent_amount)} {activeLease.rent_type_ar}
+              {isOccupied ? 'مؤجرة' : lastExpiredLease ? 'منتهي العقد' : 'فارغة'}
+            </span>
+            {activeLease?.status === 'renewed' && (
+              <span
+                className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium"
+                style={{ background: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}
+              >
+                عقد مُجدد
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Unit meta */}
+        <div className="flex items-center gap-3 text-xs" style={{ color: 'rgba(232,220,200,0.4)' }}>
+          <span>{unit.unit_type_ar}</span>
+          {unit.area_sqm && <span>· {unit.area_sqm} م²</span>}
+          {unit.bedrooms && <span>· {unit.bedrooms} غرف</span>}
+        </div>
+      </div>
+
+      {/* Tenant / Vacant info */}
+      <div
+        className="px-4 py-3 flex-1"
+        style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}
+      >
+        {isOccupied && renter && activeLease ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <User className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#34d399' }} />
+              <span className="text-sm font-medium truncate" style={{ color: '#e8dcc8' }}>
+                {(renter as { name_ar?: string }).name_ar || renter.name}
+              </span>
+            </div>
+            {renter.phone && (
+              <div className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'rgba(232,220,200,0.3)' }} />
+                <span className="text-xs" style={{ color: 'rgba(232,220,200,0.5)' }} dir="ltr">
+                  {renter.phone}
                 </span>
               </div>
+            )}
+            <div className="flex items-center gap-2">
+              <DollarSign className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#fbbf24' }} />
+              <span className="text-xs" style={{ color: 'rgba(251,191,36,0.8)' }}>
+                {new Intl.NumberFormat('ar-IQ', {
+                  style: 'currency',
+                  currency: 'IQD',
+                  maximumFractionDigits: 0,
+                }).format(activeLease.rent_amount)}{' '}
+                {activeLease.rent_type_ar}
+              </span>
+            </div>
+          </div>
+        ) : lastExpiredLease && expiredRenter ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <User className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#fbbf24' }} />
+              <span className="text-sm font-medium truncate" style={{ color: '#e8dcc8' }}>
+                {(expiredRenter as { name_ar?: string }).name_ar || expiredRenter.name}
+              </span>
+            </div>
+            {expiredRenter.phone && (
+              <div className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'rgba(232,220,200,0.3)' }} />
+                <span className="text-xs" style={{ color: 'rgba(232,220,200,0.5)' }} dir="ltr">
+                  {expiredRenter.phone}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#fbbf24' }} />
+              <span className="text-xs" style={{ color: 'rgba(251,191,36,0.7)' }}>
+                {lastExpiredLease.status_ar || 'منتهي العقد'}
+              </span>
             </div>
           </div>
         ) : (
-          <div className="pt-3 border-t border-gray-200">
-            <div className="flex items-center gap-2 mb-3">
-              <AlertCircle className="w-4 h-4 text-gray-400" />
-              <span className="text-sm text-gray-600">وحدة متاحة للإيجار</span>
-            </div>
-            
-            {/* Unit Status Info */}
-            <div className="text-center">
-              <p className="text-sm text-gray-500">
-                الوحدة متاحة للإيجار
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-3.5 h-3.5" style={{ color: 'rgba(232,220,200,0.25)' }} />
+            <span className="text-xs" style={{ color: 'rgba(232,220,200,0.35)' }}>
+              متاحة للإيجار
+            </span>
           </div>
         )}
+      </div>
 
-        {/* Quick Actions */}
-        <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-200">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              console.log('View unit details clicked:', unit);
-              onViewDetails?.(unit);
-            }}
-            className="flex items-center gap-1 text-xs"
-          >
-            <Eye className="w-3 h-3" />
-            عرض
-          </Button>
-          
-          <Button
-            size="sm"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              console.log('Edit unit clicked:', unit);
-              onEditUnit?.(unit);
-            }}
-            className="flex items-center gap-1 text-xs bg-primary text-white hover:bg-primary/90"
-          >
-            <Edit className="w-3 h-3" />
-            تعديل
-          </Button>
-          
-          {onDeleteUnit && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
+      {/* Actions */}
+      <div
+        className="px-4 py-3 flex items-center gap-2"
+        style={{ borderTop: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.1)' }}
+      >
+        {lastExpiredLease && expiredRenter ? (
+          // Expired-lease unit: show فسح and تجديد
+          <>
+            <button
+              onClick={e => {
                 e.preventDefault();
                 e.stopPropagation();
-                onDeleteUnit(unit);
+                onVacateUnit?.(unit, lastExpiredLease, expiredRenter);
               }}
-              className="p-1 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="حذف الوحدة"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(239,68,68,0.12)',
+                border: '1px solid rgba(239,68,68,0.25)',
+                color: '#f87171',
+              }}
             >
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          )}
-        </div>
-      </Card>
+              <Unlock className="w-3 h-3" />
+              فسح
+            </button>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onRenewLease?.(unit, lastExpiredLease, expiredRenter);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(52,211,153,0.12)',
+                border: '1px solid rgba(52,211,153,0.25)',
+                color: '#34d399',
+              }}
+            >
+              <RefreshCw className="w-3 h-3" />
+              تجديد
+            </button>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEditUnit?.(unit);
+              }}
+              className="mr-auto flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(109,22,37,0.35)',
+                border: '1px solid rgba(109,22,37,0.5)',
+                color: '#e8dcc8',
+              }}
+            >
+              <Edit className="w-3 h-3" />
+              تعديل
+            </button>
+          </>
+        ) : (
+          // Normal: view / edit / delete
+          <>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onViewDetails?.(unit);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                color: 'rgba(232,220,200,0.7)',
+              }}
+            >
+              <Eye className="w-3 h-3" />
+              عرض
+            </button>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEditUnit?.(unit);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(109,22,37,0.35)',
+                border: '1px solid rgba(109,22,37,0.5)',
+                color: '#e8dcc8',
+              }}
+            >
+              <Edit className="w-3 h-3" />
+              تعديل
+            </button>
+            {onDeleteUnit && (
+              <button
+                onClick={e => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onDeleteUnit(unit);
+                }}
+                className="mr-auto flex items-center justify-center w-7 h-7 rounded-lg transition-all"
+                style={{
+                  background: 'rgba(239,68,68,0.1)',
+                  border: '1px solid rgba(239,68,68,0.2)',
+                  color: '#f87171',
+                }}
+                title="حذف الوحدة"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 }

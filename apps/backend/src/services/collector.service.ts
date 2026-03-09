@@ -40,11 +40,11 @@ export class CollectorService {
       // Hash password
       const passwordHash = await bcrypt.hash(data.password, 10);
 
-      // Create user with collector role
+      // Create user with collector role (documents stored in users.documents)
       const createUserQuery = `
-        INSERT INTO users (email_or_phone, password_hash, role, status, name, phone)
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id, email_or_phone, role, status, name, phone, created_at, updated_at
+        INSERT INTO users (email_or_phone, password_hash, role, status, name, phone, documents, national_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING id, email_or_phone, role, status, name, phone, documents, national_id, created_at, updated_at
       `;
       
       const userResult = await client.query<User>(createUserQuery, [
@@ -54,6 +54,8 @@ export class CollectorService {
         'active',
         data.name,
         data.phone || null,
+        data.documents ? JSON.stringify(data.documents) : '[]',
+        data.national_id || null,
       ]);
 
       const user = userResult.rows[0];
@@ -439,6 +441,8 @@ export class CollectorService {
           u.status,
           u.name,
           u.phone,
+          u.documents,
+          u.national_id,
           u.created_at,
           u.updated_at,
           COALESCE(
@@ -458,7 +462,7 @@ export class CollectorService {
         FROM users u
         LEFT JOIN payment_transactions pt ON pt.collector_id = u.id
         WHERE u.role = 'collector'
-        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.created_at, u.updated_at
+        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.documents, u.national_id, u.created_at, u.updated_at
         ORDER BY u.name ASC
       `;
       params = [targetMonth, targetYear];
@@ -472,6 +476,8 @@ export class CollectorService {
           u.status,
           u.name,
           u.phone,
+          u.documents,
+          u.national_id,
           u.created_at,
           u.updated_at,
           0 as total_collections_amount,
@@ -542,6 +548,8 @@ export class CollectorService {
           u.status,
           u.name,
           u.phone,
+          u.documents,
+          u.national_id,
           u.created_at,
           u.updated_at,
           COALESCE(
@@ -561,7 +569,7 @@ export class CollectorService {
         FROM users u
         LEFT JOIN payment_transactions pt ON pt.collector_id = u.id
         WHERE u.id = $1 AND u.role = 'collector'
-        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.created_at, u.updated_at
+        GROUP BY u.id, u.email_or_phone, u.role, u.status, u.name, u.phone, u.documents, u.national_id, u.created_at, u.updated_at
       `;
       params = [id, targetMonth, targetYear];
     } else {
@@ -574,6 +582,8 @@ export class CollectorService {
           u.status,
           u.name,
           u.phone,
+          u.documents,
+          u.national_id,
           u.created_at,
           u.updated_at,
           0 as total_collections_amount,
