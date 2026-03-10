@@ -1212,5 +1212,82 @@ export class CollectorController {
       res.status(500).json(response);
     }
   }
+
+  static async getCollectorsWithSalary(req: Request, res: Response) {
+    try {
+      const { building_id } = req.query;
+      const data = await CollectorService.getCollectorsWithSalary(building_id as string | undefined);
+      res.json({ success: true, data, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
+
+  static async setCollectorBuildingSalary(req: Request, res: Response) {
+    try {
+      const { id, buildingId } = req.params;
+      const { monthly_salary } = req.body;
+      const salary = monthly_salary === 0 ? null : monthly_salary;
+      await CollectorService.setCollectorBuildingSalary(id, buildingId, salary);
+      res.json({ success: true, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
+
+  static async payCollectorSalary(req: Request, res: Response) {
+    try {
+      const adminId = (req as any).user?.id;
+      const { id, buildingId } = req.params;
+      const { year, month, notes } = req.body;
+      const payment = await CollectorService.payCollectorSalary(id, buildingId, year, month, adminId, notes);
+      res.status(201).json({ success: true, data: payment, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      if (error.code === '23505' || error.message?.includes('duplicate key')) {
+        return res.status(409).json({ success: false, error: 'Salary for this month is already paid', timestamp: new Date().toISOString() });
+      }
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
+
+  static async payBatchCollectorSalaries(req: Request, res: Response) {
+    try {
+      const adminId = (req as any).user?.id;
+      const { id } = req.params;
+      const { year, month, notes } = req.body;
+      const result = await CollectorService.payAllBuildingCollectorSalaries(id, year, month, adminId, notes);
+      res.status(201).json({ success: true, data: result, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
+
+  static async payBatchAllCollectorSalaries(req: Request, res: Response) {
+    try {
+      const adminId = (req as any).user?.id;
+      const { year, month, notes, exclude_collector_ids } = req.body;
+      const result = await CollectorService.payBatchAllCollectors(
+        year,
+        month,
+        Array.isArray(exclude_collector_ids) ? exclude_collector_ids : [],
+        adminId,
+        notes
+      );
+      res.status(201).json({ success: true, data: result, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
+
+  static async getCollectorSalaryPayments(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+      const { building_id } = req.query;
+      const payments = await CollectorService.getCollectorSalaryPayments(id, building_id as string | undefined);
+      res.json({ success: true, data: payments, timestamp: new Date().toISOString() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message, timestamp: new Date().toISOString() });
+    }
+  }
 }
 

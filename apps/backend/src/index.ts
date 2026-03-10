@@ -29,6 +29,7 @@ import tenantRoutes from './routes/tenant.routes';
 import complaintRoutes from './routes/complaint.routes';
 import utilityBillRoutes from './routes/utility-bill.routes';
 import contractRoutes from './routes/contract.routes';
+import employeeRoutes from './routes/employee.routes';
 import { RentReminderService } from './services/rent-reminder.service';
 import { LeaseExpirationService } from './services/lease-expiration.service';
 import { RenterService } from './services/renter.service';
@@ -464,6 +465,7 @@ app.use('/api/tenant', tenantRoutes);
 app.use('/api', complaintRoutes);
 app.use('/api', utilityBillRoutes);
 app.use('/api', contractRoutes);
+app.use('/api', employeeRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (req, res) => {

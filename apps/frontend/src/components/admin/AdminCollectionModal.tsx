@@ -17,6 +17,8 @@ interface AdminCollectionModalProps {
   onClose: () => void;
   onSuccess: () => void;
   isInsuranceCollection?: boolean;
+  initialMonth?: number;
+  initialYear?: number;
 }
 
 export default function AdminCollectionModal({
@@ -27,10 +29,12 @@ export default function AdminCollectionModal({
   onClose,
   onSuccess,
   isInsuranceCollection = false,
+  initialMonth,
+  initialYear,
 }: AdminCollectionModalProps) {
   const now = new Date();
-  const [startMonth, setStartMonth] = useState<number>(now.getMonth() + 1);
-  const [startYear, setStartYear] = useState<number>(now.getFullYear());
+  const [startMonth, setStartMonth] = useState<number>(initialMonth ?? now.getMonth() + 1);
+  const [startYear, setStartYear] = useState<number>(initialYear ?? now.getFullYear());
   
   // Calculate rent amount and services_fee
   // Use parseFloat to ensure proper numeric conversion (handles both string and number types)

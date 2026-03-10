@@ -154,7 +154,7 @@ export function DocCard({
 }) {
   const isImage = doc.mime_type.startsWith('image/');
   return (
-    <div className="flex flex-col rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm hover:shadow-md hover:border-blue-300 transition-all group">
+    <div className="flex flex-col min-w-[120px] rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm hover:shadow-md hover:border-blue-300 transition-all group">
       <div
         className={`h-20 flex items-center justify-center overflow-hidden bg-slate-50 relative ${isImage ? 'cursor-zoom-in' : ''}`}
         onClick={() => isImage && onViewImage(imageIndex)}
@@ -270,7 +270,7 @@ export default function RenterDocumentsView({
           <p className="text-xs font-medium">لا توجد مستندات مرفقة</p>
         </div>
       ) : (
-        <div className="grid grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5">
           {docsWithIdx.map(({ d, imgIdx }, i) => (
             <DocCard
               key={i}

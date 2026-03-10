@@ -297,6 +297,45 @@ export class FCMService {
   }
 
   /**
+   * Send notification to building owners with per-owner share (for salary/expense notifications)
+   */
+  static async sendNotificationToOwnersWithShare(
+    buildingId: string,
+    amount: number,
+    buildPayload: (ownerShare: number, sharePct: number) => NotificationPayload
+  ): Promise<void> {
+    try {
+      const query = `
+        SELECT u.id, bo.owner_area_sqm, b.total_area_sqm
+        FROM building_owners bo
+        INNER JOIN users u ON u.id = bo.owner_id
+        INNER JOIN buildings b ON b.id = bo.building_id
+        WHERE bo.building_id = $1 AND u.status = 'active' AND bo.owner_area_sqm IS NOT NULL
+      `;
+      const result = await DatabaseService.query<{ id: string; owner_area_sqm: string; total_area_sqm: string }>(query, [buildingId]);
+
+      if (result.rows.length === 0) {
+        console.log(`No owners found for building ${buildingId}`);
+        return;
+      }
+
+      const totalArea = parseFloat(result.rows[0].total_area_sqm || '0');
+      const promises = result.rows.map((row) => {
+        const ownerArea = parseFloat(row.owner_area_sqm || '0');
+        const sharePct = totalArea > 0 ? (ownerArea / totalArea) * 100 : 0;
+        const ownerShare = parseFloat(((amount * sharePct) / 100).toFixed(2));
+        const payload = buildPayload(ownerShare, sharePct);
+        return this.sendNotificationToUser(row.id, payload);
+      });
+
+      await Promise.all(promises);
+      console.log(`✅ Sent salary notification to building owners (${result.rows.length} users)`);
+    } catch (error) {
+      console.error('Error sending notification to building owners with share:', error);
+    }
+  }
+
+  /**
    * Send notification to building owners
    */
   static async sendNotificationToOwners(

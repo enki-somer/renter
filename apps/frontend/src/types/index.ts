@@ -683,6 +683,8 @@ export interface UpdateCollectorRequest {
   username?: string;
   password?: string;
   status?: 'active' | 'inactive';
+  national_id?: string;
+  documents?: RenterDocument[];
 }
 
 export interface AssignBuildingsRequest {
@@ -893,6 +895,7 @@ export interface UnitInsurance {
   deposit_date?: string;
   return_date?: string;
   deposit_receipt_id?: string;
+  return_receipt_id?: string;
   notes?: string;
   notes_ar?: string;
   created_at: string;
@@ -931,6 +934,12 @@ export interface UnitInsuranceWithDetails extends UnitInsurance {
     amount: number;
     issued_date: string;
   };
+  return_receipt?: {
+    id: string;
+    receipt_number: string;
+    amount: number;
+    issued_date: string;
+  };
 }
 
 export interface InsuranceSummary {
@@ -963,4 +972,80 @@ export interface DepositBuildingInsurancesRequest {
 export interface ReturnToTenantRequest {
   notes?: string;
   notes_ar?: string;
+}
+
+// Collector salary types
+export interface CollectorSalaryPayment {
+  id: string;
+  collector_id: string;
+  building_id: string;
+  amount: number;
+  payment_year: number;
+  payment_month: number;
+  paid_by?: string;
+  paid_at: string;
+  notes?: string;
+  created_at: string;
+  collector_name?: string;
+  building_name_ar?: string;
+}
+
+export interface CollectorWithSalary {
+  id: string;
+  collector_name?: string;
+  building_id: string;
+  building_name_ar: string;
+  monthly_salary: number;
+  salary_payments?: CollectorSalaryPayment[];
+}
+
+// Employee types
+export type EmployeeRole = 'cleaning' | 'security' | 'maintenance' | 'guard' | 'other';
+
+export interface Employee {
+  id: string;
+  name: string;
+  name_ar?: string;
+  national_id?: string;
+  phone?: string;
+  documents?: Array<{ name: string; data: string; mime_type: string }>;
+  role: EmployeeRole;
+  role_ar?: string;
+  deleted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BuildingEmployeeAssignment {
+  id: string;
+  employee_id: string;
+  building_id: string;
+  monthly_salary: number;
+  is_active: boolean;
+  start_date?: string;
+  created_at: string;
+  updated_at: string;
+  building?: { id: string; name_ar: string };
+}
+
+export interface EmployeeSalaryPayment {
+  id: string;
+  employee_id: string;
+  building_id: string;
+  assignment_id: string;
+  amount: number;
+  payment_year: number;
+  payment_month: number;
+  paid_by?: string;
+  paid_at: string;
+  notes?: string;
+  created_at: string;
+  employee_name?: string;
+  building_name_ar?: string;
+}
+
+export interface EmployeeWithAssignments extends Employee {
+  assignments?: Array<BuildingEmployeeAssignment & {
+    salary_payments?: EmployeeSalaryPayment[];
+  }>;
 }

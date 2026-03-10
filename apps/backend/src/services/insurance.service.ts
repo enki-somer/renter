@@ -82,7 +82,11 @@ export class InsuranceService {
         rec.id as receipt_id,
         rec.receipt_number,
         rec.amount as receipt_amount,
-        rec.issued_date as receipt_issued_date
+        rec.issued_date as receipt_issued_date,
+        rec_return.id as return_rec_id,
+        rec_return.receipt_number as return_rec_number,
+        rec_return.amount as return_rec_amount,
+        rec_return.issued_date as return_rec_issued_date
       FROM unit_insurances ui
       INNER JOIN units u ON u.id = ui.unit_id
       INNER JOIN buildings b ON b.id = ui.building_id
@@ -90,6 +94,7 @@ export class InsuranceService {
       LEFT JOIN renters r ON r.id = l.renter_id
       LEFT JOIN users o ON o.id = ui.deposited_to_owner_id
       LEFT JOIN receipts rec ON rec.id = ui.deposit_receipt_id
+      LEFT JOIN receipts rec_return ON rec_return.id = ui.return_receipt_id
       WHERE 1=1
     `;
 
@@ -139,6 +144,10 @@ export class InsuranceService {
       receipt_number?: string;
       receipt_amount?: number;
       receipt_issued_date?: Date;
+      return_rec_id?: string;
+      return_rec_number?: string;
+      return_rec_amount?: number;
+      return_rec_issued_date?: Date;
     }>(query, params);
 
     return result.rows.map(row => ({
@@ -153,6 +162,7 @@ export class InsuranceService {
       deposit_date: row.deposit_date || undefined,
       return_date: row.return_date || undefined,
       deposit_receipt_id: row.deposit_receipt_id || undefined,
+      return_receipt_id: row.return_receipt_id || undefined,
       notes: row.notes || undefined,
       notes_ar: row.notes_ar || undefined,
       created_at: row.created_at,
@@ -187,6 +197,12 @@ export class InsuranceService {
         receipt_number: row.receipt_number || '',
         amount: parseFloat((row.receipt_amount || 0).toString()),
         issued_date: row.receipt_issued_date || new Date(),
+      } : undefined,
+      return_receipt: row.return_rec_id ? {
+        id: row.return_rec_id,
+        receipt_number: row.return_rec_number || '',
+        amount: parseFloat((row.return_rec_amount || 0).toString()),
+        issued_date: row.return_rec_issued_date || new Date(),
       } : undefined,
     } as UnitInsuranceWithDetails));
   }
@@ -285,6 +301,10 @@ export class InsuranceService {
 
       if (insurance.insurance_status !== 'held') {
         throw new Error('Insurance is not in held status');
+      }
+
+      if (insurance.payment_status !== 'paid') {
+        throw new Error('Insurance must be paid before deposit');
       }
 
       // Verify owner exists and is an owner role
@@ -473,11 +493,11 @@ export class InsuranceService {
     try {
       await client.query('BEGIN');
 
-      // Get all held insurances for the building
+      // Get all held and paid insurances for the building
       const insurancesQuery = `
         SELECT id, insurance_amount
         FROM unit_insurances
-        WHERE building_id = $1 AND insurance_status = 'held'
+        WHERE building_id = $1 AND insurance_status = 'held' AND payment_status = 'paid'
       `;
       const insurancesResult = await client.query<{ id: string; insurance_amount: number }>(
         insurancesQuery,
@@ -646,12 +666,34 @@ export class InsuranceService {
     try {
       await client.query('BEGIN');
 
-      // Get insurance record
+      // Get insurance record with unit, building, renter details for receipt
       const insuranceQuery = `
-        SELECT * FROM unit_insurances WHERE id = $1
+        SELECT 
+          ui.*,
+          b.name_ar as building_name_ar,
+          u.unit_number,
+          u.unit_display_name,
+          r.name as renter_name
+        FROM unit_insurances ui
+        INNER JOIN units u ON u.id = ui.unit_id
+        INNER JOIN buildings b ON b.id = ui.building_id
+        INNER JOIN leases l ON l.id = ui.lease_id
+        LEFT JOIN renters r ON r.id = l.renter_id
+        WHERE ui.id = $1
       `;
-      const insuranceResult = await client.query<UnitInsurance>(insuranceQuery, [insuranceId]);
-      
+      const insuranceResult = await client.query<{
+        id: string;
+        unit_id: string;
+        building_id: string;
+        insurance_amount: number;
+        insurance_status: string;
+        payment_status: string;
+        building_name_ar: string;
+        unit_number: string;
+        unit_display_name?: string;
+        renter_name?: string;
+      }>(insuranceQuery, [insuranceId]);
+
       if (insuranceResult.rows.length === 0) {
         throw new Error('Insurance not found');
       }
@@ -662,19 +704,43 @@ export class InsuranceService {
         throw new Error('Insurance already returned to tenant');
       }
 
+      if (insurance.payment_status !== 'paid') {
+        throw new Error('Insurance must be paid before return');
+      }
+
+      // Create return receipt
+      const receiptNumber = await PaymentService.generateReceiptNumber();
+      const receiptData = {
+        type: 'insurance_return',
+        building_name_ar: insurance.building_name_ar,
+        unit_number: insurance.unit_number,
+        unit_display_name: insurance.unit_display_name,
+        renter_name: insurance.renter_name,
+        insurance_amount: insurance.insurance_amount,
+        return_date: new Date().toISOString(),
+        notes: request.notes,
+        notes_ar: request.notes_ar,
+      };
+      const receiptResult = await client.query<{ id: string }>(
+        `INSERT INTO receipts (payment_id, receipt_number, receipt_type, amount, receipt_data) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [null, receiptNumber, 'insurance_return', insurance.insurance_amount, JSON.stringify(receiptData)]
+      );
+      const returnReceiptId = receiptResult.rows[0].id;
+
       // Update insurance record
       const updateQuery = `
         UPDATE unit_insurances
         SET 
           insurance_status = 'returned_to_tenant',
           return_date = CURRENT_TIMESTAMP,
-          notes = CASE WHEN $1::TEXT IS NOT NULL THEN $1::TEXT ELSE notes END,
-          notes_ar = CASE WHEN $2::TEXT IS NOT NULL THEN $2::TEXT ELSE notes_ar END,
+          return_receipt_id = $1,
+          notes = CASE WHEN $2::TEXT IS NOT NULL THEN $2::TEXT ELSE notes END,
+          notes_ar = CASE WHEN $3::TEXT IS NOT NULL THEN $3::TEXT ELSE notes_ar END,
           updated_at = CURRENT_TIMESTAMP
-        WHERE id = $3
+        WHERE id = $4
         RETURNING *
       `;
-      await client.query(updateQuery, [request.notes, request.notes_ar, insuranceId]);
+      await client.query(updateQuery, [returnReceiptId, request.notes, request.notes_ar, insuranceId]);
 
       await client.query('COMMIT');
 

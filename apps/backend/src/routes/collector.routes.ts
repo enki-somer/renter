@@ -144,6 +144,8 @@ router.put(
     body('password').optional().isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
     body('phone').optional().isMobilePhone('any').withMessage('Invalid phone number'),
     body('status').optional().isIn(['active', 'inactive']).withMessage('Status must be active or inactive'),
+    body('national_id').optional().isString().withMessage('national_id must be a string'),
+    body('documents').optional().isArray().withMessage('documents must be an array'),
   ],
   validateRequest,
   CollectorController.updateCollector
@@ -287,6 +289,86 @@ router.get(
   ],
   validateRequest,
   CollectorController.getCollectorBuildingStats
+);
+
+// ── Collector Salary Routes (admin only) ──────────────────────────────────────
+
+router.post(
+  '/admin/collectors/salary-payment/batch-all',
+  authenticate,
+  requireRole('admin'),
+  [
+    body('year').isInt({ min: 2000, max: 2100 }).withMessage('year must be valid'),
+    body('month').isInt({ min: 1, max: 12 }).withMessage('month must be 1-12'),
+    body('notes').optional().isString(),
+    body('exclude_collector_ids').optional().isArray(),
+    body('exclude_collector_ids.*').optional().isUUID(),
+  ],
+  validateRequest,
+  CollectorController.payBatchAllCollectorSalaries
+);
+
+router.get(
+  '/admin/collectors/with-salary',
+  authenticate,
+  requireRole('admin'),
+  [query('building_id').optional().isUUID()],
+  validateRequest,
+  CollectorController.getCollectorsWithSalary
+);
+
+router.put(
+  '/admin/collectors/:id/buildings/:buildingId/salary',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    param('buildingId').isUUID().withMessage('Invalid building ID'),
+    body('monthly_salary').isFloat({ min: 0 }).withMessage('monthly_salary must be >= 0'),
+  ],
+  validateRequest,
+  CollectorController.setCollectorBuildingSalary
+);
+
+router.get(
+  '/admin/collectors/:id/salary-payments',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    query('building_id').optional().isUUID(),
+  ],
+  validateRequest,
+  CollectorController.getCollectorSalaryPayments
+);
+
+router.post(
+  '/admin/collectors/:id/buildings/:buildingId/salary-payment',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid collector ID'),
+    param('buildingId').isUUID().withMessage('Invalid building ID'),
+    body('year').isInt({ min: 2000, max: 2100 }).withMessage('year must be valid'),
+    body('month').isInt({ min: 1, max: 12 }).withMessage('month must be 1-12'),
+    body('notes').optional().isString(),
+  ],
+  validateRequest,
+  CollectorController.payCollectorSalary
+);
+
+router.post(
+  '/admin/buildings/:id/collector-salary-payment/batch',
+  authenticate,
+  requireRole('admin'),
+  [
+    param('id').isUUID().withMessage('Invalid building ID'),
+    body('year').isInt({ min: 2000, max: 2100 }).withMessage('year must be valid'),
+    body('month').isInt({ min: 1, max: 12 }).withMessage('month must be 1-12'),
+    body('notes').optional().isString(),
+  ],
+  validateRequest,
+  CollectorController.payBatchCollectorSalaries
 );
 
 export default router;

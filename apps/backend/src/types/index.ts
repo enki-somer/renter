@@ -463,6 +463,8 @@ export interface UpdateCollectorRequest {
   username?: string;
   password?: string;
   status?: 'active' | 'inactive';
+  national_id?: string;
+  documents?: RenterDocument[];
 }
 
 export interface AssignBuildingsRequest {
@@ -580,6 +582,7 @@ export interface UnitInsurance {
   deposit_date?: Date;
   return_date?: Date;
   deposit_receipt_id?: string;
+  return_receipt_id?: string;
   notes?: string;
   notes_ar?: string;
   created_at: Date;
@@ -613,6 +616,12 @@ export interface UnitInsuranceWithDetails extends UnitInsurance {
     name?: string;
   };
   deposit_receipt?: {
+    id: string;
+    receipt_number: string;
+    amount: number;
+    issued_date: Date;
+  };
+  return_receipt?: {
     id: string;
     receipt_number: string;
     amount: number;
@@ -796,6 +805,107 @@ export interface OwnerAdvanceReceiptWithDetails extends OwnerAdvanceReceipt {
   };
   advance?: OwnerAdvance;
   settlement?: OwnerAdvanceSettlement;
+}
+
+// Collector salary types
+export interface CollectorSalaryPayment {
+  id: string;
+  collector_id: string;
+  building_id: string;
+  amount: number;
+  payment_year: number;
+  payment_month: number;
+  paid_by?: string;
+  paid_at: Date;
+  notes?: string;
+  created_at: Date;
+  collector_name?: string;
+  building_name_ar?: string;
+}
+
+// Employee types
+export type EmployeeRole = 'cleaning' | 'security' | 'maintenance' | 'guard' | 'other';
+
+export interface Employee {
+  id: string;
+  name: string;
+  name_ar?: string;
+  national_id?: string;
+  phone?: string;
+  documents?: RenterDocument[];
+  role: EmployeeRole;
+  role_ar?: string;
+  deleted_at?: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface BuildingEmployeeAssignment {
+  id: string;
+  employee_id: string;
+  building_id: string;
+  monthly_salary: number;
+  is_active: boolean;
+  start_date?: Date | string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface EmployeeSalaryPayment {
+  id: string;
+  employee_id: string;
+  building_id: string;
+  assignment_id: string;
+  amount: number;
+  payment_year: number;
+  payment_month: number;
+  paid_by?: string;
+  paid_at: Date;
+  notes?: string;
+  created_at: Date;
+}
+
+export interface EmployeeWithAssignments extends Employee {
+  assignments?: Array<BuildingEmployeeAssignment & {
+    building?: { id: string; name_ar: string };
+    salary_payments?: EmployeeSalaryPayment[];
+  }>;
+}
+
+export interface CreateEmployeeRequest {
+  name: string;
+  name_ar?: string;
+  national_id?: string;
+  phone?: string;
+  documents?: RenterDocument[];
+  role: EmployeeRole;
+  role_ar?: string;
+}
+
+export interface UpdateEmployeeRequest extends Partial<CreateEmployeeRequest> {}
+
+export interface AssignEmployeeToBuildingRequest {
+  building_id: string;
+  monthly_salary: number;
+  start_date?: string;
+}
+
+export interface UpdateEmployeeAssignmentRequest {
+  monthly_salary?: number;
+  is_active?: boolean;
+}
+
+export interface PayEmployeeSalaryRequest {
+  building_id: string;
+  year: number;
+  month: number;
+  notes?: string;
+}
+
+export interface PayBatchSalariesRequest {
+  year: number;
+  month: number;
+  notes?: string;
 }
 
 // Building Rules types

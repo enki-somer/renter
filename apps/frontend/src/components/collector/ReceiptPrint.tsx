@@ -2,6 +2,7 @@
 
 import { UnitWithRenter, PaymentReceipt } from '@/types';
 import { Card, CardContent } from '@/components/ui/card';
+import ReceiptWatermark from '@/components/receipt/ReceiptWatermark';
 import { Button } from '@/components/ui/button';
 import { X, Printer } from 'lucide-react';
 
@@ -146,7 +147,8 @@ export default function ReceiptPrint({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
-      <Card className="w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+      <Card className="relative w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+        <ReceiptWatermark />
         {/* Print Header - Hidden in print */}
         <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
           <h2 className="text-lg md:text-xl font-semibold">
@@ -173,7 +175,7 @@ export default function ReceiptPrint({
           </div>
         </div>
 
-        <CardContent className="p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
+        <CardContent className="relative z-10 p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
           {/* Receipt Header - Compact for thermal */}
           <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">

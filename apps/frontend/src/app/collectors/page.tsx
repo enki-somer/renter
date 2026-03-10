@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Plus, Users, LogOut } from 'lucide-react';
 import { collectorApi, buildingApi } from '../../lib/api';
@@ -23,7 +24,8 @@ import NotificationPanel from '../../components/fcm/NotificationPanel';
 
 type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
-export default function CollectorsPage() {
+function CollectorsPageContent() {
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const { logout, user } = useAuth();
@@ -47,6 +49,15 @@ export default function CollectorsPage() {
     queryKey: ['collectors', selectedMonth, selectedYear],
     queryFn: () => collectorApi.getAll(selectedMonth, selectedYear),
   });
+
+  // Sync selected collector from URL query param (?collector=id)
+  useEffect(() => {
+    const collectorId = searchParams.get('collector');
+    if (collectorId) {
+      setSelectedCollectorId(collectorId);
+      if (isMobile) setMobileView('details');
+    }
+  }, [searchParams, isMobile]);
 
   // Listen for navigation events from notifications
   useEffect(() => {
@@ -498,5 +509,13 @@ export default function CollectorsPage() {
         />
       </div>
     </AdminLayout>
+  );
+}
+
+export default function CollectorsPage() {
+  return (
+    <Suspense fallback={<FullPageLoading text="جاري تحميل المحصلين..." />}>
+      <CollectorsPageContent />
+    </Suspense>
   );
 }

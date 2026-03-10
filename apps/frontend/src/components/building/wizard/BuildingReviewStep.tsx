@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   UserCheck,
+  Briefcase,
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
@@ -44,7 +45,7 @@ export default function BuildingReviewStep({
     );
   };
 
-  const validation = validateStep(4);
+  const validation = validateStep(5);
   const totalUnits = state.floors.reduce((sum, floor) => sum + floor.units.length, 0);
   const unitTypes = state.floors.reduce((acc, floor) => {
     floor.units.forEach(unit => {
@@ -265,6 +266,46 @@ export default function BuildingReviewStep({
                 </div>
               );
             })}
+          </div>
+        </Card>
+      )}
+
+      {/* Employees Summary */}
+      {state.employees.length > 0 && (
+        <Card className="p-6">
+          <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Briefcase className="w-5 h-5 text-primary" />
+            الموظفون ({state.employees.length})
+          </h4>
+          <div className="space-y-3">
+            {state.employees.map((emp, index) => (
+              <div
+                key={index}
+                className="flex items-center justify-between p-3 rounded-lg border bg-gray-50 border-gray-200"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-blue-100">
+                    <Briefcase className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-sm">{emp.name}</p>
+                    <p className="text-xs text-gray-500">{emp.role_ar || emp.role}</p>
+                  </div>
+                </div>
+                <div className="text-left">
+                  <p className="text-sm font-bold text-green-600">{emp.monthly_salary.toLocaleString()}</p>
+                  <p className="text-xs text-gray-400">/ شهر</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <div className="flex items-center justify-between text-sm text-gray-600">
+              <span>إجمالي الرواتب الشهرية</span>
+              <span className="font-bold text-green-600">
+                {state.employees.reduce((s, e) => s + e.monthly_salary, 0).toLocaleString()} / شهر
+              </span>
+            </div>
           </div>
         </Card>
       )}

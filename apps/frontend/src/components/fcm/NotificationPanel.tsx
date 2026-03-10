@@ -168,6 +168,10 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'تحديث فاتورة', color: 'bg-indigo-500/90' };
       case 'bill_acknowledged':
         return { label: 'تأكيد فاتورة', color: 'bg-green-500/90' };
+      case 'salary_paid':
+        return { label: 'راتب', color: 'bg-emerald-500/90' };
+      case 'salary_batch_paid':
+        return { label: 'رواتب', color: 'bg-emerald-600/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -360,6 +364,12 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       parts.push('تم رفض المصروف');
     } else if (notification.type === 'lease_created') {
       parts.push('عقد جديد');
+    } else if (notification.type === 'salary_paid') {
+      return notification.body_ar || (data.employee_name || data.collector_name
+        ? `تم صرف راتب ${data.employee_name || data.collector_name} في "${data.building_name_ar || ''}" بقيمة ${data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : ''} دينار. حصتك: ${data.owner_share ? new Intl.NumberFormat('en-US').format(parseFloat(data.owner_share)) : ''} دينار`
+        : `تم صرف راتب بقيمة ${data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : ''} دينار. حصتك: ${data.owner_share ? new Intl.NumberFormat('en-US').format(parseFloat(data.owner_share)) : ''} دينار`);
+    } else if (notification.type === 'salary_batch_paid') {
+      return notification.body_ar || `تم صرف إجمالي رواتب بقيمة ${data.amount ? new Intl.NumberFormat('en-US').format(parseFloat(data.amount)) : ''} دينار. حصتك: ${data.owner_share ? new Intl.NumberFormat('en-US').format(parseFloat(data.owner_share)) : ''} دينار. راجع المدفوعات الفردية للتفاصيل.`;
     } else if (notification.type === 'advance_loan') {
       // Use backend formatted message directly (already properly formatted)
       return notification.body_ar;

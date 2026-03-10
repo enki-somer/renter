@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import ReceiptWatermark from '@/components/receipt/ReceiptWatermark';
 import { X, Printer } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -127,7 +128,8 @@ export default function DeductionReceipt({
         }
       `}</style>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
-        <Card className="w-full max-w-4xl bg-white receipt-print-a4 md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+        <Card className="relative w-full max-w-4xl bg-white receipt-print-a4 md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
+          <ReceiptWatermark />
           {/* Print Header - Hidden in print */}
           <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
             <h2 className="text-lg md:text-xl font-semibold">إيصال خصم سلفة</h2>
@@ -152,7 +154,7 @@ export default function DeductionReceipt({
             </div>
           </div>
 
-          <CardContent className="p-6 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
+          <CardContent className="relative z-10 p-6 md:p-8 receipt-content mobile-scroll flex-1 overflow-y-auto">
             {/* Receipt Header */}
             <div className="text-center mb-6 border-b-2 border-black pb-4 receipt-header">
               <h1 className="text-2xl md:text-3xl font-bold text-black mb-2">إيصال خصم سلفة</h1>

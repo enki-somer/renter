@@ -54,6 +54,7 @@ export interface WizardCollectorNew {
   password: string;
   national_id?: string;
   documents: OwnerDocument[];
+  monthly_salary?: number;
 }
 
 export interface WizardCollectorExisting {
@@ -61,6 +62,7 @@ export interface WizardCollectorExisting {
   collector_id: string;
   name?: string;
   username?: string;
+  monthly_salary?: number;
 }
 
 export type WizardCollector = WizardCollectorNew | WizardCollectorExisting;
@@ -78,12 +80,26 @@ export interface WizardBuilding {
   qit3a?: string;
 }
 
+export type EmployeeRole = 'cleaning' | 'security' | 'maintenance' | 'guard' | 'other';
+
+export interface WizardEmployee {
+  name: string;
+  name_ar?: string;
+  national_id?: string;
+  phone?: string;
+  documents: OwnerDocument[];
+  role: EmployeeRole;
+  role_ar?: string;
+  monthly_salary: number;
+}
+
 export interface WizardState {
   currentStep: number;
   building: WizardBuilding;
   floors: WizardFloor[];
   owners: WizardOwnerWithArea[];
   collectors: WizardCollector[];
+  employees: WizardEmployee[];
   errors: Record<string, string>;
   isLoading: boolean;
 }
@@ -141,4 +157,6 @@ export interface WizardStepProps {
   toggleOwnerVisibility: (index: number) => void;
   addWizardCollector: (collector: WizardCollector) => void;
   removeWizardCollector: (index: number) => void;
+  addWizardEmployee: (employee: WizardEmployee) => void;
+  removeWizardEmployee: (index: number) => void;
 }

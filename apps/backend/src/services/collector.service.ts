@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { DatabaseService } from './database.service';
+import { FCMService } from './fcm.service';
 import {
   Collector,
   User,
@@ -702,23 +703,26 @@ export class CollectorService {
     buildingIds: string[],
     client: any
   ): Promise<void> {
-    // Remove existing assignments for this collector
-    await client.query('DELETE FROM collector_buildings WHERE collector_id = $1', [collectorId]);
-
-    // Insert new assignments
+    // Remove assignments no longer in the list (preserves rows that remain)
     if (buildingIds.length > 0) {
-      const values = buildingIds.map((_, index) => 
+      const placeholders = buildingIds.map((_, i) => `$${i + 2}`).join(', ');
+      await client.query(
+        `DELETE FROM collector_buildings WHERE collector_id = $1 AND building_id NOT IN (${placeholders})`,
+        [collectorId, ...buildingIds]
+      );
+
+      // Upsert new assignments — DO NOTHING preserves existing monthly_salary
+      const values = buildingIds.map((_, index) =>
         `($1, $${index + 2})`
       ).join(', ');
-
-      const params = [collectorId, ...buildingIds];
-      const query = `
-        INSERT INTO collector_buildings (collector_id, building_id)
-        VALUES ${values}
-        ON CONFLICT (collector_id, building_id) DO NOTHING
-      `;
-
-      await client.query(query, params);
+      await client.query(
+        `INSERT INTO collector_buildings (collector_id, building_id)
+         VALUES ${values}
+         ON CONFLICT (collector_id, building_id) DO NOTHING`,
+        [collectorId, ...buildingIds]
+      );
+    } else {
+      await client.query('DELETE FROM collector_buildings WHERE collector_id = $1', [collectorId]);
     }
   }
 
@@ -732,6 +736,330 @@ export class CollectorService {
     `;
 
     await DatabaseService.query(query, [collectorId, buildingId]);
+  }
+
+  /**
+   * Set monthly salary for a collector's specific building assignment
+   */
+  static async setCollectorBuildingSalary(
+    collectorId: string,
+    buildingId: string,
+    salary: number | null
+  ): Promise<void> {
+    await DatabaseService.query(
+      `UPDATE collector_buildings SET monthly_salary = $1
+       WHERE collector_id = $2 AND building_id = $3`,
+      [salary, collectorId, buildingId]
+    );
+  }
+
+  /**
+   * Get collectors with salary assignments (optionally filtered by building)
+   */
+  static async getCollectorsWithSalary(buildingId?: string): Promise<any[]> {
+    const conditions = buildingId
+      ? `WHERE cb.building_id = $1 AND cb.monthly_salary IS NOT NULL`
+      : `WHERE cb.monthly_salary IS NOT NULL`;
+    const params = buildingId ? [buildingId] : [];
+
+    const result = await DatabaseService.query<any>(
+      `SELECT
+        u.id AS id,
+        u.name AS collector_name,
+        cb.building_id,
+        b.name_ar AS building_name_ar,
+        cb.monthly_salary,
+        COALESCE(
+          json_agg(
+            CASE WHEN csp.id IS NOT NULL THEN
+              json_build_object(
+                'id', csp.id,
+                'payment_year', csp.payment_year,
+                'payment_month', csp.payment_month,
+                'amount', csp.amount,
+                'paid_at', csp.paid_at,
+                'notes', csp.notes
+              )
+            ELSE NULL END
+          ) FILTER (WHERE csp.id IS NOT NULL),
+          '[]'
+        ) AS salary_payments
+       FROM collector_buildings cb
+       JOIN users u ON u.id = cb.collector_id
+       JOIN buildings b ON b.id = cb.building_id
+       LEFT JOIN collector_salary_payments csp
+         ON csp.collector_id = cb.collector_id AND csp.building_id = cb.building_id
+       ${conditions}
+       GROUP BY u.id, u.name, cb.building_id, b.name_ar, cb.monthly_salary
+       ORDER BY b.name_ar, u.name`,
+      params
+    );
+    return result.rows;
+  }
+
+  /**
+   * Pay a collector's salary for a specific building and month
+   */
+  static async payCollectorSalary(
+    collectorId: string,
+    buildingId: string,
+    year: number,
+    month: number,
+    paidByAdminId: string,
+    notes?: string,
+    options?: { skipOwnerNotification?: boolean }
+  ): Promise<any> {
+    const cbResult = await DatabaseService.query<{ monthly_salary: string }>(
+      `SELECT monthly_salary FROM collector_buildings
+       WHERE collector_id = $1 AND building_id = $2 AND monthly_salary IS NOT NULL`,
+      [collectorId, buildingId]
+    );
+
+    if (!cbResult.rows[0]) {
+      throw new Error('No salary assigned for this collector in the specified building');
+    }
+
+    const amount = parseFloat(cbResult.rows[0].monthly_salary);
+
+    const result = await DatabaseService.query(
+      `INSERT INTO collector_salary_payments
+         (collector_id, building_id, amount, payment_year, payment_month, paid_by, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [collectorId, buildingId, amount, year, month, paidByAdminId, notes || null]
+    );
+    const payment = result.rows[0];
+
+    const infoResult = await DatabaseService.query<{ collector_name: string; building_name_ar: string }>(
+      `SELECT u.name AS collector_name, b.name_ar AS building_name_ar
+       FROM users u, buildings b
+       WHERE u.id = $1 AND b.id = $2`,
+      [collectorId, buildingId]
+    );
+    const info = infoResult.rows[0];
+    const formattedAmount = amount.toLocaleString('en-IQ');
+    if (!options?.skipOwnerNotification) {
+    FCMService.sendNotificationToOwnersWithShare(buildingId, amount, (ownerShare, sharePct) => {
+      const formattedShare = ownerShare.toLocaleString('en-IQ');
+      return {
+        type: 'salary_paid',
+        title: 'Salary Paid',
+        title_ar: 'تم صرف راتب',
+        body: `Salary paid in building ${info?.building_name_ar || 'Building'} amount ${formattedAmount} IQD your share ${formattedShare} IQD`,
+        body_ar: `تم صرف راتب في البناية ${info?.building_name_ar || 'المبنى'} بقيمة ${formattedAmount} دينار حصتك ${formattedShare} دينار`,
+        data: {
+          building_id: buildingId,
+          building_name_ar: info?.building_name_ar || '',
+          amount: amount.toString(),
+          owner_share: ownerShare.toString(),
+          share_percentage: sharePct.toString(),
+          payment_year: year.toString(),
+          payment_month: month.toString(),
+          collector_name: info?.collector_name || '',
+        },
+      };
+    }).catch((err) => console.error('[CollectorService] Failed to notify owners:', err));
+    }
+
+    return payment;
+  }
+
+  /**
+   * Batch pay all collectors (uses same payCollectorSalary per building)
+   */
+  static async payBatchAllCollectors(
+    year: number,
+    month: number,
+    excludeCollectorIds: string[],
+    paidByAdminId: string,
+    notes?: string
+  ): Promise<{ paid: number; skipped: number; payments: (any & { collector_name: string; building_name_ar: string })[] }> {
+    const excludeClause = excludeCollectorIds.length > 0 ? `AND cb.collector_id != ALL($1::uuid[])` : '';
+    const params = excludeCollectorIds.length > 0 ? [excludeCollectorIds] : [];
+    const cbResult = await DatabaseService.query<{
+      collector_id: string;
+      building_id: string;
+      monthly_salary: string;
+      collector_name: string;
+      building_name_ar: string;
+    }>(
+      `SELECT cb.collector_id, cb.building_id, cb.monthly_salary,
+              u.name AS collector_name, b.name_ar AS building_name_ar
+       FROM collector_buildings cb
+       JOIN users u ON u.id = cb.collector_id
+       JOIN buildings b ON b.id = cb.building_id
+       WHERE cb.monthly_salary IS NOT NULL ${excludeClause}`,
+      params
+    );
+
+    const payments: (any & { collector_name: string; building_name_ar: string })[] = [];
+    let paid = 0;
+    let skipped = 0;
+
+    for (const row of cbResult.rows) {
+      try {
+        const payment = await this.payCollectorSalary(
+          row.collector_id,
+          row.building_id,
+          year,
+          month,
+          paidByAdminId,
+          notes,
+          { skipOwnerNotification: true }
+        );
+        payments.push({
+          ...payment,
+          collector_name: row.collector_name,
+          building_name_ar: row.building_name_ar || '',
+        });
+        paid++;
+      } catch (err: any) {
+        if (err?.code === '23505' || err?.message?.includes('duplicate')) {
+          skipped++;
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    if (payments.length > 0) {
+      const byBuilding = new Map<string, { total: number; building_name_ar: string }>();
+      for (const p of payments) {
+        const bid = p.building_id;
+        const amount = Number(p.amount);
+        const existing = byBuilding.get(bid);
+        if (existing) {
+          existing.total += amount;
+        } else {
+          byBuilding.set(bid, { total: amount, building_name_ar: p.building_name_ar || '' });
+        }
+      }
+      for (const [buildingId, { total, building_name_ar }] of byBuilding) {
+        const formattedTotal = total.toLocaleString('en-IQ');
+        FCMService.sendNotificationToOwnersWithShare(buildingId, total, (ownerShare, sharePct) => {
+          const formattedShare = ownerShare.toLocaleString('en-IQ');
+          return {
+            type: 'salary_batch_paid',
+            title: 'Salaries Paid',
+            title_ar: 'تم صرف رواتب',
+            body: `Total salaries paid: ${formattedTotal} IQD. Your share: ${formattedShare} IQD. Check individual payments for details.`,
+            body_ar: `تم صرف إجمالي رواتب: ${formattedTotal} دينار. حصتك: ${formattedShare} دينار. راجع المدفوعات الفردية للتفاصيل.`,
+            data: {
+              building_id: buildingId,
+              building_name_ar,
+              amount: total.toString(),
+              owner_share: ownerShare.toString(),
+              share_percentage: sharePct.toString(),
+              payment_year: year.toString(),
+              payment_month: month.toString(),
+              batch_total: total.toString(),
+            },
+          };
+        }).catch((err) => console.error('[CollectorService] Failed to notify owners:', err));
+      }
+    }
+
+    return { paid, skipped, payments };
+  }
+
+  /**
+   * Batch pay all collectors with a salary for a given building and month
+   */
+  static async payAllBuildingCollectorSalaries(
+    buildingId: string,
+    year: number,
+    month: number,
+    paidByAdminId: string,
+    notes?: string
+  ): Promise<{ paid: number; skipped: number }> {
+    const cbResult = await DatabaseService.query<{ collector_id: string; monthly_salary: string }>(
+      `SELECT collector_id, monthly_salary FROM collector_buildings
+       WHERE building_id = $1 AND monthly_salary IS NOT NULL`,
+      [buildingId]
+    );
+
+    let paid = 0;
+    let skipped = 0;
+    let totalAmount = 0;
+
+    for (const row of cbResult.rows) {
+      try {
+        const amount = parseFloat(row.monthly_salary);
+        const insert = await DatabaseService.query(
+          `INSERT INTO collector_salary_payments
+             (collector_id, building_id, amount, payment_year, payment_month, paid_by, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (collector_id, building_id, payment_year, payment_month) DO NOTHING
+           RETURNING id`,
+          [row.collector_id, buildingId, amount, year, month, paidByAdminId, notes || null]
+        );
+        if (insert.rows[0]) {
+          paid++;
+          totalAmount += amount;
+        } else {
+          skipped++;
+        }
+      } catch { skipped++; }
+    }
+
+    if (paid > 0 && totalAmount > 0) {
+      const buildingResult = await DatabaseService.query<{ name_ar: string }>(
+        `SELECT name_ar FROM buildings WHERE id = $1`,
+        [buildingId]
+      );
+      const buildingNameAr = buildingResult.rows[0]?.name_ar || '';
+      const formattedTotal = totalAmount.toLocaleString('en-IQ');
+      FCMService.sendNotificationToOwnersWithShare(buildingId, totalAmount, (ownerShare, sharePct) => {
+        const formattedShare = ownerShare.toLocaleString('en-IQ');
+        return {
+          type: 'salary_batch_paid',
+          title: 'Salaries Paid',
+          title_ar: 'تم صرف رواتب',
+          body: `Total salaries paid: ${formattedTotal} IQD. Your share: ${formattedShare} IQD. Check individual payments for details.`,
+          body_ar: `تم صرف إجمالي رواتب: ${formattedTotal} دينار. حصتك: ${formattedShare} دينار. راجع المدفوعات الفردية للتفاصيل.`,
+          data: {
+            building_id: buildingId,
+            building_name_ar: buildingNameAr,
+            amount: totalAmount.toString(),
+            owner_share: ownerShare.toString(),
+            share_percentage: sharePct.toString(),
+            payment_year: year.toString(),
+            payment_month: month.toString(),
+            batch_total: totalAmount.toString(),
+          },
+        };
+      }).catch((err) => console.error('[CollectorService] Failed to notify owners:', err));
+    }
+
+    return { paid, skipped };
+  }
+
+  /**
+   * Get salary payment history for a collector
+   */
+  static async getCollectorSalaryPayments(
+    collectorId?: string,
+    buildingId?: string
+  ): Promise<any[]> {
+    const conditions: string[] = [];
+    const params: any[] = [];
+    let idx = 1;
+
+    if (collectorId) { conditions.push(`csp.collector_id = $${idx++}`); params.push(collectorId); }
+    if (buildingId)  { conditions.push(`csp.building_id = $${idx++}`); params.push(buildingId); }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const result = await DatabaseService.query(
+      `SELECT csp.*, u.name AS collector_name, b.name_ar AS building_name_ar
+       FROM collector_salary_payments csp
+       JOIN users u ON u.id = csp.collector_id
+       JOIN buildings b ON b.id = csp.building_id
+       ${where}
+       ORDER BY csp.payment_year DESC, csp.payment_month DESC`,
+      params
+    );
+    return result.rows;
   }
 
   /**
@@ -770,6 +1098,16 @@ export class CollectorService {
       if (data.status !== undefined) {
         updates.push(`status = $${paramIndex++}`);
         values.push(data.status);
+      }
+
+      if (data.national_id !== undefined) {
+        updates.push(`national_id = $${paramIndex++}`);
+        values.push(data.national_id || null);
+      }
+
+      if (data.documents !== undefined) {
+        updates.push(`documents = $${paramIndex++}`);
+        values.push(JSON.stringify(data.documents));
       }
 
       if (updates.length === 0) {

@@ -1444,4 +1444,156 @@ export const utilityBillApi = {
   },
 };
 
+export const collectorSalaryApi = {
+  getCollectorsWithSalary: async (buildingId?: string): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/admin/collectors/with-salary', {
+      params: buildingId ? { building_id: buildingId } : {},
+    });
+    return response.data.data || [];
+  },
+
+  setCollectorBuildingSalary: async (collectorId: string, buildingId: string, salary: number | null): Promise<void> => {
+    await api.put(`/admin/collectors/${collectorId}/buildings/${buildingId}/salary`, { monthly_salary: salary ?? 0 });
+  },
+
+  getCollectorSalaryPayments: async (collectorId: string, params: { building_id?: string } = {}): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/admin/collectors/${collectorId}/salary-payments`, { params });
+    return response.data.data || [];
+  },
+
+  paySalary: async (collectorId: string, buildingId: string, data: { year: number; month: number; notes?: string }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(
+      `/admin/collectors/${collectorId}/buildings/${buildingId}/salary-payment`,
+      data
+    );
+    return response.data.data;
+  },
+
+  payBatch: async (buildingId: string, data: { year: number; month: number; notes?: string }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(`/admin/buildings/${buildingId}/collector-salary-payment/batch`, data);
+    return response.data.data;
+  },
+
+  payBatchAll: async (data: {
+    year: number;
+    month: number;
+    notes?: string;
+    exclude_collector_ids?: string[];
+  }): Promise<{ paid: number; skipped: number; payments: any[] }> => {
+    const response = await api.post<ApiResponse<any>>('/admin/collectors/salary-payment/batch-all', data);
+    return response.data.data;
+  },
+};
+
+export const employeeApi = {
+  create: async (data: {
+    name: string;
+    name_ar?: string;
+    national_id?: string;
+    phone?: string;
+    documents?: Array<{ name: string; data: string; mime_type: string }>;
+    role: string;
+    role_ar?: string;
+  }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>('/admin/employees', data);
+    return response.data.data;
+  },
+
+  list: async (params: {
+    building_id?: string;
+    archived?: boolean;
+    role?: string;
+  } = {}): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>('/admin/employees', { params });
+    return response.data.data || [];
+  },
+
+  getById: async (id: string): Promise<any> => {
+    const response = await api.get<ApiResponse<any>>(`/admin/employees/${id}`);
+    return response.data.data;
+  },
+
+  update: async (id: string, data: {
+    name?: string;
+    name_ar?: string;
+    national_id?: string;
+    phone?: string;
+    documents?: Array<{ name: string; data: string; mime_type: string }>;
+    role?: string;
+    role_ar?: string;
+  }): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/employees/${id}`, data);
+    return response.data.data;
+  },
+
+  archive: async (id: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/employees/${id}/archive`);
+    return response.data.data;
+  },
+
+  restore: async (id: string): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/employees/${id}/restore`);
+    return response.data.data;
+  },
+
+  assignToBuilding: async (id: string, data: {
+    building_id: string;
+    monthly_salary: number;
+    start_date?: string;
+  }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(`/admin/employees/${id}/assign`, data);
+    return response.data.data;
+  },
+
+  updateAssignment: async (id: string, buildingId: string, data: {
+    monthly_salary?: number;
+    is_active?: boolean;
+  }): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/employees/${id}/assign/${buildingId}`, data);
+    return response.data.data;
+  },
+
+  removeAssignment: async (id: string, buildingId: string): Promise<void> => {
+    await api.delete(`/admin/employees/${id}/assign/${buildingId}`);
+  },
+
+  getSalaryPayments: async (id: string, params: {
+    building_id?: string;
+    year?: number;
+    month?: number;
+  } = {}): Promise<any[]> => {
+    const response = await api.get<ApiResponse<any[]>>(`/admin/employees/${id}/salary-payments`, { params });
+    return response.data.data || [];
+  },
+
+  paySalary: async (id: string, data: {
+    building_id: string;
+    year: number;
+    month: number;
+    notes?: string;
+  }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(`/admin/employees/${id}/salary-payment`, data);
+    return response.data.data;
+  },
+
+  payBatch: async (buildingId: string, data: {
+    year: number;
+    month: number;
+    notes?: string;
+  }): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(`/admin/buildings/${buildingId}/salary-payment/batch`, data);
+    return response.data.data;
+  },
+
+  payBatchAll: async (data: {
+    year: number;
+    month: number;
+    notes?: string;
+    exclude_employee_ids?: string[];
+  }): Promise<{ paid: number; skipped: number; payments: any[] }> => {
+    const response = await api.post<ApiResponse<any>>('/admin/employees/salary-payment/batch-all', data);
+    return response.data.data;
+  },
+};
+
 export default api;

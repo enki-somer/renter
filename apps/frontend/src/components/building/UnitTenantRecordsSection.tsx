@@ -55,7 +55,9 @@ const PAYMENT_STATUS: Record<string, { bar: string; badge: string }> = {
   default: { bar: 'bg-gray-300',    badge: 'bg-gray-100 text-gray-500 ring-gray-200' },
 };
 
-const currentYear = new Date().getFullYear();
+const now = new Date();
+const currentYear = now.getFullYear();
+const currentMonth = now.getMonth() + 1;
 const YEARS = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1];
 
 // ── formatters ─────────────────────────────────────────────────────────────
@@ -122,7 +124,7 @@ export default function UnitTenantRecordsSection({
 }: UnitTenantRecordsSectionProps) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialActiveTab);
-  const [filterMonth, setFilterMonth] = useState(0);
+  const [filterMonth, setFilterMonth] = useState(currentMonth);
   const [filterYear, setFilterYear] = useState(currentYear);
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentReceipt | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -166,20 +168,24 @@ export default function UnitTenantRecordsSection({
   const filteredPayments = useMemo(() => {
     return rentPayments.filter(p => {
       if (filterMonth === 0) return true;
-      const raw = p.payment_date || p.period_start;
+      const raw = p.period_start || p.payment_date;
       if (!raw) return false;
-      const d = new Date(raw);
-      if (isNaN(d.getTime())) return false;
-      return d.getMonth() + 1 === filterMonth && d.getFullYear() === filterYear;
+      const str = String(raw).split('T')[0];
+      if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+      const [y, m] = str.split('-').slice(0, 2).map(Number);
+      return m === filterMonth && y === filterYear;
     });
   }, [rentPayments, filterMonth, filterYear]);
 
   const filteredComplaints = useMemo(() => {
     return complaints.filter(c => {
       if (filterMonth === 0) return true;
-      const d = new Date(c.created_at);
-      if (isNaN(d.getTime())) return false;
-      return d.getMonth() + 1 === filterMonth && d.getFullYear() === filterYear;
+      const raw = c.created_at;
+      if (!raw) return false;
+      const str = String(raw).split('T')[0];
+      if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+      const [y, m] = str.split('-').slice(0, 2).map(Number);
+      return m === filterMonth && y === filterYear;
     });
   }, [complaints, filterMonth, filterYear]);
 
@@ -209,10 +215,15 @@ export default function UnitTenantRecordsSection({
   // ── tab definitions ───────────────────────────────────────────────────────
 
   const unpaidCount = rentPayments.filter(p => p.status !== 'paid' && !getReceipt(p.id)).length;
+  const allPaidOrReceipted = filteredPayments.length > 0 && filteredPayments.every(p => p.status === 'paid' || !!getReceipt(p.id));
   const collectBtnDisabled =
     filterMonth === 0 ||
-    filteredPayments.length === 0 ||
-    filteredPayments.every(p => p.status === 'paid' || !!getReceipt(p.id));
+    allPaidOrReceipted;
+  const collectBtnDisabledReason = collectBtnDisabled
+    ? filterMonth === 0
+      ? 'اختر شهراً محدداً للتحصيل'
+      : 'جميع مدفوعات هذه الفترة مدفوعة أو لديها إيصالات'
+    : undefined;
   const tabs = [
     { id: 'payments'   as const, label: 'المدفوعات', Icon: CreditCard,           count: rentPayments.length, alert: unpaidCount },
     { id: 'complaints' as const, label: 'الشكاوى',   Icon: MessageSquareWarning, count: complaints.length, alert: 0 },
@@ -266,14 +277,16 @@ export default function UnitTenantRecordsSection({
 
           {/* collect button — shown on payments tab */}
           {activeTab === 'payments' && (
-            <button
-              onClick={openRentCollection}
-              disabled={collectBtnDisabled}
-              className="flex items-center gap-1.5 text-sm font-semibold px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition-all shadow-sm shrink-0 mb-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
-            >
-              <BadgeDollarSign className="w-4 h-4" />
-              تحصيل
-            </button>
+            <span title={collectBtnDisabledReason} className="inline-block shrink-0">
+              <button
+                onClick={openRentCollection}
+                disabled={collectBtnDisabled}
+                className="flex items-center gap-1.5 text-sm font-semibold px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition-all shadow-sm shrink-0 mb-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+              >
+                <BadgeDollarSign className="w-4 h-4" />
+                تحصيل
+              </button>
+            </span>
           )}
 
           {/* filter selects — hidden for insurance tab */}
@@ -384,6 +397,8 @@ export default function UnitTenantRecordsSection({
           unitNumber={unit.unit_display_name || unit.unit_number}
           buildingName={buildingNameAr}
           isInsuranceCollection={isInsuranceCollection}
+          initialMonth={!isInsuranceCollection && filterMonth ? filterMonth : undefined}
+          initialYear={!isInsuranceCollection && filterMonth ? filterYear : undefined}
           onClose={() => { setShowCollection(false); setIsInsuranceCollection(false); }}
           onSuccess={handleCollectionSuccess}
         />

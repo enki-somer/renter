@@ -12,7 +12,8 @@ import {
   Sparkles,
   LogOut,
   Bell,
-  ChevronRight
+  ChevronRight,
+  Briefcase,
 } from 'lucide-react';
 import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
@@ -72,6 +73,14 @@ const navigationItems: NavigationItem[] = [
     icon: Users,
     description: 'إدارة الملاك',
     gradient: 'from-emerald-500 to-teal-500'
+  },
+  {
+    name: 'الموظفون',
+    name_en: 'Employees',
+    href: '/employees',
+    icon: Briefcase,
+    description: 'إدارة موظفي المباني والرواتب',
+    gradient: 'from-blue-500 to-indigo-500'
   },
   {
     name: 'التأمينات',

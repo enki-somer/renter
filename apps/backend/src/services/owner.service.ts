@@ -763,6 +763,50 @@ export class OwnerService {
       }
     }
 
+    // Add employee salary payments per building to expenses share
+    const salaryQuery = `
+      SELECT building_id, COALESCE(SUM(amount), 0) AS salary_total
+      FROM employee_salary_payments
+      WHERE building_id = ANY($1::uuid[])
+      GROUP BY building_id
+    `;
+    const salaryResult = await DatabaseService.query<{ building_id: string; salary_total: string }>(
+      salaryQuery,
+      [buildingIds]
+    );
+    for (const salaryRow of salaryResult.rows) {
+      const ob = ownerBuildings.find(o => o.building.id === salaryRow.building_id);
+      if (ob) {
+        const buildingTotalArea = Number(ob.building.total_area_sqm) || 0;
+        if (buildingTotalArea > 0) {
+          const salaryTotal = parseFloat(salaryRow.salary_total || '0');
+          const ownerShare = this.calculateOwnerShareFromExpense(salaryTotal, ob.owner_area_sqm, buildingTotalArea);
+          totalExpensesShare += ownerShare;
+        }
+      }
+    }
+
+    // Add collector salary payments per building to expenses share
+    const collectorSalaryResult = await DatabaseService.query<{ building_id: string; salary_total: string }>(
+      `SELECT building_id, COALESCE(SUM(amount), 0) AS salary_total
+       FROM collector_salary_payments
+       WHERE building_id = ANY($1::uuid[])
+       GROUP BY building_id`,
+      [buildingIds]
+    );
+    for (const row of collectorSalaryResult.rows) {
+      const ob = ownerBuildings.find(o => o.building.id === row.building_id);
+      if (ob) {
+        const buildingTotalArea = Number(ob.building.total_area_sqm) || 0;
+        if (buildingTotalArea > 0) {
+          const ownerShare = this.calculateOwnerShareFromExpense(
+            parseFloat(row.salary_total || '0'), ob.owner_area_sqm, buildingTotalArea
+          );
+          totalExpensesShare += ownerShare;
+        }
+      }
+    }
+
     // Get pending advances balance (only loans supported)
     // Loans: money given to owner (they owe us back) - reduces their net profit
     const advancesQuery = `
@@ -1624,6 +1668,50 @@ export class OwnerService {
             );
             totalExpensesShare += ownerShare;
           }
+        }
+      }
+    }
+
+    // Add employee salary payments for this month/year to expenses share
+    const salaryResultPeriod = await DatabaseService.query<{ building_id: string; salary_total: string }>(
+      `SELECT building_id, COALESCE(SUM(amount), 0) AS salary_total
+       FROM employee_salary_payments
+       WHERE building_id = ANY($1::uuid[])
+         AND payment_year = $2 AND payment_month = $3
+       GROUP BY building_id`,
+      [buildingIds, targetYear, targetMonth]
+    );
+    for (const salaryRow of salaryResultPeriod.rows) {
+      const ob = ownerBuildings.find(o => o.building.id === salaryRow.building_id);
+      if (ob) {
+        const buildingTotalArea = Number(ob.building.total_area_sqm) || 0;
+        if (buildingTotalArea > 0) {
+          const ownerShare = this.calculateOwnerShareFromExpense(
+            parseFloat(salaryRow.salary_total || '0'), ob.owner_area_sqm, buildingTotalArea
+          );
+          totalExpensesShare += ownerShare;
+        }
+      }
+    }
+
+    // Add collector salary payments for this month/year to expenses share
+    const collectorSalaryPeriod = await DatabaseService.query<{ building_id: string; salary_total: string }>(
+      `SELECT building_id, COALESCE(SUM(amount), 0) AS salary_total
+       FROM collector_salary_payments
+       WHERE building_id = ANY($1::uuid[])
+         AND payment_year = $2 AND payment_month = $3
+       GROUP BY building_id`,
+      [buildingIds, targetYear, targetMonth]
+    );
+    for (const row of collectorSalaryPeriod.rows) {
+      const ob = ownerBuildings.find(o => o.building.id === row.building_id);
+      if (ob) {
+        const buildingTotalArea = Number(ob.building.total_area_sqm) || 0;
+        if (buildingTotalArea > 0) {
+          const ownerShare = this.calculateOwnerShareFromExpense(
+            parseFloat(row.salary_total || '0'), ob.owner_area_sqm, buildingTotalArea
+          );
+          totalExpensesShare += ownerShare;
         }
       }
     }

@@ -42,6 +42,7 @@ import { toast } from 'sonner';
 import DepositToOwnerModal from '../../components/insurance/DepositToOwnerModal';
 import ReturnToTenantModal from '../../components/insurance/ReturnToTenantModal';
 import InsuranceDepositReceiptPrint from '../../components/insurance/InsuranceDepositReceiptPrint';
+import InsuranceReturnReceiptPrint from '../../components/insurance/InsuranceReturnReceiptPrint';
 
 export default function InsurancesPage() {
   const queryClient = useQueryClient();
@@ -55,6 +56,7 @@ export default function InsurancesPage() {
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [depositBuildingId, setDepositBuildingId] = useState<string | null>(null);
   const [viewingReceipt, setViewingReceipt] = useState<UnitInsuranceWithDetails | null>(null);
+  const [viewingReceiptType, setViewingReceiptType] = useState<'deposit' | 'return' | null>(null);
 
   // Fetch buildings for filter
   const { data: buildings = [] } = useQuery({
@@ -597,9 +599,9 @@ export default function InsurancesPage() {
                             {getInsuranceStatusBadge(insurance.insurance_status)}
                           </div>
 
-                          {/* Deposit Info */}
+                          {/* Deposit Info + Return button when deposited_to_owner */}
                           {insurance.insurance_status === 'deposited_to_owner' && insurance.owner && (
-                            <div className="mt-auto bg-pink-50 border border-pink-100 rounded-lg p-3">
+                            <div className="mt-auto bg-pink-50 border border-pink-100 rounded-lg p-3 space-y-2">
                               <div className="flex justify-between items-center mb-1">
                                 <span className="text-xs font-bold text-[#732C3F]">مودع لـ</span>
                               </div>
@@ -614,11 +616,11 @@ export default function InsurancesPage() {
                               </div>
                               {insurance.deposit_receipt && (
                                 <div className="mt-2 pt-2 border-t border-pink-200 flex justify-between text-[10px] text-gray-600">
-                                  <span>رقم الإيصال: {insurance.deposit_receipt.receipt_number}</span>
+                                  <span>إيصال إيداع: {insurance.deposit_receipt.receipt_number}</span>
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => setViewingReceipt(insurance)}
+                                    onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('deposit'); }}
                                     className="h-auto p-0 text-[#732C3F] hover:underline flex items-center gap-1"
                                   >
                                     <FileText className="w-3 h-3" />
@@ -626,10 +628,19 @@ export default function InsurancesPage() {
                                   </Button>
                                 </div>
                               )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => { setSelectedInsurance(insurance); setShowReturnModal(true); }}
+                                className="w-full bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 py-2 text-sm flex items-center justify-center gap-1"
+                              >
+                                <ArrowDownCircle className="w-4 h-4" />
+                                إرجاع للمستأجر
+                              </Button>
                             </div>
                           )}
 
-                          {/* Actions */}
+                          {/* Actions when held */}
                           {insurance.insurance_status === 'held' && (
                             <div className="mt-auto flex gap-3 pt-2">
                               <Button
@@ -638,7 +649,9 @@ export default function InsurancesPage() {
                                   setSelectedInsurance(insurance);
                                   setShowDepositModal(true);
                                 }}
-                                className="flex-1 bg-[#732C3F] hover:bg-[#5a2231]    text-white py-2 text-sm flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                disabled={insurance.payment_status !== 'paid'}
+                                title={insurance.payment_status !== 'paid' ? 'يجب دفع التأمين أولاً' : undefined}
+                                className="flex-1 bg-[#732C3F] hover:bg-[#5a2231] text-white py-2 text-sm flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <ArrowUpCircle className="w-4 h-4" />
                                 إيداع للمالك
@@ -650,7 +663,9 @@ export default function InsurancesPage() {
                                   setSelectedInsurance(insurance);
                                   setShowReturnModal(true);
                                 }}
-                                className="flex-1 bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 py-2 text-sm flex items-center justify-center gap-1 transition-colors hover:text-gray-700 cursor-pointer"
+                                disabled={insurance.payment_status !== 'paid'}
+                                title={insurance.payment_status !== 'paid' ? 'يجب دفع التأمين أولاً' : undefined}
+                                className="flex-1 bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 py-2 text-sm flex items-center justify-center gap-1 transition-colors hover:text-gray-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <ArrowDownCircle className="w-4 h-4" />
                                 إرجاع
@@ -659,16 +674,34 @@ export default function InsurancesPage() {
                           )}
 
                           {insurance.insurance_status === 'returned_to_tenant' && (
-                            <div className="p-3 bg-gray-50 rounded-lg text-center">
+                            <div className="p-3 bg-gray-50 rounded-lg space-y-2">
                               <Badge variant="gray" className="text-sm">
                                 تم إرجاع التأمين للمستأجر
                               </Badge>
                               {insurance.return_date && (
-                                <div className="text-xs text-gray-500 mt-2 flex items-center justify-center gap-1">
+                                <div className="text-xs text-gray-500 flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
                                   {formatDate(insurance.return_date)}
                                 </div>
                               )}
+                              <div className="pt-2 border-t border-gray-200 space-y-1">
+                                {insurance.deposit_receipt && (
+                                  <div className="flex justify-between items-center text-[10px]">
+                                    <span className="text-gray-600">إيصال إيداع: {insurance.deposit_receipt.receipt_number}</span>
+                                    <Button size="sm" variant="ghost" onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('deposit'); }} className="h-auto p-0 text-[#732C3F] hover:underline">
+                                      <FileText className="w-3 h-3 ml-1" /> عرض
+                                    </Button>
+                                  </div>
+                                )}
+                                {insurance.return_receipt && (
+                                  <div className="flex justify-between items-center text-[10px]">
+                                    <span className="text-gray-600">إيصال إرجاع: {insurance.return_receipt.receipt_number}</span>
+                                    <Button size="sm" variant="ghost" onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('return'); }} className="h-auto p-0 text-[#732C3F] hover:underline">
+                                      <FileText className="w-3 h-3 ml-1" /> عرض
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           )}
                         </CardContent>
@@ -718,16 +751,15 @@ export default function InsurancesPage() {
                                 </div>
                                 <div className="text-xs text-gray-500">دينار عراقي</div>
                               </div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 {insurance.insurance_status === 'held' && (
                                   <>
                                     <Button
                                       size="sm"
-                                      onClick={() => {
-                                        setSelectedInsurance(insurance);
-                                        setShowDepositModal(true);
-                                      }}
-                                      className="bg-[#732C3F] hover:bg-[#5a2231] text-white text-sm flex items-center justify-center gap-1"
+                                      onClick={() => { setSelectedInsurance(insurance); setShowDepositModal(true); }}
+                                      disabled={insurance.payment_status !== 'paid'}
+                                      title={insurance.payment_status !== 'paid' ? 'يجب دفع التأمين أولاً' : undefined}
+                                      className="bg-[#732C3F] hover:bg-[#5a2231] text-white text-sm flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                       <ArrowUpCircle className="w-4 h-4" />
                                       إيداع
@@ -735,11 +767,10 @@ export default function InsurancesPage() {
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      onClick={() => {
-                                        setSelectedInsurance(insurance);
-                                        setShowReturnModal(true);
-                                      }}
-                                      className="bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 text-sm flex items-center justify-center gap-1"
+                                      onClick={() => { setSelectedInsurance(insurance); setShowReturnModal(true); }}
+                                      disabled={insurance.payment_status !== 'paid'}
+                                      title={insurance.payment_status !== 'paid' ? 'يجب دفع التأمين أولاً' : undefined}
+                                      className="bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 text-sm flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                       <ArrowDownCircle className="w-4 h-4" />
                                       إرجاع
@@ -747,31 +778,48 @@ export default function InsurancesPage() {
                                   </>
                                 )}
                                 {insurance.insurance_status === 'deposited_to_owner' && insurance.owner && (
-                                  <div className="bg-pink-50 border border-pink-100 rounded-lg p-3">
-                                    <div className="flex justify-between items-center mb-1">
+                                  <div className="bg-pink-50 border border-pink-100 rounded-lg p-3 space-y-2">
+                                    <div className="flex justify-between items-center">
                                       <span className="text-xs font-bold text-[#732C3F]">مودع لـ</span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                       <span className="text-sm text-gray-900">{insurance.owner.name}</span>
                                     </div>
                                     {insurance.deposit_receipt && (
-                                      <div className="mt-2 pt-2 border-t border-pink-200 flex justify-between text-[10px] text-gray-600">
-                                        <span>رقم الإيصال: {insurance.deposit_receipt.receipt_number}</span>
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          onClick={() => setViewingReceipt(insurance)}
-                                          className="h-auto p-0 text-[#732C3F] hover:underline flex items-center gap-1"
-                                        >
-                                          <FileText className="w-3 h-3" />
-                                          عرض
+                                      <div className="flex justify-between items-center text-[10px] text-gray-600">
+                                        <span>إيصال إيداع: {insurance.deposit_receipt.receipt_number}</span>
+                                        <Button size="sm" variant="ghost" onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('deposit'); }} className="h-auto p-0 text-[#732C3F] hover:underline">
+                                          <FileText className="w-3 h-3 ml-1" /> عرض
                                         </Button>
                                       </div>
                                     )}
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => { setSelectedInsurance(insurance); setShowReturnModal(true); }}
+                                      className="w-full bg-white border border-pink-200 text-gray-700 hover:bg-pink-50 text-sm"
+                                    >
+                                      <ArrowDownCircle className="w-4 h-4 ml-1" />
+                                      إرجاع للمستأجر
+                                    </Button>
                                   </div>
                                 )}
                                 {insurance.insurance_status === 'returned_to_tenant' && (
-                                  <Badge variant="gray">تم الإرجاع</Badge>
+                                  <div className="space-y-1">
+                                    <Badge variant="gray">تم الإرجاع</Badge>
+                                    {insurance.deposit_receipt && (
+                                      <div className="flex justify-between items-center text-[10px]">
+                                        <span>إيداع: {insurance.deposit_receipt.receipt_number}</span>
+                                        <Button size="sm" variant="ghost" onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('deposit'); }} className="h-auto p-0 text-[#732C3F] hover:underline">عرض</Button>
+                                      </div>
+                                    )}
+                                    {insurance.return_receipt && (
+                                      <div className="flex justify-between items-center text-[10px]">
+                                        <span>إرجاع: {insurance.return_receipt.receipt_number}</span>
+                                        <Button size="sm" variant="ghost" onClick={() => { setViewingReceipt(insurance); setViewingReceiptType('return'); }} className="h-auto p-0 text-[#732C3F] hover:underline">عرض</Button>
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -836,10 +884,16 @@ export default function InsurancesPage() {
             />
           )}
 
-          {viewingReceipt && (
+          {viewingReceipt && viewingReceiptType === 'deposit' && (
             <InsuranceDepositReceiptPrint
               insurance={viewingReceipt}
-              onClose={() => setViewingReceipt(null)}
+              onClose={() => { setViewingReceipt(null); setViewingReceiptType(null); }}
+            />
+          )}
+          {viewingReceipt && viewingReceiptType === 'return' && (
+            <InsuranceReturnReceiptPrint
+              insurance={viewingReceipt}
+              onClose={() => { setViewingReceipt(null); setViewingReceiptType(null); }}
             />
           )}
         </div>

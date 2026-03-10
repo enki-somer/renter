@@ -8,6 +8,7 @@ import { Card } from '../ui/card';
 import WizardProgress from './wizard/WizardProgress';
 import WizardNavigation from '../../components/building/wizard/WizardNavigation';
 import BuildingInfoStep from '../../components/building/wizard/BuildingInfoStep';
+import EmployeesStep from '../../components/building/wizard/EmployeesStep';
 import FloorConfigurationStep from '../../components/building/wizard/FloorConfigurationStep';
 import UnitConfigurationStep from '../../components/building/wizard/UnitConfigurationStep';
 import BuildingReviewStep from '../../components/building/wizard/BuildingReviewStep';
@@ -21,6 +22,7 @@ interface BuildingCreationWizardProps {
 
 const stepTitles = [
   'معلومات المبنى',
+  'الموظفون',
   'تكوين الطوابق',
   'تكوين الوحدات',
   'مراجعة وإرسال'
@@ -28,6 +30,7 @@ const stepTitles = [
 
 const stepDescriptions = [
   'أدخل المعلومات الأساسية للمبنى',
+  'أضف موظفي المبنى ورواتبهم',
   'قم بتكوين الطوابق وعدد الوحدات',
   'قم بتكوين الوحدات وأنماط الترقيم',
   'راجع البيانات وأرسل المبنى'
@@ -63,6 +66,14 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
         );
       case 2:
         return (
+          <EmployeesStep
+            state={wizard.state}
+            addWizardEmployee={wizard.addWizardEmployee}
+            removeWizardEmployee={wizard.removeWizardEmployee}
+          />
+        );
+      case 3:
+        return (
           <FloorConfigurationStep
             state={wizard.state}
             updateFloors={wizard.updateFloors}
@@ -74,7 +85,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             setErrors={wizard.setErrors}
           />
         );
-      case 3:
+      case 4:
         return (
           <UnitConfigurationStep
             state={wizard.state}
@@ -87,7 +98,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             setErrors={wizard.setErrors}
           />
         );
-      case 4:
+      case 5:
         return (
           <BuildingReviewStep
             state={wizard.state}
@@ -150,7 +161,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
         <div className="p-6 border-b">
           <WizardProgress
             currentStep={wizard.state.currentStep}
-            totalSteps={4}
+            totalSteps={5}
             stepTitles={stepTitles}
           />
         </div>
@@ -164,14 +175,14 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
         <div className="p-6 border-t bg-gray-50">
           <WizardNavigation
             currentStep={wizard.state.currentStep}
-            totalSteps={4}
+            totalSteps={5}
             onNext={wizard.nextStep}
             onPrev={wizard.prevStep}
             onGoToStep={wizard.goToStep}
             onSubmit={handleSubmit}
             isLoading={wizard.isLoading}
             validation={wizard.validateStep(wizard.state.currentStep)}
-            canSubmit={wizard.state.currentStep === 4}
+            canSubmit={wizard.state.currentStep === 5}
           />
         </div>
       </Card>

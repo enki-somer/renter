@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { buildingApi, ownerApi, collectorApi } from '../lib/api';
+import { buildingApi, ownerApi, collectorApi, employeeApi, collectorSalaryApi } from '../lib/api';
 import { UNIT_TYPES } from '../types';
 import {
   WizardState,
@@ -9,6 +9,7 @@ import {
   WizardUnit,
   WizardOwnerWithArea,
   WizardCollector,
+  WizardEmployee,
   UnitNumberingPattern,
   FloorTemplate,
   BulkAction,
@@ -45,6 +46,7 @@ export const useBuildingWizard = () => {
     floors: [initialFloor],
     owners: [],
     collectors: [],
+    employees: [],
     errors: {},
     isLoading: false,
   });
@@ -124,6 +126,22 @@ export const useBuildingWizard = () => {
     setState(prev => ({
       ...prev,
       collectors: prev.collectors.filter((_, i) => i !== index),
+    }));
+  }, []);
+
+  // Add wizard employee
+  const addWizardEmployee = useCallback((employee: WizardEmployee) => {
+    setState(prev => ({
+      ...prev,
+      employees: [...prev.employees, employee],
+    }));
+  }, []);
+
+  // Remove wizard employee by index
+  const removeWizardEmployee = useCallback((index: number) => {
+    setState(prev => ({
+      ...prev,
+      employees: prev.employees.filter((_, i) => i !== index),
     }));
   }, []);
 
@@ -368,7 +386,10 @@ export const useBuildingWizard = () => {
         }
         break;
         
-      case 2: // Floor configuration
+      case 2: // Employees step — optional, no required validation
+        break;
+
+      case 3: // Floor configuration
         if (state.floors.length === 0) {
           errors.floors = 'At least one floor is required';
         }
@@ -392,7 +413,7 @@ export const useBuildingWizard = () => {
         }
         break;
         
-      case 3: // Unit configuration
+      case 4: // Unit configuration
         let totalUnits = 0;
         state.floors.forEach((floor, floorIndex) => {
           if (floor.units.length === 0) {
@@ -417,14 +438,14 @@ export const useBuildingWizard = () => {
         }
         break;
         
-      case 4: // Review
+      case 5: // Review
         // Final validation - check all previous steps
         const step1Validation = validateStep(1);
-        const step2Validation = validateStep(2);
         const step3Validation = validateStep(3);
+        const step4Validation = validateStep(4);
         
-        Object.assign(errors, step1Validation.errors, step2Validation.errors, step3Validation.errors);
-        Object.assign(warnings, step1Validation.warnings, step2Validation.warnings, step3Validation.warnings);
+        Object.assign(errors, step1Validation.errors, step3Validation.errors, step4Validation.errors);
+        Object.assign(warnings, step1Validation.warnings, step3Validation.warnings, step4Validation.warnings);
         break;
     }
     
@@ -444,7 +465,7 @@ export const useBuildingWizard = () => {
   const nextStep = useCallback(() => {
     const validation = validateStep(state.currentStep);
     if (validation.isValid) {
-      setState(prev => ({ ...prev, currentStep: Math.min(prev.currentStep + 1, 4) }));
+      setState(prev => ({ ...prev, currentStep: Math.min(prev.currentStep + 1, 5) }));
     } else {
       setErrors(validation.errors);
     }
@@ -460,7 +481,7 @@ export const useBuildingWizard = () => {
 
   // Submit building
   const submitBuilding = useCallback(async () => {
-    const validation = validateStep(4);
+    const validation = validateStep(5);
     if (!validation.isValid) {
       setErrors(validation.errors);
       return;
@@ -544,17 +565,47 @@ export const useBuildingWizard = () => {
                 documents: wizardCollector.documents.length > 0 ? wizardCollector.documents : undefined,
               });
               await collectorApi.assignBuildings(created.id, [createdBuilding.id]);
+              if (wizardCollector.monthly_salary && wizardCollector.monthly_salary > 0) {
+                await collectorSalaryApi.setCollectorBuildingSalary(created.id, createdBuilding.id, wizardCollector.monthly_salary);
+              }
             } else {
               const currentCollector = await collectorApi.getById(wizardCollector.collector_id);
               const currentBuildingIds = currentCollector?.buildings?.map((b) => b.id) || [];
               const newIds = [...new Set([...currentBuildingIds, createdBuilding.id])];
               await collectorApi.assignBuildings(wizardCollector.collector_id, newIds);
+              if (wizardCollector.monthly_salary && wizardCollector.monthly_salary > 0) {
+                await collectorSalaryApi.setCollectorBuildingSalary(wizardCollector.collector_id, createdBuilding.id, wizardCollector.monthly_salary);
+              }
             }
           } catch (collectorErr) {
             console.error('Failed to create/assign collector:', collectorErr);
           }
         }
         queryClient.invalidateQueries({ queryKey: ['collectors'] });
+      }
+
+      // Create employees and assign to building
+      if (state.employees.length > 0 && createdBuilding?.id) {
+        for (const wizardEmployee of state.employees) {
+          try {
+            const created = await employeeApi.create({
+              name: wizardEmployee.name,
+              name_ar: wizardEmployee.name_ar,
+              national_id: wizardEmployee.national_id,
+              phone: wizardEmployee.phone,
+              documents: wizardEmployee.documents.length > 0 ? wizardEmployee.documents : undefined,
+              role: wizardEmployee.role,
+              role_ar: wizardEmployee.role_ar,
+            });
+            await employeeApi.assignToBuilding(created.id, {
+              building_id: createdBuilding.id,
+              monthly_salary: wizardEmployee.monthly_salary,
+            });
+          } catch (employeeErr) {
+            console.error('Failed to create/assign employee:', employeeErr);
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ['employees'] });
       }
 
       // Reset wizard state
@@ -564,6 +615,7 @@ export const useBuildingWizard = () => {
         floors: [initialFloor],
         owners: [],
         collectors: [],
+        employees: [],
         errors: {},
         isLoading: false,
       });
@@ -619,6 +671,8 @@ export const useBuildingWizard = () => {
     toggleOwnerVisibility,
     addWizardCollector,
     removeWizardCollector,
+    addWizardEmployee,
+    removeWizardEmployee,
     isLoading: state.isLoading || createBuildingMutation.isPending,
     error: createBuildingMutation.error,
   };

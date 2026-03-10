@@ -867,7 +867,11 @@ body {
   .receipt-template, 
   .receipt-template *,
   .thermal-receipt,
-  .thermal-receipt * {
+  .thermal-receipt *,
+  .receipt-print-a4,
+  .receipt-print-a4 *,
+  .receipt-watermark,
+  .receipt-watermark * {
     visibility: visible;
   }
   
@@ -1085,6 +1089,31 @@ body {
   .thermal-receipt .border-b-2 {
     border-width: 2px !important;
   }
+
+  /* Receipt watermark - ensure it prints */
+  .receipt-watermark img,
+  .receipt-watermark-img {
+    opacity: 0.1 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* Receipt watermark - screen styles */
+.receipt-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+}
+.receipt-watermark img {
+  width: 35%;
+  height: auto;
+  opacity: 0.08;
+  object-fit: contain;
 }
 
 /* iOS-Specific Mobile Optimizations */
