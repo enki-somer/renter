@@ -1,6 +1,7 @@
 import { Building } from '../types';
 
 export interface BuildingFilters {
+  buildingId?: string;
   occupancyRange?: { min: number; max: number };
   revenueRange?: { min: number; max: number };
   unitCountRange?: { min: number; max: number };
@@ -37,6 +38,11 @@ export const filterBuildings = (
   return buildings.filter(building => {
     const { stats } = building;
 
+    // Building ID filter
+    if (filters.buildingId && building.id !== filters.buildingId) {
+      return false;
+    }
+
     // Occupancy rate filter
     if (filters.occupancyRange) {
       const { min, max } = filters.occupancyRange;
@@ -69,23 +75,14 @@ export const filterBuildings = (
       }
     }
 
-    // Status filter
+    // Status filter (vacant = 0%, occupied = full/partial/attention)
     if (filters.status && filters.status.length > 0) {
-      let buildingStatus: string | null = null;
-      
-      if (stats.occupancyRate >= 95) {
-        buildingStatus = 'full';
-      } else if (stats.occupancyRate >= 70) {
-        buildingStatus = 'partial';
-      } else if (stats.occupancyRate < 50) {
-        buildingStatus = 'attention';
-      } else if (stats.occupancyRate === 0) {
-        buildingStatus = 'vacant';
-      }
+      const isVacant = stats.occupancyRate === 0;
+      const wantsVacant = filters.status.includes('vacant');
+      const wantsOccupied = filters.status.some(s => ['full', 'partial', 'attention'].includes(s));
 
-      if (buildingStatus && !filters.status.includes(buildingStatus as 'full' | 'partial' | 'attention' | 'vacant')) {
-        return false;
-      }
+      if (wantsVacant && !wantsOccupied && !isVacant) return false;
+      if (wantsOccupied && !wantsVacant && isVacant) return false;
     }
 
     return true;
@@ -139,6 +136,7 @@ export const sortBuildings = (
 // Check if filters are active
 export const hasActiveFilters = (filters: BuildingFilters): boolean => {
   return !!(
+    filters.buildingId ||
     filters.occupancyRange ||
     filters.revenueRange ||
     filters.unitCountRange ||
@@ -150,6 +148,7 @@ export const hasActiveFilters = (filters: BuildingFilters): boolean => {
 // Get active filter count
 export const getActiveFilterCount = (filters: BuildingFilters): number => {
   let count = 0;
+  if (filters.buildingId) count++;
   if (filters.occupancyRange) count++;
   if (filters.revenueRange) count++;
   if (filters.unitCountRange) count++;

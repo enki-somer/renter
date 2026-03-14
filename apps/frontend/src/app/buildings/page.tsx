@@ -475,13 +475,8 @@ export default function BuildingsPage() {
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           onCreateBuilding={() => setShowWizard(true)}
-          onRefresh={() => queryClient.invalidateQueries({ queryKey: ['buildings'] })}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
           filters={filters}
           onFiltersChange={setFilters}
-          sortOption={sortOption}
-          onSortChange={setSortOption}
         />
 
         {/* Main Content */}

@@ -3,25 +3,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Search, 
-  Filter, 
   Building2, 
   Home, 
   Users, 
   DollarSign, 
   TrendingUp,
-  Plus,
-  RefreshCw,
-  Grid3X3,
-  List,
-  ChevronDown,
-  ChevronUp
+  Plus
 } from 'lucide-react';
 import { Building } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import BuildingAdvancedFilters from './BuildingAdvancedFilters';
-import BuildingFilterChips from './BuildingFilterChips';
-import { BuildingFilters, BuildingSortOption, getActiveFilterCount } from '../../utils/buildingFilters';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select';
+import { BuildingFilters } from '../../utils/buildingFilters';
 
 interface BuildingsHeroSectionProps {
   buildings: Building[];
@@ -37,13 +36,8 @@ interface BuildingsHeroSectionProps {
   searchTerm: string;
   onSearchChange: (term: string) => void;
   onCreateBuilding: () => void;
-  onRefresh: () => void;
-  viewMode: 'grid' | 'list';
-  onViewModeChange: (mode: 'grid' | 'list') => void;
   filters: BuildingFilters;
   onFiltersChange: (filters: BuildingFilters) => void;
-  sortOption: BuildingSortOption;
-  onSortChange: (sortOption: BuildingSortOption) => void;
 }
 
 export default function BuildingsHeroSection({
@@ -53,13 +47,8 @@ export default function BuildingsHeroSection({
   searchTerm,
   onSearchChange,
   onCreateBuilding,
-  onRefresh,
-  viewMode,
-  onViewModeChange,
   filters,
-  onFiltersChange,
-  sortOption,
-  onSortChange
+  onFiltersChange
 }: BuildingsHeroSectionProps) {
   const [animatedStats, setAnimatedStats] = useState({
     totalBuildings: 0,
@@ -67,8 +56,6 @@ export default function BuildingsHeroSection({
     totalRevenue: 0,
     averageOccupancy: 0
   });
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-
   // Calculate stats from buildings data
   const stats = useMemo(() => {
     if (!buildings.length) {
@@ -140,25 +127,22 @@ export default function BuildingsHeroSection({
     }).format(amount);
   };
 
-  const activeFilterCount = getActiveFilterCount(filters);
+  const occupancyFilterValue = filters.status?.includes('vacant')
+    ? (filters.status.length === 1 ? 'vacant' : 'mixed')
+    : filters.status && filters.status.length > 0
+    ? 'occupied'
+    : 'all';
 
-  const handleRemoveFilter = (filterType: keyof BuildingFilters) => {
+  const handleOccupancyFilter = (value: 'all' | 'vacant' | 'occupied') => {
     const newFilters = { ...filters };
-    delete newFilters[filterType];
+    if (value === 'all') {
+      delete newFilters.status;
+    } else if (value === 'vacant') {
+      newFilters.status = ['vacant'];
+    } else {
+      newFilters.status = ['full', 'partial', 'attention'];
+    }
     onFiltersChange(newFilters);
-  };
-
-  const handleClearAllFilters = () => {
-    onFiltersChange({});
-  };
-
-  const handleApplyPreset = (presetFilters: BuildingFilters) => {
-    onFiltersChange(presetFilters);
-  };
-
-  const handleResetFilters = () => {
-    onFiltersChange({});
-    onSortChange({ field: 'name_ar', order: 'asc' });
   };
 
   return (
@@ -180,46 +164,9 @@ export default function BuildingsHeroSection({
               <h1 className="text-4xl lg:text-5xl font-bold mb-2">
                 إدارة المباني
               </h1>
-              <p className="text-white/80 text-lg">
-                إدارة شاملة لمباني العقارات والوحدات السكنية
-              </p>
+            
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onRefresh}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20"
-              >
-                <RefreshCw className="w-4 h-4 ml-2" />
-                تحديث
-              </Button>
-              
-              <div className="flex bg-white/10 backdrop-blur-sm rounded-lg border border-white/20">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onViewModeChange('grid')}
-                  className={`text-white hover:bg-white/20 ${
-                    viewMode === 'grid' ? 'bg-white/20' : ''
-                  }`}
-                >
-                  <Grid3X3 className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onViewModeChange('list')}
-                  className={`text-white hover:bg-white/20 ${
-                    viewMode === 'list' ? 'bg-white/20' : ''
-                  }`}
-                >
-                  <List className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -287,80 +234,68 @@ export default function BuildingsHeroSection({
         {/* Search and Filter Bar */}
         <div className="px-6 pb-6">
           <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 rounded-2xl p-6">
-            <div className="flex flex-col lg:flex-row gap-4">
+            <div className="flex flex-col lg:flex-row gap-4 items-stretch">
               {/* Search Input */}
-              <div className="flex-1 relative">
+              <div className="flex-[2] min-w-[200px] relative">
                 <Search className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white/60 w-5 h-5" />
                 <Input
                   type="text"
                   placeholder="البحث في المباني..."
                   value={searchTerm}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  className="pr-12 text-right bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 focus:border-white/40 focus:ring-white/20 h-12"
+                  className="pr-12 text-right bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 focus:border-white/40 focus:ring-white/20 h-12 w-full"
                 />
               </div>
 
-              {/* Filter Button */}
-              <div className="flex flex-col items-center">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                  className={`bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 h-12 px-4 relative ${
-                    showAdvancedFilters ? 'bg-white/20 shadow-lg' : ''
-                  }`}
-                >
-                  <Filter className="w-4 h-4 ml-2" />
-                  فلترة
-                  {activeFilterCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                  {showAdvancedFilters ? (
-                    <ChevronUp className="w-4 h-4 mr-2" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 mr-2" />
-                  )}
-                </Button>
-                {activeFilterCount === 0 && (
-                  <span className="text-white/60 text-xs mt-1">فلترة سريعة</span>
-                )}
-              </div>
+              {/* Building Select */}
+              <Select
+                value={filters.buildingId || 'all'}
+                onValueChange={(value) => {
+                  const newFilters = { ...filters };
+                  if (value === 'all') delete newFilters.buildingId;
+                  else newFilters.buildingId = value;
+                  onFiltersChange(newFilters);
+                }}
+              >
+                <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-12 w-[150px] shrink-0">
+                  <SelectValue placeholder="اختر المبنى" />
+                </SelectTrigger>
+                <SelectContent className="bg-white/95 backdrop-blur-md border-white/20">
+                  <SelectItem value="all" className="text-gray-900">جميع المباني</SelectItem>
+                  {buildings.map((b) => (
+                    <SelectItem key={b.id} value={b.id} className="text-gray-900">
+                      {b.name_ar || b.name || b.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Vacant / Occupied Filter */}
+              <Select
+                value={occupancyFilterValue === 'mixed' ? 'all' : occupancyFilterValue}
+                onValueChange={(v) => handleOccupancyFilter(v as 'all' | 'vacant' | 'occupied')}
+              >
+                <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-12 w-[110px] shrink-0">
+                  <SelectValue placeholder="حالة الإشغال" />
+                </SelectTrigger>
+                <SelectContent className="bg-white/95 backdrop-blur-md border-white/20">
+                  <SelectItem value="all" className="text-gray-900">الكل</SelectItem>
+                  <SelectItem value="vacant" className="text-gray-900">فارغ</SelectItem>
+                  <SelectItem value="occupied" className="text-gray-900">مشغول</SelectItem>
+                </SelectContent>
+              </Select>
 
               {/* Create Building Button */}
               <Button
                 onClick={onCreateBuilding}
-                className="bg-white text-primary hover:bg-white/90 h-12 px-6 font-semibold shadow-lg"
+                className="bg-white text-primary hover:bg-white/90 h-12 px-5 font-semibold shadow-lg shrink-0 whitespace-nowrap"
               >
-                <Plus className="w-4 h-4 ml-2" />
-                إنشاء مبنى جديد
+                <Plus className="w-4 h-4 ml-2 shrink-0" />
+                <span>إنشاء مبنى جديد</span>
               </Button>
             </div>
           </div>
         </div>
-
-        {/* Advanced Filters Panel */}
-        {showAdvancedFilters && (
-          <div className="px-6 pb-4">
-            <BuildingAdvancedFilters
-              filters={filters}
-              sortOption={sortOption}
-              onFiltersChange={onFiltersChange}
-              onSortChange={onSortChange}
-              onApplyPreset={handleApplyPreset}
-              onReset={handleResetFilters}
-            />
-          </div>
-        )}
-
-        {/* Filter Chips */}
-        <BuildingFilterChips
-          filters={filters}
-          sortOption={sortOption}
-          onRemoveFilter={handleRemoveFilter}
-          onClearAllFilters={handleClearAllFilters}
-          onSortChange={onSortChange}
-        />
       </div>
     </div>
   );
