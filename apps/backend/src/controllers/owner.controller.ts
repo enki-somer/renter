@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { OwnerService } from '../services/owner.service';
+import { ComplaintService } from '../services/complaint.service';
 import { ApiResponse, CreateOwnerRequest, UpdateOwnerRequest, LinkOwnerToBuildingRequest, UpdateOwnerBuildingAreaRequest } from '../types';
 
 export class OwnerController {
@@ -777,6 +778,50 @@ export class OwnerController {
         error: error.message,
         message: 'Failed to retrieve renters',
         message_ar: 'فشل في استرجاع المستأجرين',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Get current owner's complaints (read-only, for buildings they own)
+   * GET /api/owners/me/complaints
+   */
+  static async getMyComplaints(req: Request, res: Response) {
+    try {
+      if (!req.user || req.user.role !== 'owner') {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated as owner',
+          message_ar: 'غير مصادق عليه كمالك',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const buildingId = req.query.buildingId as string | undefined;
+
+      const complaints = await ComplaintService.getOwnerComplaints(req.user.id, buildingId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: complaints,
+        message: 'Complaints retrieved successfully',
+        message_ar: 'تم استرجاع الشكاوى بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting complaints:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve complaints',
+        message_ar: 'فشل في استرجاع الشكاوى',
         timestamp: new Date().toISOString(),
       };
 

@@ -31,7 +31,8 @@ const typeConfig: Record<
   { icon: React.ElementType; label_ar: string; color: string }
 > = {
   collection: { icon: DollarSign, label_ar: 'قبض', color: '#dc2626' },
-  complaint: { icon: MessageSquareWarning, label_ar: 'شكوى', color: '#d97706' },
+  complaint: { icon: MessageSquareWarning, label_ar: 'شكوى جديدة', color: '#d97706' },
+  complaint_resolved: { icon: MessageSquareWarning, label_ar: 'شكوى بانتظار موافقة المستأجر', color: '#0ea5e9' },
   lease_ending: { icon: CalendarClock, label_ar: 'انتهاء عقد', color: '#059669' },
 };
 
@@ -57,7 +58,7 @@ export default function UnitNotificationsModal({
     onClose();
     if (n.type === 'collection' && onViewUnitDetailsWithOptions) {
       onViewUnitDetailsWithOptions(unit, { tab: 'payments' });
-    } else if (n.type === 'complaint' && onViewUnitDetailsWithOptions) {
+    } else if ((n.type === 'complaint' || n.type === 'complaint_resolved') && onViewUnitDetailsWithOptions) {
       onViewUnitDetailsWithOptions(unit, { tab: 'complaints' });
     } else if (n.type === 'lease_ending') {
       if (n.renterId && n.leaseId && onOpenTenantProfile) {

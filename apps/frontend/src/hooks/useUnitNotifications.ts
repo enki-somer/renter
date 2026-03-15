@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { adminApi, notificationsApi } from '../lib/api';
 import { Unit } from '../types';
 
-export type UnitNotificationType = 'collection' | 'complaint' | 'lease_ending';
+export type UnitNotificationType = 'collection' | 'complaint' | 'complaint_resolved' | 'lease_ending';
 
 export interface UnitNotification {
   type: UnitNotificationType;
@@ -127,18 +127,22 @@ export function useUnitNotifications({
         const isResolved = c.status === 'resolved' || c.status === 'closed';
         if (!isResolved) {
           notifs.push({
-            type: 'complaint',
+            type: c.status === 'resolved' ? 'complaint_resolved' : 'complaint',
             id: c.id,
-            title_ar: `شكوى من ${c.tenant_name || 'مستأجر'}`,
+            title_ar: c.status === 'resolved'
+              ? `شكوى من ${c.tenant_name || 'مستأجر'} - بانتظار موافقة المستأجر`
+              : `شكوى من ${c.tenant_name || 'مستأجر'}`,
             created_at: c.created_at,
             isRead: readIds?.has(c.id) ?? false,
             complaintId: c.id,
           });
         } else if (isWithin72h(c.updated_at || c.created_at)) {
           notifs.push({
-            type: 'complaint',
+            type: c.status === 'resolved' ? 'complaint_resolved' : 'complaint',
             id: c.id,
-            title_ar: `شكوى من ${c.tenant_name || 'مستأجر'} (محلولة)`,
+            title_ar: c.status === 'resolved'
+              ? `شكوى من ${c.tenant_name || 'مستأجر'} - بانتظار موافقة المستأجر`
+              : `شكوى من ${c.tenant_name || 'مستأجر'} (مغلقة)`,
             created_at: c.created_at,
             isRead: true,
             read_at: c.updated_at,

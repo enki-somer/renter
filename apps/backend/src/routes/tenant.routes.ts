@@ -50,6 +50,16 @@ router.get(
   ComplaintController.getComplaints
 );
 
+router.put(
+  '/complaints/:id/approve',
+  ComplaintController.approveComplaint
+);
+
+router.put(
+  '/complaints/:id/reopen',
+  ComplaintController.reopenComplaint
+);
+
 // Profile management
 router.get('/profile', TenantController.getProfile);
 

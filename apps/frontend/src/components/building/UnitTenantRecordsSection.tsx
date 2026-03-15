@@ -30,6 +30,9 @@ interface Complaint {
   status: 'pending' | 'in_progress' | 'resolved' | 'closed';
   created_at: string;
   updated_at: string;
+  response_ar?: string | null;
+  reopened_count?: number;
+  resolved_by_id?: string | null;
 }
 
 type ActiveTab = 'payments' | 'complaints' | 'insurance';
@@ -42,10 +45,10 @@ const MONTHS_AR = [
 ];
 
 const COMPLAINT_STATUS: Record<string, { label: string; bg: string; text: string; dot: string }> = {
-  pending:     { label: 'قيد الانتظار',  bg: 'bg-amber-100',   text: 'text-amber-800',   dot: 'bg-amber-400' },
-  in_progress: { label: 'جارٍ المعالجة', bg: 'bg-blue-100',    text: 'text-blue-800',    dot: 'bg-blue-500' },
-  resolved:    { label: 'تم الحل',        bg: 'bg-emerald-100', text: 'text-emerald-800', dot: 'bg-emerald-500' },
-  closed:      { label: 'مغلقة',          bg: 'bg-gray-100',    text: 'text-gray-500',    dot: 'bg-gray-400' },
+  pending:     { label: 'قيد المراجعة',            bg: 'bg-amber-100',     text: 'text-amber-800',     dot: 'bg-amber-400' },
+  in_progress: { label: 'قيد المراجعة',            bg: 'bg-amber-100',     text: 'text-amber-800',     dot: 'bg-amber-400' },
+  resolved:    { label: 'بانتظار موافقة المستأجر', bg: 'bg-sky-100',      text: 'text-sky-800',       dot: 'bg-sky-500' },
+  closed:      { label: 'مغلقة',                    bg: 'bg-emerald-100',  text: 'text-emerald-800',   dot: 'bg-emerald-500' },
 };
 
 const PAYMENT_STATUS: Record<string, { bar: string; badge: string }> = {
@@ -78,6 +81,13 @@ const fmtDate = (d: string | undefined | null) => {
   const dt = new Date(d);
   if (isNaN(dt.getTime())) return '—';
   return `${dt.getDate().toString().padStart(2, '0')}/${(dt.getMonth() + 1).toString().padStart(2, '0')}/${dt.getFullYear()}`;
+};
+
+const getComplaintImageUrl = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (url.startsWith('/uploads/complaints')) return url.replace('/uploads/complaints', '/api/uploads/complaints');
+  return url;
 };
 
 // ── skeleton ───────────────────────────────────────────────────────────────
@@ -215,6 +225,7 @@ export default function UnitTenantRecordsSection({
   // ── tab definitions ───────────────────────────────────────────────────────
 
   const unpaidCount = rentPayments.filter(p => p.status !== 'paid' && !getReceipt(p.id)).length;
+  const complaintsAlertCount = complaints.filter(c => c.status === 'in_progress' || c.status === 'pending').length;
   const allPaidOrReceipted = filteredPayments.length > 0 && filteredPayments.every(p => p.status === 'paid' || !!getReceipt(p.id));
   const collectBtnDisabled =
     filterMonth === 0 ||
@@ -226,7 +237,7 @@ export default function UnitTenantRecordsSection({
     : undefined;
   const tabs = [
     { id: 'payments'   as const, label: 'المدفوعات', Icon: CreditCard,           count: rentPayments.length, alert: unpaidCount },
-    { id: 'complaints' as const, label: 'الشكاوى',   Icon: MessageSquareWarning, count: complaints.length, alert: 0 },
+    { id: 'complaints' as const, label: 'الشكاوى',   Icon: MessageSquareWarning, count: complaints.length, alert: complaintsAlertCount },
     { id: 'insurance'  as const, label: 'التأمين',   Icon: ShieldCheck,          count: 0,                 alert: unitInsuranceData?.payment_status === 'unpaid' ? 1 : 0 },
   ];
 
@@ -341,6 +352,10 @@ export default function UnitTenantRecordsSection({
               allCount={complaints.length}
               loading={complaintsLoading}
               onViewImage={setLightboxUrl}
+              onResolveComplaint={async (id, responseAr) => {
+                await adminApi.resolveComplaint(id, responseAr ? { response_ar: responseAr } : undefined);
+                queryClient.invalidateQueries({ queryKey: ['complaints', 'renter', renterId] });
+              }}
             />
           ) : (
             <InsuranceBody
@@ -714,12 +729,18 @@ function ComplaintsBody({
   allCount,
   loading,
   onViewImage,
+  onResolveComplaint,
 }: {
   complaints: Complaint[];
   allCount: number;
   loading: boolean;
   onViewImage: (url: string) => void;
+  onResolveComplaint?: (id: string, responseAr?: string) => Promise<void>;
 }) {
+  const [expandedResolveId, setExpandedResolveId] = useState<string | null>(null);
+  const [resolveResponseAr, setResolveResponseAr] = useState('');
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+
   if (loading) return <SkeletonRows />;
 
   if (complaints.length === 0) {
@@ -731,50 +752,116 @@ function ComplaintsBody({
     );
   }
 
+  const handleResolve = async (c: Complaint) => {
+    if (!onResolveComplaint) return;
+    setResolvingId(c.id);
+    try {
+      await onResolveComplaint(c.id, resolveResponseAr.trim() || undefined);
+      setExpandedResolveId(null);
+      setResolveResponseAr('');
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
   return (
     <div className="divide-y divide-gray-50">
       {complaints.map(c => {
         const st = COMPLAINT_STATUS[c.status] ?? COMPLAINT_STATUS.closed;
+        const canResolve = (c.status === 'in_progress' || c.status === 'pending') && onResolveComplaint;
+        const isExpanded = expandedResolveId === c.id;
+        const isResolving = resolvingId === c.id;
+        const imageUrl = getComplaintImageUrl(c.image_url);
         return (
           <div
             key={c.id}
-            className="flex items-start gap-4 px-5 py-4 hover:bg-gray-50/80 transition-colors duration-100"
+            className="flex flex-col gap-0 px-5 py-4 hover:bg-gray-50/80 transition-colors duration-100"
           >
-            {/* thumbnail */}
-            {c.image_url ? (
-              <button
-                onClick={() => onViewImage(c.image_url)}
-                className="shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-gray-200 hover:ring-2 hover:ring-[#6d1625]/30 hover:scale-105 transition-all duration-150 shadow-sm"
-              >
-                <img
-                  src={c.image_url}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
-              </button>
-            ) : (
-              <div className="shrink-0 w-14 h-14 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
-                <ImageIcon className="w-5 h-5 text-gray-300" />
-              </div>
-            )}
+            <div className="flex items-start gap-4">
+              {/* thumbnail */}
+              {imageUrl ? (
+                <button
+                  onClick={() => onViewImage(imageUrl)}
+                  className="shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-gray-200 hover:ring-2 hover:ring-[#6d1625]/30 hover:scale-105 transition-all duration-150 shadow-sm"
+                >
+                  <img
+                    src={imageUrl}
+                    alt=""
+                    className="w-full h-full object-cover"
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                </button>
+              ) : (
+                <div className="shrink-0 w-14 h-14 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
+                  <ImageIcon className="w-5 h-5 text-gray-300" />
+                </div>
+              )}
 
-            {/* text */}
-            <div className="flex-1 min-w-0 pt-0.5">
-              <p className="text-sm font-medium text-gray-800 leading-relaxed line-clamp-2">
-                {c.description_ar || <span className="italic text-gray-400">لا يوجد وصف</span>}
-              </p>
-              <div className="flex items-center gap-1.5 mt-1.5">
-                <Clock3 className="w-3.5 h-3.5 text-gray-300 shrink-0" />
-                <p className="text-xs text-gray-400">{fmtDate(c.created_at)}</p>
+              {/* text */}
+              <div className="flex-1 min-w-0 pt-0.5">
+                <p className="text-sm font-medium text-gray-800 leading-relaxed line-clamp-2">
+                  {c.description_ar || <span className="italic text-gray-400">لا يوجد وصف</span>}
+                </p>
+                {c.response_ar && c.status !== 'in_progress' && c.status !== 'pending' && (
+                  <div className="mt-1.5 p-2 rounded-lg bg-sky-50 border border-sky-100">
+                    <p className="text-xs text-sky-800 leading-relaxed">{c.response_ar}</p>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                  <Clock3 className="w-3.5 h-3.5 text-gray-300 shrink-0" />
+                  <p className="text-xs text-gray-400">{fmtDate(c.created_at)}</p>
+                  {(c.reopened_count ?? 0) > 0 && (
+                    <span className="text-xs font-medium px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                      أُعيد فتحها {c.reopened_count} مرة
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* status badge + resolve button */}
+              <div className="shrink-0 self-start mt-0.5 flex flex-col items-end gap-1.5">
+                <span className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${st.bg} ${st.text}`}>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
+                  {st.label}
+                </span>
+                {canResolve && !isExpanded && (
+                  <button
+                    onClick={() => setExpandedResolveId(c.id)}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    تم الحل
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* status badge */}
-            <span className={`shrink-0 self-start mt-0.5 flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${st.bg} ${st.text}`}>
-              <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
-              {st.label}
-            </span>
+            {/* inline resolve form */}
+            {canResolve && isExpanded && (
+              <div className="mt-3 pl-[72px] pr-0 flex flex-col gap-2">
+                <textarea
+                  value={resolveResponseAr}
+                  onChange={e => setResolveResponseAr(e.target.value)}
+                  placeholder="رد / تعليق (اختياري)"
+                  rows={2}
+                  className="text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:ring-2 focus:ring-[#6d1625]/20 focus:border-[#6d1625]/40"
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleResolve(c)}
+                    disabled={isResolving}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {isResolving ? 'جاري...' : 'تأكيد'}
+                  </button>
+                  <button
+                    onClick={() => { setExpandedResolveId(null); setResolveResponseAr(''); }}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         );
       })}

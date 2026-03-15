@@ -147,5 +147,12 @@ router.get(
   OwnerController.getMyRenters
 );
 
+router.get(
+  '/owners/me/complaints',
+  authenticate,
+  requireRole('owner'),
+  OwnerController.getMyComplaints
+);
+
 export default router;
 

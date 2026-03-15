@@ -239,8 +239,14 @@ export class ComplaintController {
       }
 
       const { id } = req.params;
+      const { response: responseText, response_ar: responseAr } = req.body;
 
-      const complaint = await ComplaintService.updateComplaintStatus(id, 'resolved');
+      const complaint = await ComplaintService.resolveComplaint(
+        id,
+        req.user.id,
+        responseText,
+        responseAr
+      );
 
       const response: ApiResponse = {
         success: true,
@@ -259,6 +265,114 @@ export class ComplaintController {
         error: error.message,
         message: 'Failed to resolve complaint',
         message_ar: 'فشل في حل الشكوى',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Tenant approves complaint resolution
+   * PUT /api/tenant/complaints/:id/approve
+   */
+  static async approveComplaint(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const renter = await RenterService.getRenterByUserId(req.user.id);
+      if (!renter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Tenant not found',
+          message_ar: 'المستأجر غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      const { id } = req.params;
+      const complaint = await ComplaintService.approveComplaint(id, renter.id);
+
+      const response: ApiResponse = {
+        success: true,
+        data: complaint,
+        message: 'Complaint closed successfully',
+        message_ar: 'تم إغلاق الشكوى بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error approving complaint:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to approve complaint',
+        message_ar: 'فشل في إغلاق الشكوى',
+        timestamp: new Date().toISOString(),
+      };
+      
+      res.status(500).json(response);
+    }
+  }
+
+  /**
+   * Tenant reopens complaint
+   * PUT /api/tenant/complaints/:id/reopen
+   */
+  static async reopenComplaint(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const renter = await RenterService.getRenterByUserId(req.user.id);
+      if (!renter) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Tenant not found',
+          message_ar: 'المستأجر غير موجود',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(404).json(response);
+      }
+
+      const { id } = req.params;
+      const complaint = await ComplaintService.reopenComplaint(id, renter.id);
+
+      const response: ApiResponse = {
+        success: true,
+        data: complaint,
+        message: 'Complaint reopened successfully',
+        message_ar: 'تم إعادة فتح الشكوى بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error reopening complaint:', error);
+      
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to reopen complaint',
+        message_ar: 'فشل في إعادة فتح الشكوى',
         timestamp: new Date().toISOString(),
       };
       
