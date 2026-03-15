@@ -145,6 +145,13 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
   };
 
   const handleSubmit = () => {
+    // Validate amount (required)
+    const amountNum = parseFloat(amount);
+    if (!amount || isNaN(amountNum) || amountNum < 0) {
+      toast.error('يرجى إدخال المبلغ');
+      return;
+    }
+
     if (editingBill) {
       // Validate recipients
       if (selectedRecipients.size === 0) {
@@ -181,19 +188,14 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
       return;
     }
 
-    // Validate for new bill
-    if (!selectedFile) {
-      toast.error('يرجى اختيار صورة الفاتورة');
-      return;
-    }
-
+    // Validate for new bill - recipients required
     if (selectedRecipients.size === 0) {
       toast.error('يرجى اختيار مستلم واحد على الأقل');
       return;
     }
 
     const formData = new FormData();
-    formData.append('bill_image', selectedFile);
+    if (selectedFile) formData.append('bill_image', selectedFile);
     if (note) formData.append('note', note);
     if (noteAr) formData.append('note_ar', noteAr);
     if (amount) formData.append('amount', amount);
@@ -265,7 +267,7 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
             {/* Image Upload */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                صورة الفاتورة {editingBill && <span className="text-gray-500 text-xs">(اختياري - اختر صورة جديدة لاستبدالها)</span>}
+                صورة الفاتورة <span className="text-gray-500 text-xs">(اختياري)</span>
               </label>
               {filePreview ? (
                 <div className="relative">
@@ -315,7 +317,7 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
 
             {/* Amount */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">المبلغ (اختياري)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">المبلغ *</label>
               <Input
                 type="number"
                 value={amount}
@@ -351,8 +353,7 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
             {/* Recipients Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                المستلمون ({selectedRecipients.size} محدّد)
-                {editingBill && <span className="text-gray-500 text-xs">(يمكنك إضافة أو إزالة مستلمين)</span>}
+                المستلمون * ({selectedRecipients.size} محدّد)
               </label>
                 <div className="relative mb-3">
                   <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -419,14 +420,16 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
               disabled={
                 uploadMutation.isPending || 
                 (selectedRecipients.size === 0) ||
-                (!editingBill && !selectedFile)
+                !amount ||
+                isNaN(parseFloat(amount)) ||
+                parseFloat(amount) < 0
               }
               className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               title={
                 selectedRecipients.size === 0 
                   ? 'يرجى اختيار مستلم واحد على الأقل'
-                  : !editingBill && !selectedFile
-                  ? 'يرجى اختيار صورة الفاتورة'
+                  : !amount || isNaN(parseFloat(amount)) || parseFloat(amount) < 0
+                  ? 'يرجى إدخال المبلغ'
                   : undefined
               }
             >
@@ -438,8 +441,8 @@ export default function BillUploadModal({ isOpen, onClose, onSuccess, editingBil
                   : 'حفظ التغييرات'
                 : selectedRecipients.size === 0
                 ? 'اختر مستلمين أولاً'
-                : !selectedFile
-                ? 'اختر صورة أولاً'
+                : !amount || isNaN(parseFloat(amount)) || parseFloat(amount) < 0
+                ? 'أدخل المبلغ'
                 : 'رفع الفاتورة'}
             </Button>
           </div>

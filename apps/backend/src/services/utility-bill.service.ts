@@ -753,7 +753,7 @@ export class UtilityBillService {
   /**
    * Get available tenants/units for a collector
    */
-  static async getAvailableRecipients(collectorId: string): Promise<Array<{
+  static async getAvailableRecipients(collectorId: string, buildingId?: string): Promise<Array<{
     tenant_id: string;
     tenant_name: string;
     unit_id: string | null;
@@ -764,6 +764,7 @@ export class UtilityBillService {
     // Get all renters with active leases for this collector's buildings
     // We need user_id for notifications, so we filter for renters that have user accounts
     // Note: Only renters with user accounts will appear (required for FCM notifications)
+    const buildingFilter = buildingId ? ' AND cb.building_id = $2' : '';
     const query = `
       SELECT DISTINCT ON (u.id, un.id)
         u.id as tenant_id,
@@ -779,11 +780,12 @@ export class UtilityBillService {
       INNER JOIN renters r ON r.id = l.renter_id
       INNER JOIN users u ON u.id = r.user_id
       WHERE cb.collector_id = $1
-        AND r.user_id IS NOT NULL
+        AND r.user_id IS NOT NULL${buildingFilter}
       ORDER BY u.id, un.id, building_name_ar, unit_number, tenant_name
     `;
 
-    const result = await DatabaseService.query(query, [collectorId]);
+    const params = buildingId ? [collectorId, buildingId] : [collectorId];
+    const result = await DatabaseService.query(query, params);
     return result.rows;
   }
 }

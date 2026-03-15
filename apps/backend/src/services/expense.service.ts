@@ -46,12 +46,12 @@ export class ExpenseService {
   static async createExpenseReceipt(
     collectorId: string,
     amount: number,
-    receiptFile: any,
+    receiptFile?: any,
     description?: string,
     descriptionAr?: string,
     buildingId?: string
   ): Promise<ExpenseReceipt> {
-    const receiptFileUrl = await this.saveReceiptFile(receiptFile);
+    const receiptFileUrl = receiptFile ? await this.saveReceiptFile(receiptFile) : null;
 
     const query = `
       INSERT INTO expense_receipts (

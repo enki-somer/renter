@@ -22,19 +22,30 @@ export class UtilityBillController {
       const { note, note_ar, amount, bill_type, recipients: recipientsRaw } = req.body;
       const file = req.file;
 
-      if (!file) {
+      // Validate amount (required)
+      if (amount === undefined || amount === null || amount === '') {
         const response: ApiResponse = {
           success: false,
-          message: 'Bill image is required',
-          message_ar: 'صورة الفاتورة مطلوبة',
+          message: 'Amount is required',
+          message_ar: 'المبلغ مطلوب',
           timestamp: new Date().toISOString(),
         };
         return res.status(400).json(response);
       }
 
-      // Validate file type
+      let parsedAmount = parseFloat(amount);
+      if (isNaN(parsedAmount) || parsedAmount < 0) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Amount must be a valid positive number',
+          message_ar: 'يجب أن يكون المبلغ رقماً موجباً صحيحاً',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(400).json(response);
+      }
+
       const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
-      if (!allowedTypes.includes(file.mimetype)) {
+      if (file && !allowedTypes.includes(file.mimetype)) {
         const response: ApiResponse = {
           success: false,
           message: 'Invalid file type. Only images (JPEG, PNG) are allowed',
@@ -44,9 +55,8 @@ export class UtilityBillController {
         return res.status(400).json(response);
       }
 
-      // Validate file size (5MB max)
       const maxSize = 5 * 1024 * 1024; // 5MB
-      if (file.size > maxSize) {
+      if (file && file.size > maxSize) {
         const response: ApiResponse = {
           success: false,
           message: 'File size exceeds 5MB limit',
@@ -100,21 +110,6 @@ export class UtilityBillController {
         }
       }
 
-      // Validate amount if provided
-      let parsedAmount: number | undefined;
-      if (amount !== undefined && amount !== null && amount !== '') {
-        parsedAmount = parseFloat(amount);
-        if (isNaN(parsedAmount) || parsedAmount < 0) {
-          const response: ApiResponse = {
-            success: false,
-            message: 'Amount must be a valid positive number',
-            message_ar: 'يجب أن يكون المبلغ رقماً موجباً صحيحاً',
-            timestamp: new Date().toISOString(),
-          };
-          return res.status(400).json(response);
-        }
-      }
-
       // Validate bill_type
       const validBillTypes = ['electric', 'water', 'combined'];
       const billType = bill_type && validBillTypes.includes(bill_type) 
@@ -124,7 +119,7 @@ export class UtilityBillController {
       const bill = await UtilityBillService.createUtilityBill(
         req.user.id,
         file,
-        recipients,
+        recipients as Array<{ tenant_id: string; unit_id?: string; renter_id?: string }>,
         note,
         note_ar,
         parsedAmount,
@@ -254,7 +249,8 @@ export class UtilityBillController {
         return res.status(401).json(response);
       }
 
-      const recipients = await UtilityBillService.getAvailableRecipients(req.user.id);
+      const buildingId = req.query.building_id as string | undefined;
+      const recipients = await UtilityBillService.getAvailableRecipients(req.user.id, buildingId);
 
       const response: ApiResponse = {
         success: true,
