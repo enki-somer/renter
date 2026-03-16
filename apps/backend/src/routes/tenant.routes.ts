@@ -41,7 +41,7 @@ router.get('/building-rules', TenantController.getBuildingRules);
 // Complaints
 router.post(
   '/complaints',
-  upload.single('image'),
+  upload.array('images', 5),
   ComplaintController.createComplaint
 );
 
@@ -57,6 +57,7 @@ router.put(
 
 router.put(
   '/complaints/:id/reopen',
+  upload.fields([{ name: 'images', maxCount: 5 }]),
   ComplaintController.reopenComplaint
 );
 

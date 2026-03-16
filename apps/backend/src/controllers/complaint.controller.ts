@@ -22,40 +22,40 @@ export class ComplaintController {
       }
 
       const { description, description_ar } = req.body;
-      const file = req.file;
+      const files = (req.files as Express.Multer.File[]) ?? [];
 
-      if (!file) {
+      if (!files || files.length === 0) {
         const response: ApiResponse = {
           success: false,
-          message: 'Image file is required',
-          message_ar: 'صورة الشكوى مطلوبة',
+          message: 'At least one image is required',
+          message_ar: 'صورة واحدة على الأقل مطلوبة',
           timestamp: new Date().toISOString(),
         };
         return res.status(400).json(response);
       }
 
-      // Validate file type (only images)
+      // Validate file types and size (5MB max each)
       const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
-      if (!allowedTypes.includes(file.mimetype)) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'Invalid file type. Only images (JPEG, PNG) are allowed',
-          message_ar: 'نوع الملف غير صحيح. يُسمح بصور JPEG و PNG فقط',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(400).json(response);
-      }
-
-      // Validate file size (5MB max)
       const maxSize = 5 * 1024 * 1024; // 5MB
-      if (file.size > maxSize) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'File size exceeds 5MB limit',
-          message_ar: 'حجم الملف يتجاوز الحد المسموح به (5 ميجابايت)',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(400).json(response);
+      for (const file of files) {
+        if (!allowedTypes.includes(file.mimetype)) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'Invalid file type. Only images (JPEG, PNG) are allowed',
+            message_ar: 'نوع الملف غير صحيح. يُسمح بصور JPEG و PNG فقط',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(400).json(response);
+        }
+        if (file.size > maxSize) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'File size exceeds 5MB limit',
+            message_ar: 'حجم الملف يتجاوز الحد المسموح به (5 ميجابايت)',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(400).json(response);
+        }
       }
 
       // Get renter (tenant) by user_id
@@ -90,7 +90,7 @@ export class ComplaintController {
 
       const complaint = await ComplaintService.createComplaint(
         renter.id,
-        file,
+        files,
         description,
         description_ar,
         buildingId,
@@ -354,7 +354,18 @@ export class ComplaintController {
       }
 
       const { id } = req.params;
-      const complaint = await ComplaintService.reopenComplaint(id, renter.id);
+      const notes = req.body?.notes as string | undefined;
+      const notesAr = req.body?.notes_ar as string | undefined;
+      const files = req.files as { images?: Express.Multer.File[] } | undefined;
+      const imageFiles = files?.images ?? [];
+
+      const complaint = await ComplaintService.reopenComplaint(
+        id,
+        renter.id,
+        notes,
+        notesAr,
+        imageFiles
+      );
 
       const response: ApiResponse = {
         success: true,
