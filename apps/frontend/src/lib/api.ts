@@ -1310,8 +1310,8 @@ export const adminApi = {
   },
 
   // Resolve complaint
-  resolveComplaint: async (id: string, p0?: { response_ar: string }): Promise<any> => {
-    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/resolve`);
+  resolveComplaint: async (id: string, opts?: { response_ar: string }): Promise<any> => {
+    const response = await api.put<ApiResponse<any>>(`/admin/complaints/${id}/resolve`, opts ?? {});
     return response.data.data;
   },
 

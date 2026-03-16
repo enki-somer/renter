@@ -12,6 +12,7 @@ import { paymentApi, adminApi, insuranceApi } from '../../lib/api';
 import { Payment, PaymentReceipt, Lease, Renter, Unit, UnitInsuranceWithDetails } from '../../types';
 import ReceiptPrint from '../collector/ReceiptPrint';
 import AdminCollectionModal from '../admin/AdminCollectionModal';
+import ComplaintDetailModal from './ComplaintDetailModal';
 
 // ── types ──────────────────────────────────────────────────────────────────
 
@@ -33,6 +34,19 @@ interface Complaint {
   response_ar?: string | null;
   reopened_count?: number;
   resolved_by_id?: string | null;
+  tenant_approved_at?: string | null;
+  tenant_name?: string;
+  building_name?: string;
+  unit_number?: string;
+  unit_display_name?: string;
+  image_urls?: string[];
+  follow_ups?: {
+    notes_ar: string | null;
+    admin_notes_ar: string | null;
+    previous_response_ar?: string | null;
+    created_at: string;
+    image_urls?: string[];
+  }[];
 }
 
 type ActiveTab = 'payments' | 'complaints' | 'insurance';
@@ -140,6 +154,7 @@ export default function UnitTenantRecordsSection({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [showCollection, setShowCollection] = useState(false);
   const [isInsuranceCollection, setIsInsuranceCollection] = useState(false);
+  const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
 
   // ── queries ──────────────────────────────────────────────────────────────
 
@@ -352,6 +367,7 @@ export default function UnitTenantRecordsSection({
               allCount={complaints.length}
               loading={complaintsLoading}
               onViewImage={setLightboxUrl}
+              onSelectComplaint={setSelectedComplaint}
               onResolveComplaint={async (id, responseAr) => {
                 await adminApi.resolveComplaint(id, responseAr ? { response_ar: responseAr } : undefined);
                 queryClient.invalidateQueries({ queryKey: ['complaints', 'renter', renterId] });
@@ -382,10 +398,23 @@ export default function UnitTenantRecordsSection({
         />
       )}
 
+      {/* ── complaint detail modal ── */}
+      {selectedComplaint && (
+        <ComplaintDetailModal
+          complaint={selectedComplaint}
+          onClose={() => setSelectedComplaint(null)}
+          onViewImage={setLightboxUrl}
+          onResolve={async (id, responseAr) => {
+            await adminApi.resolveComplaint(id, responseAr ? { response_ar: responseAr } : undefined);
+            queryClient.invalidateQueries({ queryKey: ['complaints', 'renter', renterId] });
+          }}
+        />
+      )}
+
       {/* ── lightbox ── */}
       {lightboxUrl && (
         <div
-          className="fixed inset-0 bg-black/85 flex items-center justify-center z-[70] p-6"
+          className="fixed inset-0 bg-black/85 flex items-center justify-center z-[90] p-6"
           onClick={() => setLightboxUrl(null)}
         >
           <div className="relative max-w-xl w-full" onClick={e => e.stopPropagation()}>
@@ -729,12 +758,14 @@ function ComplaintsBody({
   allCount,
   loading,
   onViewImage,
+  onSelectComplaint,
   onResolveComplaint,
 }: {
   complaints: Complaint[];
   allCount: number;
   loading: boolean;
   onViewImage: (url: string) => void;
+  onSelectComplaint?: (c: Complaint) => void;
   onResolveComplaint?: (id: string, responseAr?: string) => Promise<void>;
 }) {
   const [expandedResolveId, setExpandedResolveId] = useState<string | null>(null);
@@ -818,12 +849,21 @@ function ComplaintsBody({
                 </div>
               </div>
 
-              {/* status badge + resolve button */}
+              {/* status badge + actions */}
               <div className="shrink-0 self-start mt-0.5 flex flex-col items-end gap-1.5">
                 <span className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${st.bg} ${st.text}`}>
                   <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
                   {st.label}
                 </span>
+                {onSelectComplaint && (
+                  <button
+                    onClick={() => onSelectComplaint(c)}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#6d1625] text-white hover:bg-[#8a1c2f] flex items-center gap-1"
+                  >
+                    <Eye className="w-3 h-3" />
+                    عرض التفاصيل
+                  </button>
+                )}
                 {canResolve && !isExpanded && (
                   <button
                     onClick={() => setExpandedResolveId(c.id)}
