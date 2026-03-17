@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Plus, Trash2, Eye, EyeOff, Paperclip, Building2, MapPin, FileText } from 'lucide-react';
+import { Users, Plus, Trash2, Eye, EyeOff, Paperclip, Building2, MapPin, FileText, Pencil } from 'lucide-react';
 import { Input } from '../../ui/input';
 import { WizardState, WizardBuilding, WizardOwnerWithArea, WizardCollector } from '../../../types/wizard';
 import WizardOwnerModal from './WizardOwnerModal';
@@ -13,9 +13,11 @@ interface BuildingInfoStepProps {
   setErrors: (errors: Record<string, string>) => void;
   addWizardOwner: (owner: WizardOwnerWithArea) => void;
   removeWizardOwner: (index: number) => void;
+  updateWizardOwner: (index: number, owner: WizardOwnerWithArea) => void;
   toggleOwnerVisibility: (index: number) => void;
   addWizardCollector: (collector: WizardCollector) => void;
   removeWizardCollector: (index: number) => void;
+  updateWizardCollector: (index: number, collector: WizardCollector) => void;
 }
 
 export default function BuildingInfoStep({
@@ -24,12 +26,16 @@ export default function BuildingInfoStep({
   setErrors,
   addWizardOwner,
   removeWizardOwner,
+  updateWizardOwner,
   toggleOwnerVisibility,
   addWizardCollector,
   removeWizardCollector,
+  updateWizardCollector,
 }: BuildingInfoStepProps) {
   const [showOwnerModal, setShowOwnerModal] = useState(false);
   const [showCollectorModal, setShowCollectorModal] = useState(false);
+  const [editingOwnerIndex, setEditingOwnerIndex] = useState<number | null>(null);
+  const [editingCollectorIndex, setEditingCollectorIndex] = useState<number | null>(null);
 
   const handleInputChange = (field: keyof WizardBuilding, value: string | number | undefined) => {
     updateBuilding({ [field]: value });
@@ -38,8 +44,8 @@ export default function BuildingInfoStep({
     }
   };
 
-  const allocatedAreaSqm = state.owners.reduce((sum, o) => sum + o.area_sqm, 0);
-  const totalAreaSqm = state.building.total_area_sqm || 0;
+  const allocatedAreaSqm = state.owners.reduce((sum, o) => sum + (Number(o.area_sqm) || 0), 0);
+  const totalAreaSqm = Number(state.building.total_area_sqm) || 0;
   const remainingArea = totalAreaSqm - allocatedAreaSqm;
 
   return (
@@ -166,7 +172,7 @@ export default function BuildingInfoStep({
           <h4 className="text-base font-bold text-gray-900">الملاك</h4>
           <button
             type="button"
-            onClick={() => setShowOwnerModal(true)}
+            onClick={() => { setEditingOwnerIndex(null); setShowOwnerModal(true); }}
             disabled={!totalAreaSqm || totalAreaSqm <= 0}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title={!totalAreaSqm ? 'أدخل المساحة الإجمالية أولاً' : ''}
@@ -262,6 +268,15 @@ export default function BuildingInfoStep({
 
                       <button
                         type="button"
+                        onClick={() => { setEditingOwnerIndex(index); setShowOwnerModal(true); }}
+                        className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                        title="تعديل"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => removeWizardOwner(index)}
                         className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
                         title="حذف"
@@ -283,7 +298,7 @@ export default function BuildingInfoStep({
           <h4 className="text-base font-bold text-gray-900">المحصلون</h4>
           <button
             type="button"
-            onClick={() => setShowCollectorModal(true)}
+            onClick={() => { setEditingCollectorIndex(null); setShowCollectorModal(true); }}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -327,14 +342,24 @@ export default function BuildingInfoStep({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeWizardCollector(index)}
-                      className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
-                      title="حذف"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => { setEditingCollectorIndex(index); setShowCollectorModal(true); }}
+                        className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                        title="تعديل"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeWizardCollector(index)}
+                        className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+                        title="حذف"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -346,12 +371,24 @@ export default function BuildingInfoStep({
       {showOwnerModal && (
         <WizardOwnerModal
           totalAreaSqm={totalAreaSqm}
-          allocatedAreaSqm={allocatedAreaSqm}
+          allocatedAreaSqm={
+            editingOwnerIndex !== null
+              ? allocatedAreaSqm - (Number(state.owners[editingOwnerIndex]?.area_sqm) || 0)
+              : allocatedAreaSqm
+          }
           onAdd={(owner) => {
             addWizardOwner(owner);
             setShowOwnerModal(false);
+            setEditingOwnerIndex(null);
           }}
-          onClose={() => setShowOwnerModal(false)}
+          onClose={() => { setShowOwnerModal(false); setEditingOwnerIndex(null); }}
+          initialOwner={editingOwnerIndex !== null ? state.owners[editingOwnerIndex] : undefined}
+          editIndex={editingOwnerIndex ?? -1}
+          onReplace={(index, owner) => {
+            updateWizardOwner(index, owner);
+            setShowOwnerModal(false);
+            setEditingOwnerIndex(null);
+          }}
         />
       )}
 
@@ -360,8 +397,16 @@ export default function BuildingInfoStep({
           onAdd={(collector) => {
             addWizardCollector(collector);
             setShowCollectorModal(false);
+            setEditingCollectorIndex(null);
           }}
-          onClose={() => setShowCollectorModal(false)}
+          onClose={() => { setShowCollectorModal(false); setEditingCollectorIndex(null); }}
+          initialCollector={editingCollectorIndex !== null ? state.collectors[editingCollectorIndex] : undefined}
+          editIndex={editingCollectorIndex ?? -1}
+          onReplace={(index, collector) => {
+            updateWizardCollector(index, collector);
+            setShowCollectorModal(false);
+            setEditingCollectorIndex(null);
+          }}
         />
       )}
     </div>

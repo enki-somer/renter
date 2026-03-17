@@ -68,6 +68,20 @@ CREATE TABLE IF NOT EXISTS units (
     UNIQUE(floor_id, unit_number)
 );
 
+-- Users table for authentication (collector system)
+-- NOTE: Must be created BEFORE renters (renters.user_id references users.id)
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email_or_phone VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'collector' CHECK (role IN ('admin', 'collector', 'owner', 'tenant')),
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    name VARCHAR(255),
+    phone VARCHAR(20),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Renters table
 CREATE TABLE IF NOT EXISTS renters (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -90,19 +104,6 @@ CREATE TABLE IF NOT EXISTS renters (
 
 -- Index for renter user_id
 CREATE INDEX IF NOT EXISTS idx_renters_user_id ON renters(user_id);
-
--- Users table for authentication (collector system)
-CREATE TABLE IF NOT EXISTS users (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    email_or_phone VARCHAR(255) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'collector' CHECK (role IN ('admin', 'collector', 'owner', 'tenant')),
-    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
-    name VARCHAR(255),
-    phone VARCHAR(20),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
 
 -- Leases table (rental agreements)
 CREATE TABLE IF NOT EXISTS leases (

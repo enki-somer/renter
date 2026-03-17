@@ -3,14 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { buildingApi, unitApi, leaseApi, floorApi, renterApi } from '../../../lib/api';
+import { buildingApi, unitApi, leaseApi, floorApi, renterApi, ownerApi, collectorApi, collectorSalaryApi, employeeApi } from '../../../lib/api';
 import { Building, Floor, Unit } from '../../../types';
 import { Button } from '../../../components/ui/button';
 import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
 import UnifiedBuildingView from '../../../components/building/UnifiedBuildingView';
 import UnitDetailsModal from '../../../components/building/UnitDetailsModal';
 import UnitFormModal from '../../../components/building/UnitFormModal';
-import BuildingSettingsModal from '../../../components/building/BuildingSettingsModal';
+import BuildingCreationWizard from '../../../components/building/BuildingCreationWizard';
 import FloorFormModal from '../../../components/building/FloorFormModal';
 import ConfirmationDialog from '../../../components/ui/confirmation-dialog';
 import TenantProfileModal from '../../../components/building/TenantProfileModal';
@@ -353,12 +353,115 @@ export default function BuildingDetailPage() {
         description_ar?: string;
       }>;
     }>;
+    owners?: Array<{ id?: string; name: string; phone?: string; username: string; password: string; national_id?: string; area_sqm: number; is_visible: boolean; documents?: any[] }>;
+    collectors?: Array<{ type: string; collector_id?: string; name?: string; username?: string; monthly_salary?: number; phone?: string; password?: string; national_id?: string; documents?: any[] }>;
+    employees?: Array<{ id?: string; name: string; name_ar?: string; national_id?: string; phone?: string; role: string; role_ar?: string; monthly_salary: number; documents?: any[] }>;
   }) => {
     try {
       // 1. Update building info
       await updateBuildingMutation.mutateAsync(data.building);
 
-      // 2. Sync floors and units
+      // 2. Sync owners
+      if (data.owners) {
+        const ownersRes = await ownerApi.getAll();
+        const linkedOwnerIds = new Set(
+          (ownersRes || [])
+            .flatMap((o: any) => (o.owner_buildings || []).map((ob: any) => ({ owner: o, ob })))
+            .filter(({ ob }: any) => ob.building?.id === buildingId)
+            .map(({ owner }: any) => owner.id)
+        );
+        const newOwnerIds = new Set(data.owners.filter(o => o.id).map(o => o.id as string));
+        for (const ownerId of linkedOwnerIds) {
+          if (!newOwnerIds.has(ownerId)) {
+            await ownerApi.unlinkFromBuilding(ownerId, buildingId);
+          }
+        }
+        for (const wo of data.owners) {
+          if (wo.id) {
+            await ownerApi.updateBuildingArea(wo.id, buildingId, wo.area_sqm, wo.is_visible);
+          } else {
+            const created = await ownerApi.create({
+              name: wo.name,
+              phone: wo.phone,
+              username: wo.username,
+              password: wo.password || 'changeme123',
+              national_id: wo.national_id,
+              documents: wo.documents?.length ? wo.documents : undefined,
+            });
+            await ownerApi.linkToBuilding(created.id, buildingId, wo.area_sqm, wo.is_visible);
+          }
+        }
+      }
+
+      // 3. Sync collectors
+      if (data.collectors) {
+        const collectorsRes = await collectorApi.getAll();
+        const assignedCollectorIds = new Set(
+          (collectorsRes || []).filter((c: any) => (c.buildings || []).some((b: any) => b.id === buildingId)).map((c: any) => c.id)
+        );
+        const newCollectorIds = new Set(
+          data.collectors.map(c => c.type === 'existing' ? c.collector_id : null).filter(Boolean) as string[]
+        );
+        for (const cid of assignedCollectorIds) {
+          if (!newCollectorIds.has(cid)) {
+            await collectorApi.unassignBuilding(cid, buildingId);
+          }
+        }
+        for (const wc of data.collectors) {
+          if (wc.type === 'existing' && wc.collector_id) {
+            const currentIds = (await collectorApi.getById(wc.collector_id))?.buildings?.map((b: any) => b.id) || [];
+            if (!currentIds.includes(buildingId)) {
+              await collectorApi.assignBuildings(wc.collector_id, [...currentIds, buildingId]);
+            }
+            if (wc.monthly_salary != null && wc.monthly_salary > 0) {
+              await collectorSalaryApi.setCollectorBuildingSalary(wc.collector_id, buildingId, wc.monthly_salary);
+            }
+          } else if (wc.type === 'new') {
+            const created = await collectorApi.create({
+              name: (wc as any).name,
+              phone: (wc as any).phone,
+              username: (wc as any).username,
+              password: (wc as any).password || 'changeme123',
+              national_id: (wc as any).national_id,
+              documents: (wc as any).documents?.length ? (wc as any).documents : undefined,
+            });
+            await collectorApi.assignBuildings(created.id, [buildingId]);
+            if ((wc as any).monthly_salary && (wc as any).monthly_salary > 0) {
+              await collectorSalaryApi.setCollectorBuildingSalary(created.id, buildingId, (wc as any).monthly_salary);
+            }
+          }
+        }
+      }
+
+      // 4. Sync employees
+      if (data.employees) {
+        const employeesRes = await employeeApi.list({ building_id: buildingId });
+        const assignedEmployeeIds = new Set((employeesRes || []).map((e: any) => e.id));
+        const newEmployeeIds = new Set(data.employees.filter(e => e.id).map(e => e.id as string));
+        for (const eid of assignedEmployeeIds) {
+          if (!newEmployeeIds.has(eid)) {
+            await employeeApi.removeAssignment(eid, buildingId);
+          }
+        }
+        for (const we of data.employees) {
+          if (we.id) {
+            await employeeApi.updateAssignment(we.id, buildingId, { monthly_salary: we.monthly_salary });
+          } else {
+            const created = await employeeApi.create({
+              name: we.name,
+              name_ar: we.name_ar,
+              national_id: we.national_id,
+              phone: we.phone,
+              documents: we.documents?.length ? we.documents : undefined,
+              role: we.role,
+              role_ar: we.role_ar,
+            });
+            await employeeApi.assignToBuilding(created.id, { building_id: buildingId, monthly_salary: we.monthly_salary });
+          }
+        }
+      }
+
+      // 5. Sync floors and units
       const existingFloorIds = new Set(floors.map(f => f.id).filter(Boolean));
       const newFloorIds = new Set(data.floors.map(f => f.id).filter(Boolean) as string[]);
       
@@ -454,6 +557,8 @@ export default function BuildingDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+      queryClient.invalidateQueries({ queryKey: ['owners'] });
+      queryClient.invalidateQueries({ queryKey: ['collectors'] });
 
       toast.success('تم تحديث المبنى بنجاح', {
         description: 'تم حفظ جميع التغييرات على المبنى والطوابق والوحدات',
@@ -672,14 +777,14 @@ export default function BuildingDetailPage() {
         )}
 
         {showBuildingSettings && building && (
-          <BuildingSettingsModal
-            building={building}
-            floors={floors}
-            units={uniqueUnits}
-            isOpen={showBuildingSettings}
+          <BuildingCreationWizard
             onClose={() => setShowBuildingSettings(false)}
-            onSubmit={handleBuildingSettingsSubmit}
-            isLoading={updateBuildingMutation.isPending}
+            onSuccess={() => {
+              setShowBuildingSettings(false);
+              queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+            }}
+            initialData={{ buildingId: building.id, building }}
+            onSubmitEdit={handleBuildingSettingsSubmit}
           />
         )}
 

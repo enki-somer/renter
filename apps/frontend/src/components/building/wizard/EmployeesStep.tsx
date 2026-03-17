@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Plus, Trash2, Briefcase, DollarSign } from 'lucide-react';
+import { Users, Plus, Trash2, Briefcase, DollarSign, Pencil } from 'lucide-react';
 import { WizardState, WizardEmployee } from '../../../types/wizard';
 import WizardEmployeeModal from './WizardEmployeeModal';
 
@@ -25,14 +25,17 @@ interface EmployeesStepProps {
   state: WizardState;
   addWizardEmployee: (employee: WizardEmployee) => void;
   removeWizardEmployee: (index: number) => void;
+  updateWizardEmployee: (index: number, employee: WizardEmployee) => void;
 }
 
 export default function EmployeesStep({
   state,
   addWizardEmployee,
   removeWizardEmployee,
+  updateWizardEmployee,
 }: EmployeesStepProps) {
   const [showModal, setShowModal] = useState(false);
+  const [editingEmployeeIndex, setEditingEmployeeIndex] = useState<number | null>(null);
 
   const totalMonthlyCost = state.employees.reduce((sum, e) => sum + e.monthly_salary, 0);
 
@@ -98,7 +101,13 @@ export default function EmployeesStep({
                 <p className="text-xs text-gray-400">/ شهر</p>
               </div>
 
-              {/* Remove */}
+              <button
+                onClick={() => { setEditingEmployeeIndex(index); setShowModal(true); }}
+                className="p-2 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600 transition-colors shrink-0"
+                title="تعديل"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
               <button
                 onClick={() => removeWizardEmployee(index)}
                 className="p-2 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500 transition-colors shrink-0"
@@ -121,7 +130,7 @@ export default function EmployeesStep({
 
       {/* Add button */}
       <button
-        onClick={() => setShowModal(true)}
+        onClick={() => { setEditingEmployeeIndex(null); setShowModal(true); }}
         className="w-full flex items-center justify-center gap-2 py-3 border-2 border-dashed border-blue-300 rounded-xl text-blue-600 hover:bg-blue-50 hover:border-blue-400 transition-all duration-200 font-medium text-sm"
       >
         <Plus className="w-4 h-4" />
@@ -130,8 +139,19 @@ export default function EmployeesStep({
 
       {showModal && (
         <WizardEmployeeModal
-          onAdd={addWizardEmployee}
-          onClose={() => setShowModal(false)}
+          onAdd={(emp) => {
+            addWizardEmployee(emp);
+            setShowModal(false);
+            setEditingEmployeeIndex(null);
+          }}
+          onClose={() => { setShowModal(false); setEditingEmployeeIndex(null); }}
+          initialEmployee={editingEmployeeIndex !== null ? state.employees[editingEmployeeIndex] : undefined}
+          editIndex={editingEmployeeIndex ?? -1}
+          onReplace={(index, employee) => {
+            updateWizardEmployee(index, employee);
+            setShowModal(false);
+            setEditingEmployeeIndex(null);
+          }}
         />
       )}
     </div>

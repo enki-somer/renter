@@ -11,6 +11,10 @@ interface WizardOwnerModalProps {
   onClose: () => void;
   totalAreaSqm: number;
   allocatedAreaSqm: number;
+  /** Edit mode: prefilled owner and replace callback */
+  initialOwner?: WizardOwnerWithArea;
+  editIndex?: number;
+  onReplace?: (index: number, owner: WizardOwnerWithArea) => void;
 }
 
 export default function WizardOwnerModal({
@@ -18,22 +22,26 @@ export default function WizardOwnerModal({
   onClose,
   totalAreaSqm,
   allocatedAreaSqm,
+  initialOwner,
+  editIndex = -1,
+  onReplace,
 }: WizardOwnerModalProps) {
+  const isEditMode = editIndex >= 0 && !!initialOwner && !!onReplace;
   const remainingArea = totalAreaSqm - allocatedAreaSqm;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    national_id: '',
-    username: '',
+    name: initialOwner?.name ?? '',
+    phone: initialOwner?.phone ?? '',
+    national_id: initialOwner?.national_id ?? '',
+    username: initialOwner?.username ?? '',
     password: '',
     confirmPassword: '',
-    area_sqm: '',
-    is_visible: true,
+    area_sqm: initialOwner ? String(initialOwner.area_sqm) : '',
+    is_visible: initialOwner?.is_visible ?? true,
   });
 
-  const [documents, setDocuments] = useState<OwnerDocument[]>([]);
+  const [documents, setDocuments] = useState<OwnerDocument[]>(initialOwner?.documents ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const sharePercentage =
@@ -67,20 +75,33 @@ export default function WizardOwnerModal({
 
     if (!formData.name.trim()) newErrors.name = 'الاسم مطلوب';
     if (!formData.username.trim()) newErrors.username = 'اسم المستخدم مطلوب';
-    if (!formData.password) {
-      newErrors.password = 'كلمة المرور مطلوبة';
-    } else if (formData.password.length < 6) {
+    if (!isEditMode) {
+      if (!formData.password) {
+        newErrors.password = 'كلمة المرور مطلوبة';
+      } else if (formData.password.length < 6) {
+        newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
+      }
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'كلمة المرور غير متطابقة';
+      }
+    } else if (formData.password && formData.password.length < 6) {
       newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
-    }
-    if (formData.password !== formData.confirmPassword) {
+    } else if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'كلمة المرور غير متطابقة';
     }
 
     const area = parseFloat(formData.area_sqm);
     if (!formData.area_sqm || isNaN(area) || area <= 0) {
       newErrors.area_sqm = 'المساحة يجب أن تكون أكبر من صفر';
-    } else if (area > remainingArea) {
+    } else if (area > remainingArea && !isEditMode) {
       newErrors.area_sqm = `المساحة تتجاوز المتاح (${remainingArea.toFixed(2)} م²)`;
+    } else if (isEditMode) {
+      const otherAllocated = initialOwner
+        ? allocatedAreaSqm - (Number(initialOwner.area_sqm) || 0)
+        : allocatedAreaSqm;
+      if (area > totalAreaSqm - otherAllocated) {
+        newErrors.area_sqm = `المساحة تتجاوز المتاح`;
+      }
     }
 
     setErrors(newErrors);
@@ -90,16 +111,27 @@ export default function WizardOwnerModal({
   const handleSubmit = () => {
     if (!validate()) return;
 
-    onAdd({
+    const password = isEditMode && !formData.password
+      ? (initialOwner?.password ?? '')
+      : formData.password;
+
+    const owner: WizardOwnerWithArea = {
+      ...(initialOwner?.id && { id: initialOwner.id }),
       name: formData.name.trim(),
       phone: formData.phone.trim() || undefined,
       national_id: formData.national_id.trim() || undefined,
       username: formData.username.trim(),
-      password: formData.password,
+      password,
       area_sqm: parseFloat(formData.area_sqm),
       is_visible: formData.is_visible,
       documents,
-    });
+    };
+
+    if (isEditMode && onReplace) {
+      onReplace(editIndex, owner);
+    } else {
+      onAdd(owner);
+    }
   };
 
   const handleChange = (field: string, value: string | boolean) => {
@@ -117,7 +149,7 @@ export default function WizardOwnerModal({
               <User className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">إضافة مالك</h2>
+              <h2 className="text-lg font-bold text-gray-900">{isEditMode ? 'تعديل المالك' : 'إضافة مالك'}</h2>
               <p className="text-sm text-gray-500">
                 متبقي: <span className="font-semibold text-primary">{remainingArea.toFixed(2)} م²</span>
               </p>
@@ -172,17 +204,19 @@ export default function WizardOwnerModal({
             />
 
             <Input
-              label="كلمة المرور *"
+              label={isEditMode ? 'كلمة المرور (اتركها فارغة للإبقاء)' : 'كلمة المرور *'}
               type="password"
+              autoComplete={isEditMode ? 'off' : 'new-password'}
               value={formData.password}
               onChange={e => handleChange('password', e.target.value)}
-              placeholder="6 أحرف على الأقل"
+              placeholder={isEditMode ? 'اتركها فارغة للإبقاء' : '6 أحرف على الأقل'}
               error={errors.password}
             />
 
             <Input
-              label="تأكيد كلمة المرور *"
+              label={isEditMode ? 'تأكيد كلمة المرور' : 'تأكيد كلمة المرور *'}
               type="password"
+              autoComplete={isEditMode ? 'off' : 'new-password'}
               value={formData.confirmPassword}
               onChange={e => handleChange('confirmPassword', e.target.value)}
               placeholder="أعد إدخال كلمة المرور"
@@ -301,7 +335,7 @@ export default function WizardOwnerModal({
             إلغاء
           </Button>
           <Button onClick={handleSubmit}>
-            إضافة المالك
+            {isEditMode ? 'حفظ التعديلات' : 'إضافة المالك'}
           </Button>
         </div>
       </div>

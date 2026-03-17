@@ -29,7 +29,6 @@
     "clean": "rimraf node_modules apps/*/node_modules packages/*/node_modules apps/*/.next apps/*/dist"
   },
   "devDependencies": {
-    "babel-preset-expo": "~54.0.0",
     "concurrently": "^8.2.2",
     "prettier": "^3.0.3",
     "rimraf": "^5.0.5"
@@ -43,12 +42,7 @@
     "react-dom": "19.1.2"
   },
   "dependencies": {
-    "@react-native-async-storage/async-storage": "^1.24.0",
     "axios": "^1.13.2",
-    "expo-constants": "^18.0.12",
-    "expo-font": "^14.0.10",
-    "expo-router": "^6.0.21",
-    "expo-splash-screen": "^31.0.13",
     "firebase": "^12.6.0"
   }
 }

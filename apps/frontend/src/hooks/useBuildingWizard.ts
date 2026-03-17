@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { buildingApi, ownerApi, collectorApi, employeeApi, collectorSalaryApi } from '../lib/api';
 import { UNIT_TYPES } from '../types';
@@ -15,8 +15,39 @@ import {
   BulkAction,
   WizardValidation,
 } from '../types/wizard';
+import { mapBuildingWithFloorsToWizardState } from '../utils/buildingWizardMapper';
+import type { BuildingWithFloors } from '../types';
 
 const STORAGE_KEY = 'building-wizard-draft';
+
+export interface BuildingWizardInitialData {
+  buildingId: string;
+  building: BuildingWithFloors;
+}
+
+export interface BuildingEditData {
+  building: Partial<{ name_ar?: string; address_ar?: string; total_area_sqm?: number; description_ar?: string; total_floors?: number }>;
+  floors: Array<{
+    id?: string;
+    floor_number: number;
+    name_ar: string;
+    total_units: number;
+    units: Array<{
+      id?: string;
+      unit_number: string;
+      unit_type: 'apartment' | 'shop' | 'office';
+      unit_type_ar: string;
+      area_sqm?: number;
+      bedrooms?: number;
+      bathrooms?: number;
+      description?: string;
+      description_ar?: string;
+    }>;
+  }>;
+  owners: WizardOwnerWithArea[];
+  collectors: WizardCollector[];
+  employees: WizardEmployee[];
+}
 
 const initialBuilding: WizardBuilding = {
   name_ar: '',
@@ -37,9 +68,13 @@ const initialFloor: WizardFloor = {
   units: [],
 };
 
-export const useBuildingWizard = () => {
+export const useBuildingWizard = (
+  initialData?: BuildingWizardInitialData,
+  onSubmitEdit?: (data: BuildingEditData) => Promise<void>
+) => {
   const queryClient = useQueryClient();
-  
+  const initialDataApplied = useRef(false);
+
   const [state, setState] = useState<WizardState>({
     currentStep: 1,
     building: initialBuilding,
@@ -51,8 +86,26 @@ export const useBuildingWizard = () => {
     isLoading: false,
   });
 
-  // Load draft from localStorage on mount
+  const isEditMode = !!initialData?.buildingId;
+
+  // Initialize from initialData (edit mode)
   useEffect(() => {
+    if (initialData && !initialDataApplied.current) {
+      initialDataApplied.current = true;
+      const mapped = mapBuildingWithFloorsToWizardState(initialData.buildingId, initialData.building);
+      setState(prev => ({
+        ...prev,
+        ...mapped,
+        currentStep: 1,
+        errors: {},
+        isLoading: false,
+      }));
+    }
+  }, [initialData]);
+
+  // Load draft from localStorage on mount (create mode only)
+  useEffect(() => {
+    if (initialData) return;
     const savedDraft = localStorage.getItem(STORAGE_KEY);
     if (savedDraft) {
       try {
@@ -62,12 +115,82 @@ export const useBuildingWizard = () => {
         console.error('Failed to load wizard draft:', error);
       }
     }
-  }, []);
+  }, [initialData]);
 
-  // Save draft to localStorage whenever state changes
+  // Save draft to localStorage whenever state changes (create mode only)
   useEffect(() => {
+    if (initialData) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
+  }, [state, initialData]);
+
+  // Fetch owners, collectors, employees for edit mode prefill
+  useEffect(() => {
+    if (!initialData?.buildingId) return;
+
+    const loadRelated = async () => {
+      try {
+        const [ownersRes, collectorsRes, collectorsWithSalary, employeesRes] = await Promise.all([
+          ownerApi.getAll(),
+          collectorApi.getAll(),
+          collectorSalaryApi.getCollectorsWithSalary(initialData.buildingId),
+          employeeApi.list({ building_id: initialData.buildingId }),
+        ]);
+
+        const buildingId = initialData.buildingId;
+        const salaryMap = new Map(
+          (collectorsWithSalary || [])
+            .filter((c: any) => c.building_id === buildingId)
+            .map((c: any) => [c.id, c.monthly_salary ?? 0])
+        );
+
+        const owners: WizardOwnerWithArea[] = (ownersRes || [])
+          .flatMap((o: any) => (o.owner_buildings || []).map((ob: any) => ({ owner: o, ob })))
+          .filter(({ ob }: any) => ob.building?.id === buildingId)
+          .map(({ owner, ob }: any) => ({
+            id: owner.id,
+            name: owner.name ?? '',
+            phone: owner.phone,
+            username: owner.username ?? owner.email_or_phone ?? '',
+            password: '',
+            national_id: owner.national_id,
+            area_sqm: Number(ob.owner_area_sqm) || 0,
+            is_visible: ob.is_visible !== false,
+            documents: owner.documents || [],
+          }));
+
+        const collectors: WizardCollector[] = (collectorsRes || [])
+          .filter((c: any) => (c.buildings || []).some((b: any) => b.id === buildingId))
+          .map((c: any) => ({
+            type: 'existing' as const,
+            collector_id: c.id,
+            name: c.name,
+            username: c.username,
+            monthly_salary: salaryMap.get(c.id) ?? undefined,
+          }));
+
+        const employees: WizardEmployee[] = (employeesRes || []).map((e: any) => {
+          const assignment = (e.assignments || []).find((a: any) => a.building_id === buildingId);
+          return {
+            id: e.id,
+            name: e.name ?? '',
+            name_ar: e.name_ar,
+            national_id: e.national_id,
+            phone: e.phone,
+            documents: e.documents || [],
+            role: (e.role || 'other') as WizardEmployee['role'],
+            role_ar: e.role_ar,
+            monthly_salary: assignment?.monthly_salary ?? 0,
+          };
+        });
+
+        setState(prev => ({ ...prev, owners, collectors, employees }));
+      } catch (err) {
+        console.error('Failed to load owners/collectors/employees for edit:', err);
+      }
+    };
+
+    loadRelated();
+  }, [initialData?.buildingId]);
 
   // Create building mutation
   const createBuildingMutation = useMutation({
@@ -103,6 +226,14 @@ export const useBuildingWizard = () => {
     }));
   }, []);
 
+  // Update wizard owner at index
+  const updateWizardOwner = useCallback((index: number, owner: WizardOwnerWithArea) => {
+    setState(prev => ({
+      ...prev,
+      owners: prev.owners.map((o, i) => (i === index ? owner : o)),
+    }));
+  }, []);
+
   // Toggle owner visibility
   const toggleOwnerVisibility = useCallback((index: number) => {
     setState(prev => ({
@@ -129,6 +260,14 @@ export const useBuildingWizard = () => {
     }));
   }, []);
 
+  // Update wizard collector at index
+  const updateWizardCollector = useCallback((index: number, collector: WizardCollector) => {
+    setState(prev => ({
+      ...prev,
+      collectors: prev.collectors.map((c, i) => (i === index ? collector : c)),
+    }));
+  }, []);
+
   // Add wizard employee
   const addWizardEmployee = useCallback((employee: WizardEmployee) => {
     setState(prev => ({
@@ -142,6 +281,14 @@ export const useBuildingWizard = () => {
     setState(prev => ({
       ...prev,
       employees: prev.employees.filter((_, i) => i !== index),
+    }));
+  }, []);
+
+  // Update wizard employee at index
+  const updateWizardEmployee = useCallback((index: number, employee: WizardEmployee) => {
+    setState(prev => ({
+      ...prev,
+      employees: prev.employees.map((e, i) => (i === index ? employee : e)),
     }));
   }, []);
 
@@ -488,7 +635,53 @@ export const useBuildingWizard = () => {
     }
 
     setState(prev => ({ ...prev, isLoading: true }));
-    
+
+    if (state.buildingId && onSubmitEdit) {
+      try {
+        const floorsWithUpdatedTotals = state.floors.map(floor => ({
+          ...floor,
+          total_units: floor.units.length,
+        }));
+        const editData: BuildingEditData = {
+          building: {
+            name_ar: state.building.name_ar,
+            address_ar: state.building.address_ar,
+            total_area_sqm: state.building.total_area_sqm,
+            description_ar: state.building.description_ar,
+            total_floors: floorsWithUpdatedTotals.length,
+          },
+          owners: state.owners,
+          collectors: state.collectors,
+          employees: state.employees,
+          floors: floorsWithUpdatedTotals.map(floor => ({
+            id: floor.id,
+            floor_number: floor.floor_number,
+            name_ar: floor.name_ar,
+            total_units: floor.total_units,
+            units: floor.units.map(unit => ({
+              id: unit.id,
+              unit_number: unit.unit_number,
+              unit_type: unit.unit_type,
+              unit_type_ar: unit.unit_type_ar,
+              area_sqm: unit.area_sqm,
+              bedrooms: unit.bedrooms,
+              bathrooms: unit.bathrooms,
+              description: unit.description,
+              description_ar: unit.description_ar,
+            })),
+          })),
+        };
+        await onSubmitEdit(editData);
+      } catch (error) {
+        console.error('Failed to update building:', error);
+        setErrors({ submit: 'Failed to update building. Please try again.' });
+        setState(prev => ({ ...prev, isLoading: false }));
+        throw error;
+      }
+      setState(prev => ({ ...prev, isLoading: false }));
+      return;
+    }
+
     try {
       const floorsData = state.floors.map(floor => ({
         floor_number: floor.floor_number,
@@ -626,10 +819,11 @@ export const useBuildingWizard = () => {
     } finally {
       setState(prev => ({ ...prev, isLoading: false }));
     }
-  }, [state, validateStep, setErrors, createBuildingMutation]);
+  }, [state, validateStep, setErrors, createBuildingMutation, onSubmitEdit]);
 
-  // Auto-generate floors when total_floors changes
+  // Auto-generate floors when total_floors changes (create mode only)
   useEffect(() => {
+    if (initialData) return;
     if (state.building.total_floors !== state.floors.length) {
       const newFloors: WizardFloor[] = [];
       for (let i = 1; i <= state.building.total_floors; i++) {
@@ -646,7 +840,7 @@ export const useBuildingWizard = () => {
       }
       setState(prev => ({ ...prev, floors: newFloors }));
     }
-  }, [state.building.total_floors, state.floors]);
+  }, [state.building.total_floors, state.floors, initialData]);
 
   return {
     state,
@@ -668,11 +862,14 @@ export const useBuildingWizard = () => {
     generateUnitNumbers,
     addWizardOwner,
     removeWizardOwner,
+    updateWizardOwner,
     toggleOwnerVisibility,
     addWizardCollector,
     removeWizardCollector,
+    updateWizardCollector,
     addWizardEmployee,
     removeWizardEmployee,
+    updateWizardEmployee,
     isLoading: state.isLoading || createBuildingMutation.isPending,
     error: createBuildingMutation.error,
   };

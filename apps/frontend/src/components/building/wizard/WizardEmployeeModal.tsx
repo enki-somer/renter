@@ -50,21 +50,41 @@ interface WizardEmployeeModalProps {
     documents?: OwnerDocument[];
     assignmentUpdates?: Array<{ buildingId: string; monthly_salary: number }>;
   }) => void;
+  /** Wizard edit: replace employee in wizard state */
+  initialEmployee?: WizardEmployee;
+  editIndex?: number;
+  onReplace?: (index: number, employee: WizardEmployee) => void;
 }
 
-export default function WizardEmployeeModal({ onAdd, onClose, initialData, employeeId, onUpdate }: WizardEmployeeModalProps) {
+export default function WizardEmployeeModal({ onAdd, onClose, initialData, employeeId, onUpdate, initialEmployee, editIndex = -1, onReplace }: WizardEmployeeModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isEditMode = !!(employeeId && initialData && onUpdate);
+  const isApiEditMode = !!(employeeId && initialData && onUpdate);
+  const isWizardEditMode = editIndex >= 0 && !!initialEmployee && !!onReplace;
+  const isEditMode = isApiEditMode || isWizardEditMode;
 
-  const [formData, setFormData] = useState({
-    name: initialData?.name ?? '',
-    national_id: initialData?.national_id ?? '',
-    phone: initialData?.phone ?? '',
-    role: (initialData?.role as EmployeeRole) ?? 'cleaning',
-    monthly_salary: '',
-  });
+  const initFromEmployee = () => {
+    if (initialEmployee) {
+      return {
+        name: initialEmployee.name ?? '',
+        national_id: initialEmployee.national_id ?? '',
+        phone: initialEmployee.phone ?? '',
+        role: (initialEmployee.role as EmployeeRole) ?? 'cleaning',
+        monthly_salary: String(initialEmployee.monthly_salary ?? ''),
+      };
+    }
+    return {
+      name: initialData?.name ?? '',
+      national_id: initialData?.national_id ?? '',
+      phone: initialData?.phone ?? '',
+      role: (initialData?.role as EmployeeRole) ?? 'cleaning',
+      monthly_salary: '',
+    };
+  };
 
-  const [documents, setDocuments] = useState<OwnerDocument[]>(initialData?.documents ?? []);
+  const [formData, setFormData] = useState(initFromEmployee);
+  const [documents, setDocuments] = useState<OwnerDocument[]>(
+    (initialEmployee?.documents ?? initialData?.documents) ?? []
+  );
   const [assignmentSalaries, setAssignmentSalaries] = useState<Record<string, string>>(
     () => (initialData?.assignments ?? []).reduce((acc, a) => {
       const val = a.monthly_salary;
@@ -100,13 +120,13 @@ export default function WizardEmployeeModal({ onAdd, onClose, initialData, emplo
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = 'الاسم مطلوب';
     if (!formData.role) newErrors.role = 'الوظيفة مطلوبة';
-    if (!isEditMode) {
+    if (!isEditMode || isWizardEditMode) {
       const salary = parseSalary(formData.monthly_salary);
       if (!formData.monthly_salary || salary <= 0) {
         newErrors.monthly_salary = 'الراتب الشهري يجب أن يكون أكبر من صفر';
       }
     }
-    if (isEditMode && initialData?.assignments?.length) {
+    if (isApiEditMode && initialData?.assignments?.length) {
       for (const a of initialData.assignments) {
         const val = assignmentSalaries[a.building_id];
         const num = parseSalary(val ?? '');
@@ -121,7 +141,21 @@ export default function WizardEmployeeModal({ onAdd, onClose, initialData, emplo
 
   const handleSubmit = () => {
     if (!validate()) return;
-    if (isEditMode && employeeId && onUpdate) {
+    if (isWizardEditMode && onReplace) {
+      onReplace(editIndex, {
+        name: formData.name.trim(),
+        name_ar: initialEmployee?.name_ar,
+        national_id: formData.national_id.trim() || undefined,
+        phone: formData.phone.trim() || undefined,
+        documents,
+        role: formData.role,
+        role_ar: selectedRole?.labelAr,
+        monthly_salary: parseSalary(formData.monthly_salary),
+      });
+      onClose();
+      return;
+    }
+    if (isApiEditMode && employeeId && onUpdate) {
       const assignmentUpdates = (initialData?.assignments ?? [])
         .map(a => {
           const val = assignmentSalaries[a.building_id];
@@ -251,8 +285,8 @@ export default function WizardEmployeeModal({ onAdd, onClose, initialData, emplo
             {errors.role && <p className="text-xs text-red-500 mt-1">{errors.role}</p>}
           </div>
 
-          {/* Monthly Salary - add mode: single field; edit mode: per-assignment */}
-          {!isEditMode ? (
+          {/* Monthly Salary - add/wizard edit: single field; API edit: per-assignment */}
+          {(!isEditMode || isWizardEditMode) ? (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 الراتب الشهري <span className="text-red-500">*</span>

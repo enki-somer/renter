@@ -1,6 +1,7 @@
 // Wizard-specific types for building creation
 
 export interface WizardFloor {
+  id?: string;
   floor_number: number;
   name_ar: string;
   total_units: number;
@@ -8,6 +9,7 @@ export interface WizardFloor {
 }
 
 export interface WizardUnit {
+  id?: string;
   unit_number: string;
   unit_type: 'apartment' | 'shop' | 'office';
   unit_type_ar: string;
@@ -36,6 +38,7 @@ export interface OwnerDocument {
 }
 
 export interface WizardOwnerWithArea {
+  id?: string;
   name: string;
   phone?: string;
   username: string;
@@ -83,6 +86,7 @@ export interface WizardBuilding {
 export type EmployeeRole = 'cleaning' | 'security' | 'maintenance' | 'guard' | 'other';
 
 export interface WizardEmployee {
+  id?: string;
   name: string;
   name_ar?: string;
   national_id?: string;
@@ -94,6 +98,7 @@ export interface WizardEmployee {
 }
 
 export interface WizardState {
+  buildingId?: string;
   currentStep: number;
   building: WizardBuilding;
   floors: WizardFloor[];

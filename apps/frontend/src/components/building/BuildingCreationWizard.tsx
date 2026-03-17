@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { X, ChevronLeft, ChevronRight, Save, CheckCircle } from 'lucide-react';
-import { useBuildingWizard } from '../../hooks/useBuildingWizard';
+import { useBuildingWizard, type BuildingWizardInitialData, type BuildingEditData } from '../../hooks/useBuildingWizard';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import WizardProgress from './wizard/WizardProgress';
@@ -18,6 +18,8 @@ import { useConfirm } from '../../hooks/useConfirm';
 interface BuildingCreationWizardProps {
   onClose: () => void;
   onSuccess?: () => void;
+  initialData?: BuildingWizardInitialData;
+  onSubmitEdit?: (data: BuildingEditData) => Promise<void>;
 }
 
 const stepTitles = [
@@ -36,8 +38,9 @@ const stepDescriptions = [
   'راجع البيانات وأرسل المبنى'
 ];
 
-export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingCreationWizardProps) {
-  const wizard = useBuildingWizard();
+export default function BuildingCreationWizard({ onClose, onSuccess, initialData, onSubmitEdit }: BuildingCreationWizardProps) {
+  const wizard = useBuildingWizard(initialData, onSubmitEdit);
+  const isEditMode = !!initialData;
   const confirm = useConfirm();
 
   const handleSubmit = async () => {
@@ -59,9 +62,11 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             setErrors={wizard.setErrors}
             addWizardOwner={wizard.addWizardOwner}
             removeWizardOwner={wizard.removeWizardOwner}
+            updateWizardOwner={wizard.updateWizardOwner}
             toggleOwnerVisibility={wizard.toggleOwnerVisibility}
             addWizardCollector={wizard.addWizardCollector}
             removeWizardCollector={wizard.removeWizardCollector}
+            updateWizardCollector={wizard.updateWizardCollector}
           />
         );
       case 2:
@@ -70,6 +75,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             state={wizard.state}
             addWizardEmployee={wizard.addWizardEmployee}
             removeWizardEmployee={wizard.removeWizardEmployee}
+            updateWizardEmployee={wizard.updateWizardEmployee}
           />
         );
       case 3:
@@ -115,9 +121,11 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
 
   const handleClose = async () => {
     const confirmed = await confirm.confirm({
-      title: 'تأكيد إغلاق المعالج',
-      description: 'هل أنت متأكد من إغلاق معالج إنشاء المبنى؟ سيتم فقدان جميع البيانات غير المحفوظة.',
-      confirmText: 'إغلاق المعالج',
+      title: isEditMode ? 'تأكيد إغلاق التعديل' : 'تأكيد إغلاق المعالج',
+      description: isEditMode
+        ? 'هل أنت متأكد من إغلاق معالج تعديل المبنى؟ سيتم فقدان جميع التغييرات غير المحفوظة.'
+        : 'هل أنت متأكد من إغلاق معالج إنشاء المبنى؟ سيتم فقدان جميع البيانات غير المحفوظة.',
+      confirmText: 'إغلاق',
       cancelText: 'الاستمرار',
       variant: 'warning',
     });
@@ -138,7 +146,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess }: BuildingC
             </div>
             <div>
               <h2 className="text-2xl font-bold text-gray-900">
-                معالج إنشاء المبنى
+                {isEditMode ? 'تعديل المبنى' : 'معالج إنشاء المبنى'}
               </h2>
               <p className="text-gray-600 mt-1">
                 {stepDescriptions[wizard.state.currentStep - 1]}

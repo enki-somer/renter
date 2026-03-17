@@ -3,15 +3,14 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Building, Floor, Unit, BuildingFormData } from '../../types';
-import { buildingApi, floorApi, unitApi, leaseApi } from '../../lib/api';
+import { Building, Floor, Unit, BuildingFormData, BuildingWithFloors } from '../../types';
+import { buildingApi, floorApi, unitApi, leaseApi, ownerApi, collectorApi, collectorSalaryApi, employeeApi } from '../../lib/api';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Building2, Search } from 'lucide-react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import BuildingCreationWizard from '../../components/building/BuildingCreationWizard';
-import BuildingSettingsModal from '../../components/building/BuildingSettingsModal';
 import ConfirmationDialog from '../../components/ui/confirmation-dialog';
 import { useConfirm } from '../../hooks/useConfirm';
 import { toast } from 'sonner';
@@ -35,6 +34,7 @@ export default function BuildingsPage() {
   const [showWizard, setShowWizard] = useState(false);
   const [contractPreviewBuilding, setContractPreviewBuilding] = useState<Building | null>(null);
   const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
+  const [editingBuildingDetails, setEditingBuildingDetails] = useState<BuildingWithFloors | null>(null);
   const [editingBuildingFloors, setEditingBuildingFloors] = useState<Floor[]>([]);
   const [editingBuildingUnits, setEditingBuildingUnits] = useState<Unit[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -195,13 +195,13 @@ export default function BuildingsPage() {
   const handleEdit = async (building: Building) => {
     setEditingBuilding(building);
     setShowCreateForm(false);
-    
-    // Fetch building details with floors and units
+
     try {
       const buildingDetails = await buildingApi.getWithDetails(building.id);
+      setEditingBuildingDetails(buildingDetails);
       setEditingBuildingFloors(buildingDetails.floors || []);
       setEditingBuildingUnits(buildingDetails.floors?.flatMap(f => f.units || []) || []);
-      setShowCreateForm(true);
+      setShowWizard(true);
     } catch (error) {
       toast.error('فشل في تحميل بيانات المبنى', {
         description: 'يرجى المحاولة مرة أخرى',
@@ -242,12 +242,117 @@ export default function BuildingsPage() {
         description_ar?: string;
       }>;
     }>;
+    owners?: Array<{ id?: string; name: string; phone?: string; username: string; password: string; national_id?: string; area_sqm: number; is_visible: boolean; documents?: any[] }>;
+    collectors?: Array<{ type: string; collector_id?: string; name?: string; username?: string; monthly_salary?: number; phone?: string; password?: string; national_id?: string; documents?: any[] }>;
+    employees?: Array<{ id?: string; name: string; name_ar?: string; national_id?: string; phone?: string; role: string; role_ar?: string; monthly_salary: number; documents?: any[] }>;
   }) => {
     if (!editingBuilding) return;
+    const buildingId = editingBuilding.id;
 
     try {
       // Update building
-      await buildingApi.update(editingBuilding.id, data.building);
+      await buildingApi.update(buildingId, data.building);
+
+      // Sync owners
+      if (data.owners) {
+        const ownersRes = await ownerApi.getAll();
+        const linkedOwnerIds = new Set(
+          (ownersRes || [])
+            .flatMap((o: any) => (o.owner_buildings || []).map((ob: any) => ({ owner: o, ob })))
+            .filter(({ ob }: any) => ob.building?.id === buildingId)
+            .map(({ owner }: any) => owner.id)
+        );
+        const newOwnerIds = new Set(data.owners.filter(o => o.id).map(o => o.id as string));
+        for (const ownerId of linkedOwnerIds) {
+          if (!newOwnerIds.has(ownerId)) {
+            await ownerApi.unlinkFromBuilding(ownerId, buildingId);
+          }
+        }
+        for (const wo of data.owners) {
+          if (wo.id) {
+            await ownerApi.updateBuildingArea(wo.id, buildingId, wo.area_sqm, wo.is_visible);
+          } else {
+            const created = await ownerApi.create({
+              name: wo.name,
+              phone: wo.phone,
+              username: wo.username,
+              password: wo.password || 'changeme123',
+              national_id: wo.national_id,
+              documents: wo.documents?.length ? wo.documents : undefined,
+            });
+            await ownerApi.linkToBuilding(created.id, buildingId, wo.area_sqm, wo.is_visible);
+          }
+        }
+      }
+
+      // Sync collectors
+      if (data.collectors) {
+        const collectorsRes = await collectorApi.getAll();
+        const assignedCollectorIds = new Set(
+          (collectorsRes || []).filter((c: any) => (c.buildings || []).some((b: any) => b.id === buildingId)).map((c: any) => c.id)
+        );
+        const newCollectorIds = new Set(
+          data.collectors.map(c => c.type === 'existing' ? c.collector_id : null).filter(Boolean) as string[]
+        );
+        for (const cid of assignedCollectorIds) {
+          if (!newCollectorIds.has(cid)) {
+            await collectorApi.unassignBuilding(cid, buildingId);
+          }
+        }
+        for (const wc of data.collectors) {
+          if (wc.type === 'existing' && wc.collector_id) {
+            const currentCollector = await collectorApi.getById(wc.collector_id);
+            const currentIds = currentCollector?.buildings?.map((b: any) => b.id) || [];
+            if (!currentIds.includes(buildingId)) {
+              await collectorApi.assignBuildings(wc.collector_id, [...currentIds, buildingId]);
+            }
+            if (wc.monthly_salary != null && wc.monthly_salary > 0) {
+              await collectorSalaryApi.setCollectorBuildingSalary(wc.collector_id, buildingId, wc.monthly_salary);
+            }
+          } else if (wc.type === 'new') {
+            const created = await collectorApi.create({
+              name: (wc as any).name,
+              phone: (wc as any).phone,
+              username: (wc as any).username,
+              password: (wc as any).password || 'changeme123',
+              national_id: (wc as any).national_id,
+              documents: (wc as any).documents?.length ? (wc as any).documents : undefined,
+            });
+            await collectorApi.assignBuildings(created.id, [buildingId]);
+            if ((wc as any).monthly_salary && (wc as any).monthly_salary > 0) {
+              await collectorSalaryApi.setCollectorBuildingSalary(created.id, buildingId, (wc as any).monthly_salary);
+            }
+          }
+        }
+      }
+
+      // Sync employees
+      if (data.employees) {
+        const employeesRes = await employeeApi.list({ building_id: buildingId });
+        const assignedEmployeeIds = new Set((employeesRes || []).map((e: any) => e.id));
+        const newEmployeeIds = new Set(data.employees.filter(e => e.id).map(e => e.id as string));
+        for (const eid of assignedEmployeeIds) {
+          if (!newEmployeeIds.has(eid)) {
+            await employeeApi.removeAssignment(eid, buildingId);
+          }
+        }
+        for (const we of data.employees) {
+          if (we.id) {
+            await employeeApi.updateAssignment(we.id, buildingId, { monthly_salary: we.monthly_salary });
+          } else {
+            const created = await employeeApi.create({
+              name: we.name,
+              name_ar: we.name_ar,
+              national_id: we.national_id,
+              phone: we.phone,
+              documents: we.documents?.length ? we.documents : undefined,
+              role: we.role,
+              role_ar: we.role_ar,
+            });
+            await employeeApi.assignToBuilding(created.id, { building_id: buildingId, monthly_salary: we.monthly_salary });
+          }
+        }
+      }
 
       // Sync floors and units (same logic as building detail page)
       const existingFloorIds = new Set(editingBuildingFloors.map(f => f.id).filter(Boolean));
@@ -334,12 +439,15 @@ export default function BuildingsPage() {
       queryClient.invalidateQueries({ queryKey: ['floors', 'all'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'all'] });
       queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
-      
-      setShowCreateForm(false);
+      queryClient.invalidateQueries({ queryKey: ['owners'] });
+      queryClient.invalidateQueries({ queryKey: ['collectors'] });
+
+      setShowWizard(false);
       setEditingBuilding(null);
+      setEditingBuildingDetails(null);
       setEditingBuildingFloors([]);
       setEditingBuildingUnits([]);
-      
+
       toast.success('تم تحديث المبنى بنجاح', {
         description: 'تم حفظ جميع التغييرات',
       });
@@ -535,22 +643,7 @@ export default function BuildingsPage() {
         </div>
 
         {/* Create/Edit Form Modal */}
-        {showCreateForm && editingBuilding ? (
-          <BuildingSettingsModal
-            building={editingBuilding}
-            floors={editingBuildingFloors}
-            units={editingBuildingUnits}
-            isOpen={showCreateForm}
-            onClose={() => {
-              setShowCreateForm(false);
-              setEditingBuilding(null);
-              setEditingBuildingFloors([]);
-              setEditingBuildingUnits([]);
-            }}
-            onSubmit={handleBuildingEditSubmit}
-            isLoading={updateMutation.isPending}
-          />
-        ) : showCreateForm ? (
+        {showCreateForm ? (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <Card className="glass-card max-w-2xl w-full max-h-[90vh] overflow-y-auto">
               <CardHeader>
@@ -613,12 +706,28 @@ export default function BuildingsPage() {
         {/* Building Creation Wizard */}
         {showWizard && (
           <BuildingCreationWizard
-            onClose={() => setShowWizard(false)}
+            onClose={() => {
+              setShowWizard(false);
+              setEditingBuilding(null);
+              setEditingBuildingDetails(null);
+              setEditingBuildingFloors([]);
+              setEditingBuildingUnits([]);
+            }}
             onSuccess={() => {
               setShowWizard(false);
+              setEditingBuilding(null);
+              setEditingBuildingDetails(null);
+              setEditingBuildingFloors([]);
+              setEditingBuildingUnits([]);
               queryClient.invalidateQueries({ queryKey: ['buildings'] });
-              router.push('/buildings');
+              if (!editingBuilding) router.push('/buildings');
             }}
+            initialData={
+              editingBuilding && editingBuildingDetails
+                ? { buildingId: editingBuilding.id, building: editingBuildingDetails }
+                : undefined
+            }
+            onSubmitEdit={editingBuilding ? handleBuildingEditSubmit : undefined}
           />
         )}
 

@@ -42,24 +42,65 @@ interface WizardCollectorModalProps {
     documents?: OwnerDocument[];
     assignmentUpdates?: Array<{ buildingId: string; monthly_salary: number }>;
   }) => void;
+  /** Wizard edit: replace collector in wizard state */
+  initialCollector?: WizardCollector;
+  editIndex?: number;
+  onReplace?: (index: number, collector: WizardCollector) => void;
 }
 
-export default function WizardCollectorModal({ onAdd, onClose, initialData, collectorId, onUpdate }: WizardCollectorModalProps) {
-  const isEditMode = !!(collectorId && initialData && onUpdate);
+export default function WizardCollectorModal({ onAdd, onClose, initialData, collectorId, onUpdate, initialCollector, editIndex = -1, onReplace }: WizardCollectorModalProps) {
+  const isApiEditMode = !!(collectorId && initialData && onUpdate);
+  const isWizardEditMode = editIndex >= 0 && !!initialCollector && !!onReplace;
+  const isEditMode = isApiEditMode || isWizardEditMode;
   const [mode, setMode] = useState<Mode>('create');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({
-    name: initialData?.name ?? '',
-    phone: initialData?.phone ?? '',
-    username: initialData?.username ?? '',
-    password: '',
-    confirmPassword: '',
-    national_id: initialData?.national_id ?? '',
-    monthly_salary: '',
-  });
+  const initFromCollector = () => {
+    if (initialCollector?.type === 'new') {
+      const c = initialCollector;
+      return {
+        name: c.name ?? '',
+        phone: c.phone ?? '',
+        username: c.username ?? '',
+        password: '',
+        confirmPassword: '',
+        national_id: c.national_id ?? '',
+        monthly_salary: c.monthly_salary ? String(c.monthly_salary) : '',
+      };
+    }
+    if (initialCollector?.type === 'existing') {
+      const c = initialCollector;
+      return {
+        name: c.name ?? '',
+        phone: '',
+        username: c.username ?? '',
+        password: '',
+        confirmPassword: '',
+        national_id: '',
+        monthly_salary: c.monthly_salary ? String(c.monthly_salary) : '',
+      };
+    }
+    return {
+      name: initialData?.name ?? '',
+      phone: initialData?.phone ?? '',
+      username: initialData?.username ?? '',
+      password: '',
+      confirmPassword: '',
+      national_id: initialData?.national_id ?? '',
+      monthly_salary: '',
+    };
+  };
 
-  const [documents, setDocuments] = useState<OwnerDocument[]>(initialData?.documents ?? []);
+  const [formData, setFormData] = useState(initFromCollector);
+  const [existingSalary, setExistingSalary] = useState(
+    initialCollector?.type === 'existing' && initialCollector.monthly_salary
+      ? String(initialCollector.monthly_salary)
+      : ''
+  );
+
+  const [documents, setDocuments] = useState<OwnerDocument[]>(
+    (initialCollector?.type === 'new' ? initialCollector.documents : initialData?.documents) ?? []
+  );
   const [assignmentSalaries, setAssignmentSalaries] = useState<Record<string, string>>(
     () => (initialData?.assignments ?? []).reduce((acc, a) => {
       const val = a.monthly_salary;
@@ -71,7 +112,6 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [searchTerm, setSearchTerm] = useState('');
-  const [existingSalary, setExistingSalary] = useState('');
 
   const { data: collectors = [], isLoading: loadingCollectors } = useQuery({
     queryKey: ['collectors'],
@@ -108,12 +148,18 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = 'الاسم مطلوب';
     if (!formData.username.trim()) newErrors.username = 'اسم المستخدم مطلوب';
-    if (!formData.password) {
-      newErrors.password = 'كلمة المرور مطلوبة';
-    } else if (formData.password.length < 6) {
+    if (!isWizardEditMode) {
+      if (!formData.password) {
+        newErrors.password = 'كلمة المرور مطلوبة';
+      } else if (formData.password.length < 6) {
+        newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
+      }
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'كلمة المرور غير متطابقة';
+      }
+    } else if (formData.password && formData.password.length < 6) {
       newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
-    }
-    if (formData.password !== formData.confirmPassword) {
+    } else if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'كلمة المرور غير متطابقة';
     }
     setErrors(newErrors);
@@ -123,17 +169,33 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
   const handleSubmitCreate = () => {
     if (!validateCreate()) return;
     const salary = parseSalary(formData.monthly_salary);
+    const password = isWizardEditMode && !formData.password ? '' : formData.password;
     const newCollector: WizardCollectorNew = {
       type: 'new',
       name: formData.name.trim(),
       phone: formData.phone.trim() || undefined,
       username: formData.username.trim(),
-      password: formData.password,
+      password,
       national_id: formData.national_id.trim() || undefined,
       documents,
       monthly_salary: formData.monthly_salary && salary > 0 ? salary : undefined,
     };
-    onAdd(newCollector);
+    if (isWizardEditMode && onReplace) {
+      onReplace(editIndex, newCollector);
+      onClose();
+    } else {
+      onAdd(newCollector);
+    }
+  };
+
+  const handleSubmitWizardEditExisting = () => {
+    if (initialCollector?.type !== 'existing' || !onReplace) return;
+    const salary = parseSalary(existingSalary);
+    onReplace(editIndex, {
+      ...initialCollector,
+      monthly_salary: existingSalary && salary > 0 ? salary : undefined,
+    });
+    onClose();
   };
 
   const handleSelectExisting = (collector: { id: string; name?: string; username?: string }) => {
@@ -207,8 +269,8 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
           </button>
         </div>
 
-        {isEditMode ? (
-          /* Edit mode body */
+        {isApiEditMode ? (
+          /* API Edit mode body */
           <div className="p-6 space-y-4">
             <div className="bg-gray-50 rounded-xl p-4 space-y-4">
               <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
@@ -333,7 +395,8 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
           </div>
         ) : (
           <>
-        {/* Mode Tabs */}
+        {/* Mode Tabs - hide when wizard edit new */}
+        {!isWizardEditMode && (
         <div className="flex border-b border-gray-200">
           <button
             type="button"
@@ -360,10 +423,11 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
             اختيار من الموجودين
           </button>
         </div>
+        )}
 
         {/* Body */}
         <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
-          {mode === 'create' ? (
+          {(mode === 'create' || (isWizardEditMode && (initialCollector?.type === 'new' || initialCollector?.type === 'existing'))) ? (
             <>
               <div className="bg-gray-50 rounded-xl p-4 space-y-4">
                 <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
@@ -402,20 +466,22 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
                 />
 
                 <Input
-                  label="كلمة المرور *"
+                  label={isWizardEditMode && initialCollector?.type === 'existing' ? 'كلمة المرور (اتركها فارغة للإبقاء)' : 'كلمة المرور *'}
                   type="password"
+                  autoComplete={isWizardEditMode && initialCollector?.type === 'existing' ? 'off' : 'new-password'}
                   value={formData.password}
                   onChange={(e) => handleChange('password', e.target.value)}
-                  placeholder="6 أحرف على الأقل"
+                  placeholder={isWizardEditMode && initialCollector?.type === 'existing' ? 'اتركها فارغة للإبقاء' : '6 أحرف على الأقل'}
                   error={errors.password}
                 />
 
                 <Input
-                  label="تأكيد كلمة المرور *"
+                  label={isWizardEditMode && initialCollector?.type === 'existing' ? 'تأكيد كلمة المرور (اتركها فارغة للإبقاء)' : 'تأكيد كلمة المرور *'}
                   type="password"
+                  autoComplete={isWizardEditMode && initialCollector?.type === 'existing' ? 'off' : 'new-password'}
                   value={formData.confirmPassword}
                   onChange={(e) => handleChange('confirmPassword', e.target.value)}
-                  placeholder="أعد إدخال كلمة المرور"
+                  placeholder={isWizardEditMode && initialCollector?.type === 'existing' ? 'اتركها فارغة للإبقاء' : 'أعد إدخال كلمة المرور'}
                   error={errors.confirmPassword}
                 />
               </div>
@@ -480,8 +546,15 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
                   <input
                     type="text"
                     inputMode="numeric"
-                    value={formatSalary(formData.monthly_salary)}
-                    onChange={(e) => handleChange('monthly_salary', e.target.value.replace(/\D/g, ''))}
+                    value={formatSalary(isWizardEditMode && initialCollector?.type === 'existing' ? existingSalary : formData.monthly_salary)}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (isWizardEditMode && initialCollector?.type === 'existing') {
+                        setExistingSalary(val);
+                      } else {
+                        handleChange('monthly_salary', val);
+                      }
+                    }}
                     onWheel={(e) => (e.target as HTMLInputElement).blur()}
                     placeholder="0"
                     className="w-full pr-9 pl-3 py-2 border border-gray-300 rounded-lg text-sm text-right focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -553,10 +626,12 @@ export default function WizardCollectorModal({ onAdd, onClose, initialData, coll
           <Button variant="outline" onClick={onClose}>
             إلغاء
           </Button>
-          {isEditMode ? (
+          {isWizardEditMode && initialCollector?.type === 'existing' ? (
+            <Button onClick={handleSubmitWizardEditExisting}>حفظ التعديلات</Button>
+          ) : isApiEditMode ? (
             <Button onClick={handleSubmitEdit}>حفظ التعديلات</Button>
-          ) : mode === 'create' ? (
-            <Button onClick={handleSubmitCreate}>إضافة المحصل</Button>
+          ) : mode === 'create' || (isWizardEditMode && initialCollector?.type === 'new') ? (
+            <Button onClick={handleSubmitCreate}>{isWizardEditMode ? 'حفظ التعديلات' : 'إضافة المحصل'}</Button>
           ) : null}
         </div>
       </div>
