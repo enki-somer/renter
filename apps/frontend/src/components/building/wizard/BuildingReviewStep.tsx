@@ -120,7 +120,7 @@ export default function BuildingReviewStep({
           <div className="text-center p-4 bg-gray-50 rounded-lg">
             <Users className="w-8 h-8 text-purple-600 mx-auto mb-2" />
             <div className="text-2xl font-bold text-gray-900">0</div>
-            <div className="text-sm text-gray-600">مؤجرة</div>
+            <div className="text-sm text-gray-600">مستأجرة</div>
           </div>
           
           <div className="text-center p-4 bg-gray-50 rounded-lg">

@@ -126,7 +126,7 @@ export default function BuildingStatsBar({
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600 mb-1">الوحدات المؤجرة</p>
+              <p className="text-sm text-gray-600 mb-1">الوحدات المستأجرة</p>
               <p className="text-3xl font-bold text-green-600">{stats.occupiedCount}</p>
               <p className="text-xs text-gray-500 mt-1">
                 {stats.totalUnits > 0 ? ((stats.occupiedCount / stats.totalUnits) * 100).toFixed(1) : 0}% من الإجمالي
@@ -162,7 +162,7 @@ export default function BuildingStatsBar({
               <p className="text-3xl font-bold text-purple-600">
                 {formatCurrency(stats.monthlyRevenue)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">من {stats.occupiedCount} وحدة مؤجرة</p>
+              <p className="text-xs text-gray-500 mt-1">من {stats.occupiedCount} وحدة مستأجرة</p>
             </div>
             <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
               <DollarSign className="w-6 h-6 text-purple-600" />

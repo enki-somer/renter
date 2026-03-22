@@ -165,7 +165,7 @@ export default function FloorNavigationSidebar({
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="flex items-center gap-1 text-gray-600">
                   <Users className="w-3 h-3" />
-                  <span>{floor.occupiedUnits.length} مؤجرة</span>
+                  <span>{floor.occupiedUnits.length} مستأجرة</span>
                 </div>
                 <div className="flex items-center gap-1 text-gray-600">
                   <Home className="w-3 h-3" />

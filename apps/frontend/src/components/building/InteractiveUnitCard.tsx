@@ -119,7 +119,7 @@ export default function InteractiveUnitCard({
               ) : (
                 <AlertCircle className="w-3 h-3" />
               )}
-              {isOccupied ? 'مؤجرة' : lastExpiredLease ? 'منتهي العقد' : 'فارغة'}
+              {isOccupied ? 'مستأجرة' : lastExpiredLease ? 'منتهي العقد' : 'فارغة'}
             </span>
             {activeLease?.status === 'renewed' && (
               <span

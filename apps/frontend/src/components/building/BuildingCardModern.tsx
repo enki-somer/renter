@@ -307,7 +307,7 @@ export default function BuildingCardModern({
             />
           </div>
           <div className="flex justify-between text-xs text-gray-500 mt-1">
-            <span>{buildingStats.occupiedUnits} مؤجرة</span>
+            <span>{buildingStats.occupiedUnits} مستأجرة</span>
             <span>{buildingStats.totalUnits - buildingStats.occupiedUnits} فارغة</span>
           </div>
         </div>

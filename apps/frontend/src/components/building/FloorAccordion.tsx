@@ -130,7 +130,7 @@ export default function FloorAccordion({
               <div className="flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5" style={{ color: '#34d399' }} />
                 <span style={{ color: 'rgba(52,211,153,0.85)' }}>
-                  {floor.occupiedUnits.length} مؤجرة
+                  {floor.occupiedUnits.length} مستأجرة
                 </span>
               </div>
               {floor.revenue > 0 && (

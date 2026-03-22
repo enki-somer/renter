@@ -2,6 +2,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* View Transitions API — smooth page transitions on back navigation */
+@supports (view-transition-name: none) {
+  ::view-transition-old(root) {
+    animation: view-transition-fade-out 0.25s ease-out forwards;
+  }
+  ::view-transition-new(root) {
+    animation: view-transition-fade-in 0.25s ease-out forwards;
+  }
+}
+@keyframes view-transition-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes view-transition-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -31,6 +49,58 @@
 @keyframes redPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
   50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15); }
+}
+
+/* Add unit card — very subtle, barely-noticeable animation */
+@keyframes ghost-add-pulse {
+  0%, 100% {
+    box-shadow: 0 2px 6px rgba(59, 130, 246, 0.05);
+  }
+  50% {
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);
+  }
+}
+@keyframes ghost-add-gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+.ghost-add-wave {
+  animation: ghost-add-pulse 6s ease-in-out infinite;
+}
+.ghost-add-wave:hover {
+  animation: none;
+}
+.ghost-add-gradient-flow {
+  background: linear-gradient(
+    90deg,
+    #f0f9ff,
+    #e8f4fd,
+    #e0f2fe,
+    #dbeafe,
+    #e0f2fe,
+    #e8f4fd
+  );
+  background-size: 300% 100%;
+  animation: ghost-add-gradient 12s linear infinite;
+}
+.ghost-add-gradient-flow:hover {
+  animation: none;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 50%, #bfdbfe 100%);
+  background-size: 100% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghost-add-wave,
+  .ghost-add-gradient-flow {
+    animation: none;
+  }
+  .ghost-add-gradient-flow {
+    background: linear-gradient(135deg, #e0f2fe 0%, #bfdbfe 50%, #93c5fd 100%);
+    background-size: 100% 100%;
+  }
 }
 
 /* Disable all animations for Radix UI components */

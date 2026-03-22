@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Building2,
   Users,
   User,
   Home,
@@ -23,7 +22,10 @@ import {
 } from 'lucide-react';
 import { Building, Unit, Floor } from '../../types';
 import { leaseApi, notificationsApi } from '../../lib/api';
-import { useAssignTenantFlow, UseAssignTenantFlowReturn } from '../../hooks/useAssignTenantFlow';
+import {
+  useAssignTenantFlow,
+  UseAssignTenantFlowReturn,
+} from '../../hooks/useAssignTenantFlow';
 import { useUnitNotifications } from '../../hooks/useUnitNotifications';
 import AssignTenantModals from './AssignTenantModals';
 import UnitNotificationIndicator from './UnitNotificationIndicator';
@@ -56,7 +58,10 @@ interface UnifiedBuildingViewProps {
   onViewUnitDetails?: (unit: Unit) => void;
   onViewUnitDetailsWithOptions?: (
     unit: Unit,
-    options: { tab?: 'payments' | 'complaints' | 'insurance'; showTenantProfile?: boolean }
+    options: {
+      tab?: 'payments' | 'complaints' | 'insurance';
+      showTenantProfile?: boolean;
+    }
   ) => void;
   onOpenTenantProfile?: (renterId: string, leaseId: string) => void;
   onEditUnit?: (unit: Unit) => void;
@@ -111,9 +116,10 @@ function UnitCard({
     l => l.unit_id === unit.id || l.id === unit.id
   );
   const renterProfilePicture =
-    leaseFromUnit?.renter?.profile_picture && leaseFromUnit?.renter?.profile_picture_mime_type
+    leaseFromUnit?.renter?.profile_picture &&
+    leaseFromUnit?.renter?.profile_picture_mime_type
       ? `data:${leaseFromUnit.renter.profile_picture_mime_type};base64,${leaseFromUnit.renter.profile_picture}`
-      : (leaseFromApi as any)?.renter_profile_picture ?? null;
+      : ((leaseFromApi as any)?.renter_profile_picture ?? null);
 
   const lease = leaseFromUnit
     ? {
@@ -129,42 +135,56 @@ function UnitCard({
   // Card state for background highlight (priority order)
   const today = new Date();
   const todayDate = today.getDate();
-  const paymentDay = leaseFromUnit?.payment_day ?? leaseFromApi?.payment_day ?? 1;
-  const paymentStatus = leaseFromUnit?.payment_status ?? leaseFromApi?.payment_status;
+  const paymentDay =
+    leaseFromUnit?.payment_day ?? leaseFromApi?.payment_day ?? 1;
+  const paymentStatus =
+    leaseFromUnit?.payment_status ?? leaseFromApi?.payment_status;
   const isPromotional = leaseFromUnit?.is_promotional ?? false;
-  const leaseEndDate = leaseFromUnit?.lease_end_date ?? leaseFromApi?.lease_end_date;
+  const leaseEndDate =
+    leaseFromUnit?.lease_end_date ?? leaseFromApi?.lease_end_date;
   const leaseEnd = leaseEndDate ? new Date(leaseEndDate) : null;
-  const daysUntilEnd = leaseEnd ? Math.ceil((leaseEnd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
+  const daysUntilEnd = leaseEnd
+    ? Math.ceil((leaseEnd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+    : null;
 
   const isOverdue =
     isOccupied &&
     (paymentStatus === 'unpaid' || paymentStatus === 'partial') &&
     todayDate > paymentDay;
-  const isLeaseEnded = isOccupied && leaseEnd && daysUntilEnd !== null && daysUntilEnd < 0;
-  const isLeaseEndingSoon = isOccupied && leaseEnd && daysUntilEnd !== null && daysUntilEnd >= 0 && daysUntilEnd <= 30;
+  const isLeaseEnded =
+    isOccupied && leaseEnd && daysUntilEnd !== null && daysUntilEnd < 0;
+  const isLeaseEndingSoon =
+    isOccupied &&
+    leaseEnd &&
+    daysUntilEnd !== null &&
+    daysUntilEnd >= 0 &&
+    daysUntilEnd <= 30;
 
   const cardState = isPendingLease
     ? 'pending_lease'
     : !isOccupied
-    ? 'vacant'
-    : isOverdue
-    ? 'overdue'
-    : isPromotional
-    ? 'promotional'
-    : isLeaseEnded
-    ? 'ended'
-    : isLeaseEndingSoon
-    ? 'ending_soon'
-    : 'occupied';
+      ? 'vacant'
+      : isOverdue
+        ? 'overdue'
+        : isPromotional
+          ? 'promotional'
+          : isLeaseEnded
+            ? 'ended'
+            : isLeaseEndingSoon
+              ? 'ending_soon'
+              : 'occupied';
 
-  const cardStyles: Record<string, { bg: string; border: string; accent: string }> = {
-    vacant: { bg: '#f8fafc', border: '#e2e8f0', accent: '#94a3b8' },
-    pending_lease: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706' },
-    occupied: { bg: '#f0fdf4', border: '#bbf7d0', accent: '#22c55e' },
-    overdue: { bg: '#fef2f2', border: '#fecaca', accent: '#dc2626' },
-    promotional: { bg: '#faf5ff', border: '#e9d5ff', accent: '#9333ea' },
-    ending_soon: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706' },
-    ended: { bg: '#f1f5f9', border: '#cbd5e1', accent: '#64748b' },
+  const cardStyles: Record<
+    string,
+    { bg: string; border: string; accent: string; badgeBg: string; badgeBorder: string }
+  > = {
+    vacant: { bg: '#f0f4f8', border: '#bfdbfe', accent: '#1e3a8a', badgeBg: 'rgba(30,58,138,0.15)', badgeBorder: 'rgba(30,58,138,0.4)' },
+    pending_lease: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706', badgeBg: 'rgba(217,119,6,0.12)', badgeBorder: 'rgba(217,119,6,0.35)' },
+    occupied: { bg: '#f0fdf4', border: '#bbf7d0', accent: '#22c55e', badgeBg: 'rgba(34,197,94,0.12)', badgeBorder: 'rgba(34,197,94,0.35)' },
+    overdue: { bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', badgeBg: 'rgba(220,38,38,0.12)', badgeBorder: 'rgba(220,38,38,0.35)' },
+    promotional: { bg: '#faf5ff', border: '#e9d5ff', accent: '#9333ea', badgeBg: 'rgba(147,51,234,0.12)', badgeBorder: 'rgba(147,51,234,0.35)' },
+    ending_soon: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706', badgeBg: 'rgba(217,119,6,0.12)', badgeBorder: 'rgba(217,119,6,0.35)' },
+    ended: { bg: '#f1f5f9', border: '#cbd5e1', accent: '#64748b', badgeBg: 'rgba(100,116,139,0.12)', badgeBorder: 'rgba(100,116,139,0.35)' },
   };
   const style = cardStyles[cardState];
 
@@ -180,7 +200,8 @@ function UnitCard({
       }}
       onMouseEnter={e => {
         e.currentTarget.style.borderColor = style.accent;
-        e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)';
+        e.currentTarget.style.boxShadow =
+          '0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)';
       }}
       onMouseLeave={e => {
         e.currentTarget.style.borderColor = style.accent;
@@ -189,22 +210,28 @@ function UnitCard({
       onClick={() => onViewDetails?.(unit)}
     >
       {/* Edit + Notifications — top-left */}
-      {(onEditUnit || onDeleteUnit || (unitNotifications && unitNotifications.length > 0 && onOpenNotificationsModal)) && (
-      <div
-        className="absolute top-2 left-2 flex items-center gap-2 z-10"
-        onClick={e => e.stopPropagation()}
-      >
-         {unitNotifications && unitNotifications.length > 0 && onOpenNotificationsModal && (
-          <UnitNotificationIndicator
-            unit={unit}
-            notifications={unitNotifications}
-            onOpenModal={e => {
-              e.stopPropagation();
-              onOpenNotificationsModal(unit);
-            }}
-          />
-        )}
-        {onEditUnit && (
+      {(onEditUnit ||
+        onDeleteUnit ||
+        (unitNotifications &&
+          unitNotifications.length > 0 &&
+          onOpenNotificationsModal)) && (
+        <div
+          className="absolute top-2 left-2 flex items-center gap-2 z-10"
+          onClick={e => e.stopPropagation()}
+        >
+          {unitNotifications &&
+            unitNotifications.length > 0 &&
+            onOpenNotificationsModal && (
+              <UnitNotificationIndicator
+                unit={unit}
+                notifications={unitNotifications}
+                onOpenModal={e => {
+                  e.stopPropagation();
+                  onOpenNotificationsModal(unit);
+                }}
+              />
+            )}
+          {onEditUnit && (
             <button
               onClick={e => {
                 e.stopPropagation();
@@ -220,9 +247,9 @@ function UnitCard({
             >
               <Edit className="w-3.5 h-3.5" />
             </button>
-        )}
-       
-        {/*{onDeleteUnit && (
+          )}
+
+          {/*{onDeleteUnit && (
             <button
               onClick={e => {
                 e.stopPropagation();
@@ -239,37 +266,37 @@ function UnitCard({
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}*/}
-      </div>
+        </div>
       )}
 
       <div className="p-4 pr-5">
-        {/* Status badge */}
+        {/* Status badge — semantic colors, hierarchy, icon + text */}
         <div className="mb-3">
           <span
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded"
-            style={
-              isOccupied
-                ? { background: 'rgba(255,255,255,0.7)', color: style.accent, border: `1px solid ${style.border}` }
-                : { background: 'rgba(255,255,255,0.7)', color: '#6b7280', border: '1px solid #e5e7eb' }
-            }
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-base font-bold"
+            style={{
+              background: style.badgeBg,
+              color: style.accent,
+              border: `1px solid ${style.badgeBorder}`,
+            }}
           >
             <span
-              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+              className="w-2 h-2 rounded-full flex-shrink-0"
               style={{ background: style.accent }}
             />
             {cardState === 'pending_lease'
               ? 'بانتظار انشاء العقد'
               : cardState === 'overdue'
-              ? 'متأخر'
-              : cardState === 'promotional'
-              ? 'ترويجي'
-              : cardState === 'ending_soon'
-              ? 'ينتهي قريباً'
-              : cardState === 'ended'
-              ? 'منتهي'
-              : isOccupied
-              ? 'مؤجرة'
-              : 'فارغة'}
+                ? 'متأخر'
+                : cardState === 'promotional'
+                  ? 'ترويجي'
+                  : cardState === 'ending_soon'
+                    ? 'ينتهي قريباً'
+                    : cardState === 'ended'
+                      ? 'منتهي'
+                      : isOccupied
+                        ? 'مستأجرة'
+                        : 'فارغة'}
           </span>
         </div>
 
@@ -280,7 +307,7 @@ function UnitCard({
         >
           {unit.unit_number}
         </p>
-        <p className="text-xs mb-4" style={{ color: '#6b7280' }}>
+        <p className="text-sm mb-4 font-medium" style={{ color: '#64748b' }}>
           {unit.unit_type_ar}
           {unit.area_sqm ? ` · ${fmtNum(unit.area_sqm)} م²` : ''}
           {unit.bedrooms ? ` · ${unit.bedrooms} غرف` : ''}
@@ -297,10 +324,16 @@ function UnitCard({
                 <User className="w-5 h-5 text-amber-600" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold truncate" style={{ color: '#374151' }}>
+                <p
+                  className="text-sm font-semibold truncate"
+                  style={{ color: '#374151' }}
+                >
                   {pendingRenterName || 'مستأجر'}
                 </p>
-                <p className="text-xs font-medium" style={{ color: '#d97706' }}>
+                <p
+                  className="text-xs font-semibold px-2 py-0.5 rounded"
+                  style={{ color: '#b45309', background: 'rgba(217,119,6,0.1)' }}
+                >
                   لا يوجد عقد بعد
                 </p>
               </div>
@@ -312,10 +345,10 @@ function UnitCard({
                     e.stopPropagation();
                     onCompleteLease();
                   }}
-                  className="text-xs px-2.5 py-1 rounded border transition-colors font-medium"
+                  className="text-sm px-3 py-1.5 rounded-lg border transition-all font-semibold hover:shadow-sm"
                   style={{
                     borderColor: '#d97706',
-                    color: '#d97706',
+                    color: '#b45309',
                     background: '#fffbeb',
                   }}
                 >
@@ -328,10 +361,10 @@ function UnitCard({
                     e.stopPropagation();
                     onEditTenant();
                   }}
-                  className="text-xs px-2.5 py-1 rounded border transition-colors"
+                  className="text-sm px-3 py-1.5 rounded-lg border transition-all font-medium hover:bg-slate-50"
                   style={{
-                    borderColor: '#e5e7eb',
-                    color: '#374151',
+                    borderColor: '#e2e8f0',
+                    color: '#475569',
                     background: '#fff',
                   }}
                 >
@@ -358,62 +391,97 @@ function UnitCard({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold truncate" style={{ color: '#374151' }}>
+                <p
+                  className="text-base font-bold truncate"
+                  style={{ color: '#1e293b' }}
+                >
                   {lease.renter_name_ar || lease.renter_name || '—'}
                 </p>
-                <p className="text-xs tabular-nums font-medium" style={{ color: style.accent }}>
+                <p
+                  className="text-sm tabular-nums font-bold"
+                  style={{ color: style.accent }}
+                >
                   {fmtCurrency(lease.rent_amount)}
                   {lease.rent_type_ar ? ` / ${lease.rent_type_ar}` : ''}
                 </p>
               </div>
             </div>
             {/* Ended lease actions: فسح and تجديد */}
-            {cardState === 'ended' && (onVacateUnit || onRenewLease) && (() => {
-              const renterId = leaseFromUnit?.renter?.id ?? leaseFromApi?.renter_id;
-              const renterName = lease.renter_name_ar || lease.renter_name || '';
-              const leaseId = leaseFromUnit?.id ?? leaseFromApi?.lease_id;
-              return renterId ? (
-                <div className="flex gap-2 mt-3" onClick={e => e.stopPropagation()}>
-                  {onVacateUnit && (
-                    <button
-                      onClick={e => { e.stopPropagation(); onVacateUnit(unit, renterId, renterName); }}
-                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded border font-medium transition-colors cursor-pointer"
-                      style={{ borderColor: '#fca5a5', color: '#dc2626', background: '#fef2f2' }}
-                    >
-                      <Unlock className="w-3 h-3" />
-                      فسح
-                    </button>
-                  )}
-                  {onRenewLease && leaseId && (
-                    <button
-                      onClick={e => { e.stopPropagation(); onRenewLease(unit, renterId, leaseId); }}
-                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded border font-medium transition-colors cursor-pointer"
-                      style={{ borderColor: '#6ee7b7', color: '#059669', background: '#f0fdf4' }}
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      تجديد
-                    </button>
-                  )}
-                </div>
-              ) : null;
-            })()}
+            {cardState === 'ended' &&
+              (onVacateUnit || onRenewLease) &&
+              (() => {
+                const renterId =
+                  leaseFromUnit?.renter?.id ?? leaseFromApi?.renter_id;
+                const renterName =
+                  lease.renter_name_ar || lease.renter_name || '';
+                const leaseId = leaseFromUnit?.id ?? leaseFromApi?.lease_id;
+                return renterId ? (
+                  <div
+                    className="flex gap-2 mt-3"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    {onVacateUnit && (
+                      <button
+                        onClick={e => {
+                          e.stopPropagation();
+                          onVacateUnit(unit, renterId, renterName);
+                        }}
+                        className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border font-semibold transition-all hover:shadow-sm cursor-pointer"
+                        style={{
+                          borderColor: 'rgba(220,38,38,0.4)',
+                          color: '#dc2626',
+                          background: '#fef2f2',
+                        }}
+                      >
+                        <Unlock className="w-4 h-4" />
+                        فسح
+                      </button>
+                    )}
+                    {onRenewLease && leaseId && (
+                      <button
+                        onClick={e => {
+                          e.stopPropagation();
+                          onRenewLease(unit, renterId, leaseId);
+                        }}
+                        className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border font-semibold transition-all hover:shadow-sm cursor-pointer"
+                        style={{
+                          borderColor: 'rgba(34,197,94,0.4)',
+                          color: '#059669',
+                          background: '#f0fdf4',
+                        }}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        تجديد
+                      </button>
+                    )}
+                  </div>
+                ) : null;
+              })()}
           </>
         ) : (
-          <div className="space-y-2">
-            <p className="text-xs" style={{ color: '#9ca3af' }}>
+          <div className="flex flex-col gap-4">
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold w-fit"
+              style={{
+                background: 'rgba(59,130,246,0.1)',
+                color: '#2563eb',
+                border: '1px solid rgba(59,130,246,0.25)',
+              }}
+            >
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
               متاحة للإيجار
-            </p>
+            </div>
             {onAddRenter && (
               <button
                 onClick={e => {
                   e.stopPropagation();
                   onAddRenter(unit);
                 }}
-                className="text-xs px-2.5 py-1 rounded border transition-colors"
+                className="text-sm font-medium px-3 py-2 rounded-lg border transition-all hover:shadow-sm"
                 style={{
-                  borderColor: '#e5e7eb',
+                  borderColor: '#6d1625',
                   color: '#6d1625',
-                  background: '#fff',
+                  background: '#fdf2f4',
                 }}
               >
                 تعيين مستأجر
@@ -427,6 +495,7 @@ function UnitCard({
 }
 
 // ─── Ghost Add Tile ──────────────────────────────────────────────────────────
+// Glassy/frosted CTA — gradient runs behind glass, content on top
 
 function GhostAddTile({ onClick }: { onClick: () => void }) {
   const [hovered, setHovered] = useState(false);
@@ -435,25 +504,69 @@ function GhostAddTile({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="flex flex-col items-center justify-center gap-2 rounded-xl transition-all duration-150"
+      className={`relative flex flex-col items-center justify-center gap-3 rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${!hovered ? 'ghost-add-wave' : ''} ${hovered ? 'scale-[1.012]' : ''}`}
       style={{
         minHeight: 155,
-        border: `2px dashed ${hovered ? '#c8a0a8' : '#e2e8f0'}`,
-        background: hovered ? '#fdf2f4' : 'transparent',
+        border: `2px dashed ${hovered ? '#3b82f6' : '#93c5fd'}`,
+        boxShadow: hovered
+          ? '0 4px 14px rgba(59,130,246,0.2)'
+          : undefined,
+        transition: 'border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <span
-        className="text-2xl leading-none"
-        style={{ color: hovered ? '#6d1625' : '#cbd5e1' }}
-      >
-        ＋
-      </span>
-      <span
-        className="text-xs"
-        style={{ color: hovered ? '#9f1239' : '#94a3b8' }}
-      >
-        إضافة وحدة
-      </span>
+      {/* Animated gradient — runs behind the glass */}
+      <div
+        className={`absolute inset-0 ${!hovered ? 'ghost-add-gradient-flow' : ''}`}
+        style={{
+          background: hovered
+            ? 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 50%, #bfdbfe 100%)'
+            : undefined,
+        }}
+      />
+      {/* Frosted glass overlay */}
+      <div
+        className="absolute inset-0 rounded-[10px]"
+        style={{
+          background: hovered
+            ? 'rgba(255,255,255,0.5)'
+            : 'rgba(255,255,255,0.35)',
+          backdropFilter: 'blur(12px) saturate(1.2)',
+          WebkitBackdropFilter: 'blur(12px) saturate(1.2)',
+          transition: 'background 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+      />
+      {/* Content — on top of glass */}
+      <div className="relative z-10 flex flex-col items-center justify-center gap-3">
+        <span
+          className="flex items-center justify-center w-12 h-12 rounded-full"
+          style={{
+            background: hovered ? 'rgba(59,130,246,0.2)' : 'rgba(59,130,246,0.12)',
+            color: hovered ? '#2563eb' : '#3b82f6',
+            transform: hovered ? 'translateY(-2px) scale(1.05)' : 'translateY(0) scale(1)',
+            transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+          }}
+        >
+          <Plus className="w-7 h-7" strokeWidth={2.5} />
+        </span>
+        <span
+          className="text-sm font-semibold"
+          style={{
+            color: hovered ? '#1d4ed8' : '#3b82f6',
+            transition: 'color 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+          }}
+        >
+          إضافة وحدة
+        </span>
+        <span
+          className="text-xs font-medium"
+          style={{
+            color: '#60a5fa',
+            transition: 'color 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+          }}
+        >
+          انقر للإضافة
+        </span>
+      </div>
     </button>
   );
 }
@@ -479,7 +592,9 @@ function EmptyState({
         {searchTerm ? 'لا توجد نتائج' : 'لا توجد وحدات'}
       </p>
       <p className="text-xs text-slate-400 mb-5">
-        {searchTerm ? 'حاول تغيير كلمة البحث أو الفلتر' : 'ابدأ بإضافة وحدة جديدة'}
+        {searchTerm
+          ? 'حاول تغيير كلمة البحث أو الفلتر'
+          : 'ابدأ بإضافة وحدة جديدة'}
       </p>
       {!searchTerm && onAddUnit && (
         <button
@@ -527,7 +642,9 @@ export default function UnifiedBuildingView({
     onRefresh
   );
   const assignFlow = assignFlowProp ?? internalAssignFlow;
-  const effectiveOnAddRenter = buildingId ? assignFlow.handleAddRenter : onAddRenter;
+  const effectiveOnAddRenter = buildingId
+    ? assignFlow.handleAddRenter
+    : onAddRenter;
   const queryClient = useQueryClient();
 
   const handleMarkFcmAsRead = useCallback(
@@ -543,11 +660,18 @@ export default function UnifiedBuildingView({
   );
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'occupied' | 'vacant'>('all');
+  const [filterStatus, setFilterStatus] = useState<
+    'all' | 'occupied' | 'vacant'
+  >('all');
   const [activeFloorId, setActiveFloorId] = useState<string>('all');
-  const [workspaceMode, setWorkspaceMode] = useState<'by-floor' | 'global'>('by-floor');
-  const [notificationsModalUnit, setNotificationsModalUnit] = useState<Unit | null>(null);
-  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(new Set());
+  const [workspaceMode, setWorkspaceMode] = useState<'by-floor' | 'global'>(
+    'by-floor'
+  );
+  const [notificationsModalUnit, setNotificationsModalUnit] =
+    useState<Unit | null>(null);
+  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(
+    new Set()
+  );
 
   const { data: occupiedUnits = [] } = useQuery({
     queryKey: ['units', 'occupied'],
@@ -563,7 +687,8 @@ export default function UnifiedBuildingView({
 
   // Helper: unit is occupied if it has lease (from building) OR matches occupiedUnits API
   const isOccupiedUnit = (u: Unit) =>
-    !!u.lease || occupiedUnits.some(ou => ou.id === u.id || ou.unit_id === u.id);
+    !!u.lease ||
+    occupiedUnits.some(ou => ou.id === u.id || ou.unit_id === u.id);
 
   // ── Stats (use building's unit.lease as primary; fallback to occupiedUnits) ──
   const stats = useMemo(() => {
@@ -573,10 +698,19 @@ export default function UnifiedBuildingView({
     const occupancyRate = total > 0 ? (occupied / total) * 100 : 0;
     const monthlyRevenue = units.reduce((sum, u) => {
       if (u.lease) {
-        return sum + (u.lease.rent_type === 'annual' ? u.lease.rent_amount / 12 : u.lease.rent_amount);
+        return (
+          sum +
+          (u.lease.rent_type === 'annual'
+            ? u.lease.rent_amount / 12
+            : u.lease.rent_amount)
+        );
       }
       const ou = occupiedUnits.find(o => o.id === u.id || o.unit_id === u.id);
-      if (ou) return sum + (ou.rent_type === 'annual' ? ou.rent_amount / 12 : ou.rent_amount);
+      if (ou)
+        return (
+          sum +
+          (ou.rent_type === 'annual' ? ou.rent_amount / 12 : ou.rent_amount)
+        );
       return sum;
     }, 0);
     return { total, occupied, vacant, occupancyRate, monthlyRevenue };
@@ -589,7 +723,10 @@ export default function UnifiedBuildingView({
         floors.map(f => {
           const floorUnits = units.filter(u => u.floor_id === f.id);
           const occ = floorUnits.filter(isOccupiedUnit).length;
-          return [f.id, { total: floorUnits.length, occ, vacant: floorUnits.length - occ }];
+          return [
+            f.id,
+            { total: floorUnits.length, occ, vacant: floorUnits.length - occ },
+          ];
         })
       ),
     [floors, units, occupiedUnits]
@@ -609,7 +746,8 @@ export default function UnifiedBuildingView({
           filterStatus === 'all' ||
           (filterStatus === 'occupied' && isOcc) ||
           (filterStatus === 'vacant' && !isOcc);
-        const matchFloor = activeFloorId === 'all' || unit.floor_id === activeFloorId;
+        const matchFloor =
+          activeFloorId === 'all' || unit.floor_id === activeFloorId;
         return matchSearch && matchStatus && matchFloor;
       })
       .filter((u, i, arr) => i === arr.findIndex(x => x.id === u.id));
@@ -629,221 +767,241 @@ export default function UnifiedBuildingView({
 
   const occPct = Math.round(stats.occupancyRate);
 
-  const pillActive = { background: '#6d1625', color: '#fff', border: '1px solid #6d1625' };
-  const pillInactive = { background: '#fff', color: '#475569', border: '1px solid #e2e8f0' };
+  const pillActive = {
+    background: '#6d1625',
+    color: '#fff',
+    border: '1px solid #6d1625',
+    boxShadow: '0 1px 2px rgba(109,22,37,0.2)',
+  };
+  const pillInactive = {
+    background: '#fff',
+    color: '#475569',
+    border: '1px solid #e2e8f0',
+  };
 
   return (
-    <div className="flex flex-col h-full" dir="rtl" style={{ background: '#F8F9FB' }}>
-
+    <div
+      className="flex flex-col h-full"
+      dir="rtl"
+      style={{ background: '#F8F9FB' }}
+    >
       {/* ══════════════════════════════════════════════════════════════
-          ZONE 1 — COMMAND HEADER
+          UNIFIED HEADER — Identity + KPIs + Actions (single cohesive bar)
       ══════════════════════════════════════════════════════════════ */}
       <header
-        className="flex-shrink-0 px-6 py-4"
-        style={{ background: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        className="flex-shrink-0 select-none"
+        style={{
+          background: 'linear-gradient(180deg, #0f172a 0%, #0c1322 100%)',
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+        }}
       >
-        <div className="flex items-center justify-between gap-4">
-          {/* Identity */}
-          <div className="flex items-center gap-3 min-w-0">
-            {onBack && (
-              <button
-                onClick={onBack}
-                className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
-                style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  color: 'rgba(255,255,255,0.45)',
-                }}
-              >
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
-            <div
-              className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{
-                background: 'rgba(109,22,37,0.35)',
-                border: '1px solid rgba(109,22,37,0.5)',
-              }}
-            >
-              <Building2 className="w-5 h-5" style={{ color: '#fca5a5' }} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-bold leading-tight" style={{ color: '#f8fafc' }}>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 lg:gap-6 px-6 py-5">
+          {/* Row 1: Identity + Actions */}
+          <div className="flex items-center justify-between lg:justify-start gap-4 min-w-0">
+            <div className="flex items-center gap-4 min-w-0">
+              {onBack && (
+                <button
+                  onClick={onBack}
+                  aria-label="العودة"
+                  className="shrink-0 h-14 px-6 rounded-2xl flex items-center gap-3 cursor-pointer min-w-[140px] focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a] bg-white/12 border border-white/20 text-slate-100 hover:bg-white/22 hover:text-white hover:border-white/30 hover:shadow-lg hover:shadow-white/5 active:scale-[0.98] transition-all duration-200 ease-out"
+                >
+                  <ArrowRight className="w-6 h-6 shrink-0" />
+                  <span className="text-base font-semibold">العودة</span>
+                </button>
+              )}
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-slate-50 truncate">
                   {building.name_ar}
                 </h1>
-                {/* Context chips */}
-                <span
-                  className="text-xs px-2 py-0.5 rounded-md tabular-nums"
-                  style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}
-                >
-                  {fmtNum(stats.total)} وحدة
-                </span>
-                <span
-                  className="text-xs px-2 py-0.5 rounded-md tabular-nums"
-                  style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}
-                >
-                  {fmtNum(floors.length)} طوابق
-                </span>
-                <span
-                  className="text-xs px-2 py-0.5 rounded-md tabular-nums font-semibold"
-                  style={{
-                    background:
-                      occPct >= 80
-                        ? 'rgba(22,163,74,0.2)'
-                        : occPct >= 50
-                        ? 'rgba(217,119,6,0.2)'
-                        : 'rgba(220,38,38,0.2)',
-                    color:
-                      occPct >= 80 ? '#4ade80' : occPct >= 50 ? '#fbbf24' : '#f87171',
-                  }}
-                >
-                  إشغال {fmtNum(occPct)}%
-                </span>
+                {building.address_ar && (
+                  <p className="text-base text-slate-400 truncate mt-1">
+                    {building.address_ar}
+                  </p>
+                )}
               </div>
-              {building.address_ar && (
-                <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                  {building.address_ar}
-                </p>
-              )}
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0 lg:hidden">
+              <button
+                onClick={onRefresh}
+                aria-label="تحديث"
+                className="w-12 h-12 rounded-xl flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a]"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  color: '#e2e8f0',
+                }}
+              >
+                <RefreshCw className="w-5 h-5" />
+              </button>
+              <button
+                onClick={onBuildingSettings}
+                aria-label="الإعدادات"
+                className="w-12 h-12 rounded-xl flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a]"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  color: '#e2e8f0',
+                }}
+              >
+                <Settings className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => onAddUnit?.()}
+                aria-label="إضافة وحدة"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-base font-semibold bg-[#6d1625] text-white hover:bg-[#7a1a2e] focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a] transition-all hover:-translate-y-0.5 active:translate-y-0"
+              >
+                <Plus className="w-5 h-5" />
+                إضافة
+              </button>
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Row 2: KPI metrics — inline stat cards */}
+          <div className="flex flex-wrap items-center gap-4 lg:gap-5">
+            {[
+              {
+                icon: <Home className="w-5 h-5" />,
+                label: 'إجمالي',
+                value: fmtNum(stats.total),
+                valueColor: '#f8fafc',
+                iconColor: '#94a3b8',
+              },
+              {
+                icon: <Users className="w-5 h-5" />,
+                label: 'مستأجرة',
+                value: fmtNum(stats.occupied),
+                valueColor: '#86efac',
+                iconColor: '#22c55e',
+              },
+              {
+                icon: <Home className="w-5 h-5" />,
+                label: 'فارغة',
+                value: fmtNum(stats.vacant),
+                valueColor: stats.vacant > 0 ? '#fde047' : '#94a3b8',
+                iconColor: stats.vacant > 0 ? '#fbbf24' : '#64748b',
+              },
+              {
+                icon: <DollarSign className="w-5 h-5" />,
+                label: 'الإيراد/شهر',
+                value: fmtCurrency(stats.monthlyRevenue),
+                valueColor: '#fde047',
+                iconColor: '#fbbf24',
+              },
+            ].map((s, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-3 px-5 py-3 rounded-xl transition-all hover:shadow-lg"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
+                <span style={{ color: s.iconColor }}>{s.icon}</span>
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className="text-lg font-bold tabular-nums leading-tight"
+                    style={{ color: s.valueColor }}
+                  >
+                    {s.value}
+                  </span>
+                  <span
+                    className="text-sm font-medium"
+                    style={{ color: '#94a3b8' }}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop actions — right aligned */}
+          <div className="hidden lg:flex items-center gap-3 flex-shrink-0">
             <button
               onClick={onRefresh}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
+              aria-label="تحديث البيانات"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a] transition-all min-h-[48px]"
               style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'rgba(255,255,255,0.5)',
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                color: '#e2e8f0',
               }}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-5 h-5" />
               تحديث
             </button>
             <button
               onClick={onBuildingSettings}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
+              aria-label="إعدادات المبنى"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a] transition-all min-h-[48px]"
               style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'rgba(255,255,255,0.5)',
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                color: '#e2e8f0',
               }}
             >
-              <Settings className="w-3.5 h-3.5" />
+              <Settings className="w-5 h-5" />
               الإعدادات
             </button>
             <button
               onClick={() => onAddUnit?.()}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-              style={{ background: '#6d1625', color: '#fff' }}
+              aria-label="إضافة وحدة"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-base font-semibold bg-[#6d1625] text-white hover:bg-[#7a1a2e] focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-[#0f172a] transition-all hover:-translate-y-0.5 min-h-[48px] shadow-md"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-5 h-5" />
               إضافة وحدة
             </button>
+          </div>
+        </div>
+
+        {/* Occupancy bar — visual indicator */}
+        <div className="px-6 pb-4 pt-0">
+          <div className="flex items-center gap-4">
+            <span
+              className="text-sm font-medium shrink-0"
+              style={{ color: '#94a3b8' }}
+            >
+              نسبة الإشغال
+            </span>
+            <div
+              className="flex-1 h-3 rounded-full overflow-hidden"
+              style={{ background: 'rgba(255,255,255,0.1)' }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-700"
+                style={{
+                  width: `${occPct}%`,
+                  background:
+                    occPct >= 80
+                      ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                      : occPct >= 50
+                        ? 'linear-gradient(90deg, #fbbf24, #d97706)'
+                        : 'linear-gradient(90deg, #f87171, #dc2626)',
+                }}
+              />
+            </div>
+            <span
+              className="text-base font-bold tabular-nums shrink-0 w-12 text-right"
+              style={{
+                color:
+                  occPct >= 80
+                    ? '#86efac'
+                    : occPct >= 50
+                      ? '#fde047'
+                      : '#fca5a5',
+              }}
+            >
+              {fmtNum(occPct)}%
+            </span>
           </div>
         </div>
       </header>
 
       {/* ══════════════════════════════════════════════════════════════
-          ZONE 2 — OPERATIONAL SUMMARY BAR
-      ══════════════════════════════════════════════════════════════ */}
-      <section
-        className="flex-shrink-0 bg-white flex items-stretch"
-        style={{ borderBottom: '1px solid #e2e8f0' }}
-      >
-        {[
-          {
-            icon: <Home className="w-3.5 h-3.5" style={{ color: '#94a3b8' }} />,
-            label: 'إجمالي الوحدات',
-            value: fmtNum(stats.total),
-            valueColor: '#0f172a',
-            bg: undefined,
-          },
-          {
-            icon: <Users className="w-3.5 h-3.5" style={{ color: '#16a34a' }} />,
-            label: 'مؤجرة',
-            value: fmtNum(stats.occupied),
-            valueColor: '#16a34a',
-            bg: '#f0fdf4',
-          },
-          {
-            icon: <Home className="w-3.5 h-3.5" style={{ color: stats.vacant > 0 ? '#d97706' : '#94a3b8' }} />,
-            label: 'فارغة',
-            value: fmtNum(stats.vacant),
-            valueColor: stats.vacant > 0 ? '#d97706' : '#64748b',
-            bg: stats.vacant > 0 ? '#fffbeb' : undefined,
-          },
-          {
-            icon: <DollarSign className="w-3.5 h-3.5 text-amber-500" />,
-            label: 'الإيراد / شهر',
-            value: fmtCurrency(stats.monthlyRevenue),
-            valueColor: '#b45309',
-            bg: '#fffbeb',
-          },
-        ].map((stat, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-3 px-6 py-3"
-            style={{
-              background: stat.bg,
-              borderLeft: '1px solid #e2e8f0',
-            }}
-          >
-            {stat.icon}
-            <div>
-              <p className="text-xs" style={{ color: '#94a3b8' }}>
-                {stat.label}
-              </p>
-              <p
-                className="text-sm font-bold tabular-nums leading-tight"
-                style={{ color: stat.valueColor }}
-              >
-                {stat.value}
-              </p>
-            </div>
-          </div>
-        ))}
-
-        {/* Occupancy rate */}
-        <div
-          className="flex items-center gap-3 px-6 py-3"
-          style={{ borderLeft: '1px solid #e2e8f0', marginInlineStart: 'auto' }}
-        >
-          <TrendingUp className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-          <div>
-            <p className="text-xs text-slate-400 mb-1.5">نسبة الإشغال</p>
-            <div className="flex items-center gap-2">
-              <div className="w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{
-                    width: `${occPct}%`,
-                    background:
-                      occPct >= 80 ? '#16a34a' : occPct >= 50 ? '#d97706' : '#dc2626',
-                  }}
-                />
-              </div>
-              <span
-                className="text-sm font-bold tabular-nums"
-                style={{
-                  color: occPct >= 80 ? '#16a34a' : occPct >= 50 ? '#d97706' : '#dc2626',
-                }}
-              >
-                {fmtNum(occPct)}%
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ══════════════════════════════════════════════════════════════
           ZONES 3 + 4 — FLOOR RAIL + UNIT WORKSPACE
       ══════════════════════════════════════════════════════════════ */}
       <div className="flex flex-1 min-h-0">
-
         {/* ── ZONE 3: FLOOR RAIL ──────────────────────────────────── */}
         <aside
           className="flex-shrink-0 flex flex-col"
@@ -856,81 +1014,104 @@ export default function UnifiedBuildingView({
         >
           {/* Rail header */}
           <div
-            className="flex items-center justify-between px-4 py-3 flex-shrink-0"
+            className="flex items-center justify-between px-4 py-3.5 flex-shrink-0"
             style={{ borderBottom: '1px solid #f1f5f9' }}
           >
-            <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#94a3b8' }}>
+            <span
+              className="text-sm font-semibold tracking-wide"
+              style={{ color: '#64748b' }}
+            >
               الطوابق
             </span>
             <button
               onClick={onBuildingSettings}
-              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-colors"
+              className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg transition-all hover:bg-[#fce7ea] focus:outline-none focus:ring-2 focus:ring-[#6d1625] focus:ring-offset-1"
               style={{ color: '#6d1625', background: '#fdf2f4' }}
               title="إدارة الطوابق"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-4 h-4" />
               طابق
             </button>
           </div>
 
           {/* Scroll area */}
           <div className="flex-1 overflow-y-auto scrollbar-none">
-
             {/* All floors */}
             <button
               onClick={() => setActiveFloorId('all')}
-              className="w-full text-right px-4 py-3 transition-all"
+              className="w-full text-right px-4 py-3.5 transition-all rounded-r-md"
               style={{
-                borderRight: activeFloorId === 'all' ? '3px solid #6d1625' : '3px solid transparent',
+                borderRight:
+                  activeFloorId === 'all'
+                    ? '3px solid #6d1625'
+                    : '3px solid transparent',
                 background: activeFloorId === 'all' ? '#fdf2f4' : 'transparent',
               }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Layers
-                  className="w-3.5 h-3.5 flex-shrink-0"
-                  style={{ color: activeFloorId === 'all' ? '#6d1625' : '#94a3b8' }}
+                  className="w-4 h-4 flex-shrink-0"
+                  style={{
+                    color: activeFloorId === 'all' ? '#6d1625' : '#94a3b8',
+                  }}
                 />
                 <span
-                  className="text-sm font-medium"
-                  style={{ color: activeFloorId === 'all' ? '#6d1625' : '#374151' }}
+                  className="text-base font-semibold"
+                  style={{
+                    color: activeFloorId === 'all' ? '#6d1625' : '#374151',
+                  }}
                 >
                   جميع الطوابق
                 </span>
               </div>
               <p
-                className="text-xs mt-0.5"
-                style={{ color: '#94a3b8', paddingInlineStart: '1.375rem' }}
+                className="text-sm mt-1 font-medium"
+                style={{ color: '#64748b', paddingInlineStart: '1.5rem' }}
               >
                 {fmtNum(stats.occupied)} / {fmtNum(stats.total)} وحدة
               </p>
             </button>
 
-            <div className="mx-4 my-1" style={{ borderTop: '1px solid #f1f5f9' }} />
+            <div
+              className="mx-4 my-1"
+              style={{ borderTop: '1px solid #f1f5f9' }}
+            />
 
             {/* Individual floors */}
             {floors.map(floor => {
-              const fs = floorStats[floor.id] ?? { total: 0, occ: 0, vacant: 0 };
+              const fs = floorStats[floor.id] ?? {
+                total: 0,
+                occ: 0,
+                vacant: 0,
+              };
               const isActive = activeFloorId === floor.id;
-              const floorOccPct = fs.total > 0 ? Math.round((fs.occ / fs.total) * 100) : 0;
+              const floorOccPct =
+                fs.total > 0 ? Math.round((fs.occ / fs.total) * 100) : 0;
               const SEGMENTS = 8;
               const filled = Math.round((floorOccPct / 100) * SEGMENTS);
               const barColor =
-                floorOccPct >= 80 ? '#16a34a' : floorOccPct >= 50 ? '#d97706' : '#dc2626';
+                floorOccPct >= 80
+                  ? '#16a34a'
+                  : floorOccPct >= 50
+                    ? '#d97706'
+                    : '#dc2626';
 
               return (
                 <button
                   key={floor.id}
                   onClick={() => setActiveFloorId(floor.id)}
-                  className="w-full text-right px-4 py-3 transition-all"
+                  className="w-full text-right px-4 py-3.5 transition-all rounded-r-md"
                   style={{
-                    borderRight: isActive ? '3px solid #6d1625' : '3px solid transparent',
+                    borderRight: isActive
+                      ? '3px solid #6d1625'
+                      : '3px solid transparent',
                     background: isActive ? '#fdf2f4' : 'transparent',
                   }}
                 >
                   {/* Line 1: badge + name */}
-                  <div className="flex items-center gap-2 mb-1.5">
+                  <div className="flex items-center gap-2.5 mb-1.5">
                     <span
-                      className="flex-shrink-0 w-5 h-5 rounded flex items-center justify-center text-xs font-bold tabular-nums"
+                      className="flex-shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-sm font-bold tabular-nums"
                       style={
                         isActive
                           ? { background: '#6d1625', color: '#fff' }
@@ -940,7 +1121,7 @@ export default function UnifiedBuildingView({
                       {floor.floor_number}
                     </span>
                     <span
-                      className="text-sm font-medium truncate"
+                      className="text-base font-semibold truncate"
                       style={{ color: isActive ? '#6d1625' : '#374151' }}
                     >
                       {floor.name_ar || `طابق ${floor.floor_number}`}
@@ -949,19 +1130,24 @@ export default function UnifiedBuildingView({
 
                   {/* Line 2: segmented bar + X/Y */}
                   <div
-                    className="flex items-center gap-2"
-                    style={{ paddingInlineStart: '1.75rem' }}
+                    className="flex items-center gap-2.5"
+                    style={{ paddingInlineStart: '2rem' }}
                   >
                     <div className="flex items-center gap-0.5">
                       {Array.from({ length: SEGMENTS }).map((_, i) => (
                         <span
                           key={i}
-                          className="w-2.5 h-1.5 rounded-sm"
-                          style={{ background: i < filled ? barColor : '#e2e8f0' }}
+                          className="w-3 h-2 rounded-sm"
+                          style={{
+                            background: i < filled ? barColor : '#e2e8f0',
+                          }}
                         />
                       ))}
                     </div>
-                    <span className="text-xs tabular-nums" style={{ color: '#94a3b8' }}>
+                    <span
+                      className="text-sm font-medium tabular-nums"
+                      style={{ color: '#64748b' }}
+                    >
                       {fmtNum(fs.occ)}/{fmtNum(fs.total)}
                     </span>
                   </div>
@@ -969,10 +1155,13 @@ export default function UnifiedBuildingView({
                   {/* Line 3: vacancy count */}
                   {fs.vacant > 0 && (
                     <p
-                      className="text-xs font-medium mt-0.5"
-                      style={{ color: '#d97706', paddingInlineStart: '1.75rem' }}
+                      className="text-sm font-medium mt-1"
+                      style={{
+                        color: '#d97706',
+                        paddingInlineStart: '2rem',
+                      }}
                     >
-                      {fmtNum(fs.vacant)} شاغرة
+                      <span className="font-semibold" style={{ color: '#d97706' }}>{fmtNum(fs.vacant)}</span> شاغرة
                     </p>
                   )}
                 </button>
@@ -986,86 +1175,85 @@ export default function UnifiedBuildingView({
 
         {/* ── ZONE 4: UNIT WORKSPACE ──────────────────────────────── */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-
           {/* Workspace toolbar */}
           <div
-            className="flex-shrink-0 flex items-center gap-3 px-6 py-3 bg-white flex-wrap"
+            className="flex-shrink-0 flex items-center gap-4 px-6 py-3.5 bg-white flex-wrap"
             style={{ borderBottom: '1px solid #e2e8f0' }}
           >
             {/* Mode toggle */}
             <div
-              className="flex items-center rounded-lg p-0.5 flex-shrink-0"
+              className="flex items-center rounded-xl p-1 flex-shrink-0"
               style={{ background: '#f1f5f9' }}
             >
               <button
                 onClick={() => setWorkspaceMode('by-floor')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all"
                 style={
                   workspaceMode === 'by-floor'
                     ? {
                         background: '#fff',
                         color: '#0f172a',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.07)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
                       }
                     : { color: '#64748b' }
                 }
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-4 h-4" />
                 حسب الطابق
               </button>
               <button
                 onClick={() => setWorkspaceMode('global')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all"
                 style={
                   workspaceMode === 'global'
                     ? {
                         background: '#fff',
                         color: '#0f172a',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.07)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
                       }
                     : { color: '#64748b' }
                 }
               >
-                <LayoutGrid className="w-3.5 h-3.5" />
+                <LayoutGrid className="w-4 h-4" />
                 جميع الوحدات
               </button>
             </div>
 
             {/* Search */}
             <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 placeholder="بحث عن وحدة..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="pr-9 pl-9 py-1.5 text-xs rounded-lg border border-slate-200 bg-white outline-none focus:border-slate-400 transition-colors w-44"
+                className="pr-10 pl-10 py-2 text-sm rounded-xl border border-slate-200 bg-white outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100 transition-colors w-48"
                 style={{ color: '#1e293b' }}
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
                   aria-label="مسح البحث"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
             {/* Status filters */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               {(
                 [
                   ['all', 'الكل'],
-                  ['occupied', 'مؤجرة'],
+                  ['occupied', 'مستأجرة'],
                   ['vacant', 'فارغة'],
                 ] as const
               ).map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => setFilterStatus(key)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition-all min-h-[40px]"
                   style={filterStatus === key ? pillActive : pillInactive}
                 >
                   {label}
@@ -1075,8 +1263,8 @@ export default function UnifiedBuildingView({
 
             {/* Count */}
             <span
-              className="text-xs tabular-nums"
-              style={{ color: '#94a3b8', marginInlineStart: 'auto' }}
+              className="text-sm font-semibold tabular-nums"
+              style={{ color: '#64748b', marginInlineStart: 'auto' }}
             >
               {fmtNum(filteredUnits.length)} وحدة
             </span>
@@ -1086,46 +1274,56 @@ export default function UnifiedBuildingView({
           <div className="flex-1 overflow-y-auto px-6 py-6">
             {workspaceMode === 'by-floor' ? (
               /* ── Mode A: By Floor ── */
-              floorGroups.some(f => f.units.length > 0) || floorGroups.length === 0 ? (
+              floorGroups.some(f => f.units.length > 0) ||
+              floorGroups.length === 0 ? (
                 floorGroups.length > 0 ? (
                   <div className="space-y-8">
                     {floorGroups.map(floor => (
                       <section key={floor.id}>
                         {/* Floor section header */}
-                        <div className="flex items-center justify-between mb-4">
-                          <div className="flex items-center gap-2.5">
+                        <div className="flex items-center justify-between mb-5">
+                          <div className="flex items-center gap-3">
                             <span
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold tabular-nums"
-                              style={{ background: 'rgba(109,22,37,0.08)', color: '#6d1625' }}
+                              className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-sm font-bold tabular-nums"
+                              style={{
+                                background: 'rgba(109,22,37,0.08)',
+                                color: '#6d1625',
+                              }}
                             >
                               {floor.floor_number}
                             </span>
-                            <h2 className="text-sm font-semibold" style={{ color: '#1e293b' }}>
+                            <h2
+                              className="text-base font-bold"
+                              style={{ color: '#1e293b' }}
+                            >
                               {floor.name_ar || `طابق ${floor.floor_number}`}
                             </h2>
-                            <span className="text-xs tabular-nums" style={{ color: '#94a3b8' }}>
+                            <span
+                              className="text-sm font-medium tabular-nums"
+                              style={{ color: '#64748b' }}
+                            >
                               {fmtNum(floor.units.length)} وحدة
                             </span>
                           </div>
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => onFloorSettings?.(floor.id)}
-                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border transition-colors"
+                              className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-xl border transition-colors"
                               style={{
                                 color: '#64748b',
                                 borderColor: '#e2e8f0',
                                 background: '#fff',
                               }}
                             >
-                              <Settings className="w-3 h-3" />
+                              <Settings className="w-4 h-4" />
                               إعدادات
                             </button>
                             <button
                               onClick={() => onAddUnit?.(floor.id)}
-                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-colors"
+                              className="flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-xl transition-colors"
                               style={{ background: '#6d1625', color: '#fff' }}
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-4 h-4" />
                               وحدة
                             </button>
                           </div>
@@ -1138,16 +1336,39 @@ export default function UnifiedBuildingView({
                               key={unit.id}
                               unit={unit}
                               occupiedUnits={occupiedUnits}
-                              unitNotifications={unitNotificationsMap.get(unit.id)}
-                              onOpenNotificationsModal={buildingId ? setNotificationsModalUnit : undefined}
+                              unitNotifications={unitNotificationsMap.get(
+                                unit.id
+                              )}
+                              onOpenNotificationsModal={
+                                buildingId
+                                  ? setNotificationsModalUnit
+                                  : undefined
+                              }
                               onViewDetails={onViewUnitDetails}
                               onEditUnit={onEditUnit}
                               onDeleteUnit={onDeleteUnit}
                               onAddRenter={effectiveOnAddRenter}
-                              isPendingLease={buildingId ? assignFlow.isPendingLeaseUnit(unit.id) : false}
-                              pendingRenterName={buildingId && assignFlow.pendingLease?.unitId === unit.id ? assignFlow.pendingLease.renterName : undefined}
-                              onCompleteLease={buildingId ? () => assignFlow.handleCompleteLease(unit) : undefined}
-                              onEditTenant={buildingId ? () => assignFlow.handleEditTenant(unit) : undefined}
+                              isPendingLease={
+                                buildingId
+                                  ? assignFlow.isPendingLeaseUnit(unit.id)
+                                  : false
+                              }
+                              pendingRenterName={
+                                buildingId &&
+                                assignFlow.pendingLease?.unitId === unit.id
+                                  ? assignFlow.pendingLease.renterName
+                                  : undefined
+                              }
+                              onCompleteLease={
+                                buildingId
+                                  ? () => assignFlow.handleCompleteLease(unit)
+                                  : undefined
+                              }
+                              onEditTenant={
+                                buildingId
+                                  ? () => assignFlow.handleEditTenant(unit)
+                                  : undefined
+                              }
                               onVacateUnit={onVacateUnit}
                               onRenewLease={onRenewLease}
                             />
@@ -1165,33 +1386,49 @@ export default function UnifiedBuildingView({
               ) : (
                 <EmptyState searchTerm={searchTerm} onAddUnit={onAddUnit} />
               )
+            ) : /* ── Mode B: Global Units ── */
+            filteredUnits.length > 0 ? (
+              <div className="grid grid-cols-4 gap-3">
+                {filteredUnits.map(unit => (
+                  <UnitCard
+                    key={unit.id}
+                    unit={unit}
+                    occupiedUnits={occupiedUnits}
+                    unitNotifications={unitNotificationsMap.get(unit.id)}
+                    onOpenNotificationsModal={
+                      buildingId ? setNotificationsModalUnit : undefined
+                    }
+                    onViewDetails={onViewUnitDetails}
+                    onEditUnit={onEditUnit}
+                    onDeleteUnit={onDeleteUnit}
+                    onAddRenter={effectiveOnAddRenter}
+                    isPendingLease={
+                      buildingId
+                        ? assignFlow.isPendingLeaseUnit(unit.id)
+                        : false
+                    }
+                    pendingRenterName={
+                      buildingId && assignFlow.pendingLease?.unitId === unit.id
+                        ? assignFlow.pendingLease.renterName
+                        : undefined
+                    }
+                    onCompleteLease={
+                      buildingId
+                        ? () => assignFlow.handleCompleteLease(unit)
+                        : undefined
+                    }
+                    onEditTenant={
+                      buildingId
+                        ? () => assignFlow.handleEditTenant(unit)
+                        : undefined
+                    }
+                    onVacateUnit={onVacateUnit}
+                    onRenewLease={onRenewLease}
+                  />
+                ))}
+              </div>
             ) : (
-              /* ── Mode B: Global Units ── */
-              filteredUnits.length > 0 ? (
-                <div className="grid grid-cols-4 gap-3">
-                  {filteredUnits.map(unit => (
-                    <UnitCard
-                      key={unit.id}
-                      unit={unit}
-                      occupiedUnits={occupiedUnits}
-                      unitNotifications={unitNotificationsMap.get(unit.id)}
-                      onOpenNotificationsModal={buildingId ? setNotificationsModalUnit : undefined}
-                      onViewDetails={onViewUnitDetails}
-                      onEditUnit={onEditUnit}
-                      onDeleteUnit={onDeleteUnit}
-                      onAddRenter={effectiveOnAddRenter}
-                      isPendingLease={buildingId ? assignFlow.isPendingLeaseUnit(unit.id) : false}
-                      pendingRenterName={buildingId && assignFlow.pendingLease?.unitId === unit.id ? assignFlow.pendingLease.renterName : undefined}
-                      onCompleteLease={buildingId ? () => assignFlow.handleCompleteLease(unit) : undefined}
-                      onEditTenant={buildingId ? () => assignFlow.handleEditTenant(unit) : undefined}
-                      onVacateUnit={onVacateUnit}
-                      onRenewLease={onRenewLease}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState searchTerm={searchTerm} onAddUnit={onAddUnit} />
-              )
+              <EmptyState searchTerm={searchTerm} onAddUnit={onAddUnit} />
             )}
           </div>
         </main>
@@ -1200,10 +1437,12 @@ export default function UnifiedBuildingView({
       {notificationsModalUnit && (
         <UnitNotificationsModal
           unit={notificationsModalUnit}
-          notifications={unitNotificationsMap.get(notificationsModalUnit.id) ?? []}
+          notifications={
+            unitNotificationsMap.get(notificationsModalUnit.id) ?? []
+          }
           open={!!notificationsModalUnit}
           onClose={() => setNotificationsModalUnit(null)}
-          onViewUnitDetails={(u) => {
+          onViewUnitDetails={u => {
             setNotificationsModalUnit(null);
             onViewUnitDetails?.(u);
           }}
@@ -1220,9 +1459,9 @@ export default function UnifiedBuildingView({
             onManageLease?.(u, lease);
           }}
           onMarkFcmAsRead={handleMarkFcmAsRead}
-          onMarkAsRead={(n) => {
+          onMarkAsRead={n => {
             if (!n.fcmNotificationId) {
-              setReadNotificationIds((prev) => new Set(prev).add(n.id));
+              setReadNotificationIds(prev => new Set(prev).add(n.id));
             }
           }}
         />
@@ -1235,7 +1474,7 @@ export default function UnifiedBuildingView({
           editRenterId={assignFlow.editRenterId}
           selectedUnit={assignFlow.selectedUnit}
           buildingId={buildingId}
-          onUnifiedModalSuccess={(renter) => {
+          onUnifiedModalSuccess={renter => {
             assignFlow.handleUnifiedModalSuccess(renter);
             onAssignFlowLeaseSuccess?.();
           }}

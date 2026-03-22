@@ -688,7 +688,27 @@ export default function BuildingDetailPage() {
         units={uniqueUnits}
         buildingId={buildingId}
         assignFlow={assignFlow}
-        onBack={() => router.back()}
+        onBack={() => {
+          if (typeof document !== 'undefined' && 'startViewTransition' in document) {
+            (document as Document & { startViewTransition: (cb: () => Promise<void> | void) => void }).startViewTransition(() => {
+              return new Promise<void>((resolve) => {
+                let done = false;
+                const finish = () => {
+                  if (done) return;
+                  done = true;
+                  window.removeEventListener('popstate', onPopState);
+                  resolve();
+                };
+                const onPopState = () => finish();
+                window.addEventListener('popstate', onPopState);
+                router.back();
+                setTimeout(finish, 500);
+              });
+            });
+          } else {
+            router.back();
+          }
+        }}
         onRefresh={() => queryClient.invalidateQueries({ queryKey: ['building', buildingId] })}
         onAddUnit={handleAddUnit}
         onBuildingSettings={() => setShowBuildingSettings(true)}

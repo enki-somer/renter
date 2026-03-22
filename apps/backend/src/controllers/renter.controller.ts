@@ -528,7 +528,7 @@ export class RenterController {
         success: true,
         data: units,
         message: 'Occupied units retrieved successfully',
-        message_ar: 'تم استرجاع الوحدات المؤجرة بنجاح',
+        message_ar: 'تم استرجاع الوحدات المستأجرة بنجاح',
         timestamp: new Date().toISOString(),
       };
       
@@ -540,7 +540,7 @@ export class RenterController {
         success: false,
         error: error.message,
         message: 'Failed to fetch occupied units',
-        message_ar: 'فشل في استرجاع الوحدات المؤجرة',
+        message_ar: 'فشل في استرجاع الوحدات المستأجرة',
         timestamp: new Date().toISOString(),
       };
       

@@ -174,7 +174,7 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
           <div className="mt-4 pt-4 border-t border-green-500/30">
             <div className="flex items-center gap-2 mb-2">
               <User className="w-4 h-4 text-green-400 ml-2" />
-              <span className="font-medium text-green-400">مؤجرة</span>
+              <span className="font-medium text-green-400">مستأجرة</span>
               {finalActiveLease?.status === 'renewed' && (
                 <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}>
                   عقد مُجدد

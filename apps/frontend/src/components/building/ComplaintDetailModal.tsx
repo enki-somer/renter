@@ -398,7 +398,7 @@ export default function ComplaintDetailModal({
                 className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
               >
                 <CheckCircle className="w-4 h-4" />
-                {resolving ? 'جاري...' : 'تم حل المشكلة'}
+                {resolving ? 'جاري...' : 'تم معالجة المشكلة'}
               </button>
             </div>
           )}

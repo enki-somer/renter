@@ -492,7 +492,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     if (isEditing && lease && unitId !== lease.unit_id) {
       const isOccupied = occupiedUnits.some(ou => ou.id === unitId || ou.unit_id === unitId);
       if (isOccupied) {
-        setErrors(prev => ({ ...prev, unit_id: 'هذه الوحدة مؤجرة حالياً' }));
+        setErrors(prev => ({ ...prev, unit_id: 'هذه الوحدة مستأجرة حالياً' }));
         return;
       }
     }

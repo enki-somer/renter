@@ -256,7 +256,7 @@ export default function CollectorCard({ collector, onEdit, onManageBuildings }: 
                               ) : (
                                 <div className="mt-2 text-sm text-gray-500">
                                   <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">
-                                    غير مؤجرة
+                                    غير مستأجرة
                                   </span>
                                 </div>
                               )}
