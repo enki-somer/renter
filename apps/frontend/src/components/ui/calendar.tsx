@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { DayPicker } from 'react-day-picker';
+import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -17,6 +18,14 @@ function Calendar({
 }: CalendarProps) {
   return (
     <DayPicker
+      formatters={{
+        formatCaption: (month) => {
+          const monthNum = month.getMonth() + 1;
+          const monthName = format(month, 'MMMM', { locale: ar });
+          const year = month.getFullYear();
+          return `${monthName} (${monthNum}) ${year}`;
+        },
+      }}
       dir="rtl"
       locale={ar}
       showOutsideDays={showOutsideDays}

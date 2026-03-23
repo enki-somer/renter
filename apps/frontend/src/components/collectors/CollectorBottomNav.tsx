@@ -1,24 +1,24 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { LayoutDashboard, Receipt, Wallet, Building2, Clock } from 'lucide-react';
+import { LayoutDashboard, Receipt, Wallet, Building2, Clock, Banknote } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { glassStyles } from './tokens';
-
-type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
+import { type CollectorTabType } from './types';
 
 interface CollectorBottomNavProps {
-  activeTab: TabType;
-  onTabChange: (tab: TabType) => void;
+  activeTab: CollectorTabType;
+  onTabChange: (tab: CollectorTabType) => void;
   pendingExpensesCount?: number;
 }
 
-const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
+const tabs: { id: CollectorTabType; label: string; icon: React.ElementType }[] = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
   { id: 'collections', label: 'الإيصالات', icon: Receipt },
   { id: 'expenses', label: 'المصروفات', icon: Wallet },
   { id: 'buildings', label: 'المباني', icon: Building2 },
   { id: 'activities', label: 'الأنشطة', icon: Clock },
+  { id: 'loans', label: 'السلف', icon: Banknote },
 ];
 
 export default function CollectorBottomNav({

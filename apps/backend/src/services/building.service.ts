@@ -458,13 +458,43 @@ export class BuildingService {
   }
 
   static async deleteUnit(id: string): Promise<boolean> {
-    const query = `
-      DELETE FROM units 
-      WHERE id = $1
-    `;
-    
-    const result = await DatabaseService.query(query, [id]);
-    return (result.rowCount ?? 0) > 0;
+    const client = await DatabaseService.getClient();
+    try {
+      await client.query('BEGIN');
+
+      // If unit has active leases, handle tenant as "عقد مفسوخ" (same as renter removal)
+      const leasesResult = await client.query<{ renter_id: string }>(
+        `SELECT DISTINCT renter_id FROM leases
+         WHERE unit_id = $1 AND status IN ('active', 'renewed')`,
+        [id]
+      );
+
+      if (leasesResult.rows.length > 0) {
+        // Mark leases on this unit as cancelled
+        await client.query(
+          `UPDATE leases SET status = 'cancelled', status_ar = 'عقد مفسوخ', updated_at = NOW()
+           WHERE unit_id = $1`,
+          [id]
+        );
+        // Soft-delete each renter (unique renter_ids from active leases)
+        const renterIds = [...new Set(leasesResult.rows.map((r) => r.renter_id))];
+        for (const renterId of renterIds) {
+          await client.query(
+            `UPDATE renters SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1`,
+            [renterId]
+          );
+        }
+      }
+
+      const deleteResult = await client.query('DELETE FROM units WHERE id = $1', [id]);
+      await client.query('COMMIT');
+      return (deleteResult.rowCount ?? 0) > 0;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   // Bulk creation method for wizard (owners are now created separately)

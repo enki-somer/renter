@@ -31,6 +31,9 @@ import CollectorLoansTab from './CollectorLoansTab';
 import { StatusPill, Badge } from './design-primitives';
 import { cn } from '../../lib/utils';
 import { formatNumber } from '../../utils/formatters';
+import { type CollectorTabType } from './types';
+
+type TabType = CollectorTabType;
 
 interface CollectorDetailViewProps {
   collector: Collector | null;
@@ -40,9 +43,9 @@ interface CollectorDetailViewProps {
   onYearChange: (year: number) => void;
   onEdit?: (collector: Collector, showPasswordFields?: boolean) => void;
   onManageBuildings?: (collector: Collector) => void;
+  activeTab?: TabType;
+  onTabChange?: (tab: TabType) => void;
 }
-
-type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities' | 'loans';
 
 const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
@@ -61,8 +64,12 @@ export default function CollectorDetailView({
   onYearChange,
   onEdit,
   onManageBuildings,
+  activeTab: controlledTab,
+  onTabChange,
 }: CollectorDetailViewProps) {
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [internalTab, setInternalTab] = useState<TabType>('overview');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = onTabChange ?? setInternalTab;
   const [showActions, setShowActions] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
 

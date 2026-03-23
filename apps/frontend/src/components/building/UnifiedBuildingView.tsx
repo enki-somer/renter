@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  useEffect,
+} from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Users,
@@ -19,6 +25,9 @@ import {
   Edit,
   Trash2,
   Unlock,
+  ChevronLeft,
+  ChevronDown,
+  MapPin,
 } from 'lucide-react';
 import { Building, Unit, Floor } from '../../types';
 import { leaseApi, notificationsApi } from '../../lib/api';
@@ -176,15 +185,63 @@ function UnitCard({
 
   const cardStyles: Record<
     string,
-    { bg: string; border: string; accent: string; badgeBg: string; badgeBorder: string }
+    {
+      bg: string;
+      border: string;
+      accent: string;
+      badgeBg: string;
+      badgeBorder: string;
+    }
   > = {
-    vacant: { bg: '#f0f4f8', border: '#bfdbfe', accent: '#1e3a8a', badgeBg: 'rgba(30,58,138,0.15)', badgeBorder: 'rgba(30,58,138,0.4)' },
-    pending_lease: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706', badgeBg: 'rgba(217,119,6,0.12)', badgeBorder: 'rgba(217,119,6,0.35)' },
-    occupied: { bg: '#f0fdf4', border: '#bbf7d0', accent: '#22c55e', badgeBg: 'rgba(34,197,94,0.12)', badgeBorder: 'rgba(34,197,94,0.35)' },
-    overdue: { bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', badgeBg: 'rgba(220,38,38,0.12)', badgeBorder: 'rgba(220,38,38,0.35)' },
-    promotional: { bg: '#faf5ff', border: '#e9d5ff', accent: '#9333ea', badgeBg: 'rgba(147,51,234,0.12)', badgeBorder: 'rgba(147,51,234,0.35)' },
-    ending_soon: { bg: '#fffbeb', border: '#fde68a', accent: '#d97706', badgeBg: 'rgba(217,119,6,0.12)', badgeBorder: 'rgba(217,119,6,0.35)' },
-    ended: { bg: '#f1f5f9', border: '#cbd5e1', accent: '#64748b', badgeBg: 'rgba(100,116,139,0.12)', badgeBorder: 'rgba(100,116,139,0.35)' },
+    vacant: {
+      bg: '#f0f4f8',
+      border: '#bfdbfe',
+      accent: '#1e3a8a',
+      badgeBg: 'rgba(30,58,138,0.15)',
+      badgeBorder: 'rgba(30,58,138,0.4)',
+    },
+    pending_lease: {
+      bg: '#fffbeb',
+      border: '#fde68a',
+      accent: '#d97706',
+      badgeBg: 'rgba(217,119,6,0.12)',
+      badgeBorder: 'rgba(217,119,6,0.35)',
+    },
+    occupied: {
+      bg: '#f0fdf4',
+      border: '#bbf7d0',
+      accent: '#22c55e',
+      badgeBg: 'rgba(34,197,94,0.12)',
+      badgeBorder: 'rgba(34,197,94,0.35)',
+    },
+    overdue: {
+      bg: '#fef2f2',
+      border: '#fecaca',
+      accent: '#dc2626',
+      badgeBg: 'rgba(220,38,38,0.12)',
+      badgeBorder: 'rgba(220,38,38,0.35)',
+    },
+    promotional: {
+      bg: '#faf5ff',
+      border: '#e9d5ff',
+      accent: '#9333ea',
+      badgeBg: 'rgba(147,51,234,0.12)',
+      badgeBorder: 'rgba(147,51,234,0.35)',
+    },
+    ending_soon: {
+      bg: '#fffbeb',
+      border: '#fde68a',
+      accent: '#d97706',
+      badgeBg: 'rgba(217,119,6,0.12)',
+      badgeBorder: 'rgba(217,119,6,0.35)',
+    },
+    ended: {
+      bg: '#f1f5f9',
+      border: '#cbd5e1',
+      accent: '#64748b',
+      badgeBg: 'rgba(100,116,139,0.12)',
+      badgeBorder: 'rgba(100,116,139,0.35)',
+    },
   };
   const style = cardStyles[cardState];
 
@@ -249,7 +306,7 @@ function UnitCard({
             </button>
           )}
 
-          {/*{onDeleteUnit && (
+          {onDeleteUnit && (
             <button
               onClick={e => {
                 e.stopPropagation();
@@ -265,7 +322,7 @@ function UnitCard({
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
-          )}*/}
+          )}
         </div>
       )}
 
@@ -332,7 +389,10 @@ function UnitCard({
                 </p>
                 <p
                   className="text-xs font-semibold px-2 py-0.5 rounded"
-                  style={{ color: '#b45309', background: 'rgba(217,119,6,0.1)' }}
+                  style={{
+                    color: '#b45309',
+                    background: 'rgba(217,119,6,0.1)',
+                  }}
                 >
                   لا يوجد عقد بعد
                 </p>
@@ -508,10 +568,9 @@ function GhostAddTile({ onClick }: { onClick: () => void }) {
       style={{
         minHeight: 155,
         border: `2px dashed ${hovered ? '#3b82f6' : '#93c5fd'}`,
-        boxShadow: hovered
-          ? '0 4px 14px rgba(59,130,246,0.2)'
-          : undefined,
-        transition: 'border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: hovered ? '0 4px 14px rgba(59,130,246,0.2)' : undefined,
+        transition:
+          'border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
       {/* Animated gradient — runs behind the glass */}
@@ -540,10 +599,15 @@ function GhostAddTile({ onClick }: { onClick: () => void }) {
         <span
           className="flex items-center justify-center w-12 h-12 rounded-full"
           style={{
-            background: hovered ? 'rgba(59,130,246,0.2)' : 'rgba(59,130,246,0.12)',
+            background: hovered
+              ? 'rgba(59,130,246,0.2)'
+              : 'rgba(59,130,246,0.12)',
             color: hovered ? '#2563eb' : '#3b82f6',
-            transform: hovered ? 'translateY(-2px) scale(1.05)' : 'translateY(0) scale(1)',
-            transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+            transform: hovered
+              ? 'translateY(-2px) scale(1.05)'
+              : 'translateY(0) scale(1)',
+            transition:
+              'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
           }}
         >
           <Plus className="w-7 h-7" strokeWidth={2.5} />
@@ -606,6 +670,72 @@ function EmptyState({
           إضافة وحدة
         </button>
       )}
+    </div>
+  );
+}
+
+// ─── Go-to-Floor Banner (search found units on other floors) ───────────────────
+
+function GoToFloorBanner({
+  floor,
+  isAllFloorsFilter,
+  onGoToFloor,
+  onDismiss,
+}: {
+  floor: Floor;
+  isAllFloorsFilter: boolean;
+  onGoToFloor: () => void;
+  onDismiss: () => void;
+}) {
+  const label = `الوحدة التي تبحث عنها في الطابق ${floor.floor_number}`;
+
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-between gap-4 px-5 py-3.5 rounded-xl border animate-in fade-in slide-in-from-top-2 duration-300"
+      style={{
+        background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
+        borderColor: 'rgba(217,119,6,0.35)',
+        boxShadow: '0 2px 8px rgba(217,119,6,0.12)',
+      }}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <span
+          className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
+          style={{ background: 'rgba(217,119,6,0.2)', color: '#b45309' }}
+        >
+          <MapPin className="w-5 h-5" />
+        </span>
+        <p className="text-sm font-bold" style={{ color: '#92400e' }}>
+          {label}
+        </p>
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        <button
+          onClick={onGoToFloor}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all hover:scale-[1.02] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+          style={{
+            background: '#d97706',
+            color: '#fff',
+            boxShadow: '0 2px 4px rgba(217,119,6,0.3)',
+          }}
+        >
+          {isAllFloorsFilter ? (
+            <ChevronDown className="w-4 h-4" aria-hidden />
+          ) : (
+            <ChevronLeft className="w-4 h-4" aria-hidden />
+          )}
+          الانتقال للطابق
+        </button>
+        <button
+          onClick={onDismiss}
+          aria-label="إغلاق"
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-amber-200/50"
+          style={{ color: '#92400e' }}
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -746,8 +876,9 @@ export default function UnifiedBuildingView({
           filterStatus === 'all' ||
           (filterStatus === 'occupied' && isOcc) ||
           (filterStatus === 'vacant' && !isOcc);
+        // When searching, ignore floor filter — search globally across entire building
         const matchFloor =
-          activeFloorId === 'all' || unit.floor_id === activeFloorId;
+          q || activeFloorId === 'all' || unit.floor_id === activeFloorId;
         return matchSearch && matchStatus && matchFloor;
       })
       .filter((u, i, arr) => i === arr.findIndex(x => x.id === u.id));
@@ -763,6 +894,67 @@ export default function UnifiedBuildingView({
           units: filteredUnits.filter(u => u.floor_id === f.id),
         })),
     [floors, filteredUnits, activeFloorId]
+  );
+
+  // ── Target floor for banner (when searching) ───────────────────────────────
+  const targetFloorForBanner = useMemo(() => {
+    if (!searchTerm.trim() || filteredUnits.length === 0) return null;
+    if (activeFloorId === 'all') {
+      const floorIds = [...new Set(filteredUnits.map(u => u.floor_id))];
+      const floorList = floorIds
+        .map(fid => floors.find(f => f.id === fid))
+        .filter((f): f is Floor => !!f)
+        .sort((a, b) => a.floor_number - b.floor_number);
+      return floorList.length > 0 ? floorList.map(f => ({ floor: f })) : null;
+    }
+    const onOtherFloors = filteredUnits.filter(
+      u => u.floor_id !== activeFloorId
+    );
+    if (onOtherFloors.length === 0) return null;
+    const floorIds = [...new Set(onOtherFloors.map(u => u.floor_id))];
+    return floorIds
+      .map(fid => {
+        const floor = floors.find(f => f.id === fid);
+        return floor ? { floor } : null;
+      })
+      .filter((x): x is { floor: Floor } => !!x)
+      .sort((a, b) => a.floor.floor_number - b.floor.floor_number);
+  }, [searchTerm, activeFloorId, filteredUnits, floors]);
+
+  const floorButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const floorSectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [goToFloorBannerDismissed, setGoToFloorBannerDismissed] =
+    useState(false);
+  useEffect(() => {
+    setGoToFloorBannerDismissed(false);
+  }, [searchTerm]);
+  const showGoToFloorBanner =
+    workspaceMode === 'by-floor' &&
+    !!targetFloorForBanner &&
+    targetFloorForBanner.length > 0 &&
+    !goToFloorBannerDismissed;
+
+  const handleGoToFloor = useCallback(
+    (floorId: string) => {
+      if (activeFloorId === 'all') {
+        setGoToFloorBannerDismissed(true);
+        floorSectionRefs.current[floorId]?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else {
+        setActiveFloorId(floorId);
+        setGoToFloorBannerDismissed(true);
+        requestAnimationFrame(() => {
+          floorButtonRefs.current[floorId]?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest',
+            inline: 'nearest',
+          });
+        });
+      }
+    },
+    [activeFloorId]
   );
 
   const occPct = Math.round(stats.occupancyRate);
@@ -1038,6 +1230,9 @@ export default function UnifiedBuildingView({
           <div className="flex-1 overflow-y-auto scrollbar-none">
             {/* All floors */}
             <button
+              ref={el => {
+                floorButtonRefs.current['all'] = el;
+              }}
               onClick={() => setActiveFloorId('all')}
               className="w-full text-right px-4 py-3.5 transition-all rounded-r-md"
               style={{
@@ -1099,6 +1294,9 @@ export default function UnifiedBuildingView({
               return (
                 <button
                   key={floor.id}
+                  ref={el => {
+                    floorButtonRefs.current[floor.id] = el;
+                  }}
                   onClick={() => setActiveFloorId(floor.id)}
                   className="w-full text-right px-4 py-3.5 transition-all rounded-r-md"
                   style={{
@@ -1161,7 +1359,13 @@ export default function UnifiedBuildingView({
                         paddingInlineStart: '2rem',
                       }}
                     >
-                      <span className="font-semibold" style={{ color: '#d97706' }}>{fmtNum(fs.vacant)}</span> شاغرة
+                      <span
+                        className="font-semibold"
+                        style={{ color: '#d97706' }}
+                      >
+                        {fmtNum(fs.vacant)}
+                      </span>{' '}
+                      شاغرة
                     </p>
                   )}
                 </button>
@@ -1272,6 +1476,18 @@ export default function UnifiedBuildingView({
 
           {/* Workspace content */}
           <div className="flex-1 overflow-y-auto px-6 py-6">
+            {showGoToFloorBanner && targetFloorForBanner?.[0] && (
+              <div className="mb-5">
+                <GoToFloorBanner
+                  floor={targetFloorForBanner[0].floor}
+                  isAllFloorsFilter={activeFloorId === 'all'}
+                  onGoToFloor={() =>
+                    handleGoToFloor(targetFloorForBanner[0].floor.id)
+                  }
+                  onDismiss={() => setGoToFloorBannerDismissed(true)}
+                />
+              </div>
+            )}
             {workspaceMode === 'by-floor' ? (
               /* ── Mode A: By Floor ── */
               floorGroups.some(f => f.units.length > 0) ||
@@ -1279,7 +1495,12 @@ export default function UnifiedBuildingView({
                 floorGroups.length > 0 ? (
                   <div className="space-y-8">
                     {floorGroups.map(floor => (
-                      <section key={floor.id}>
+                      <section
+                        key={floor.id}
+                        ref={el => {
+                          floorSectionRefs.current[floor.id] = el;
+                        }}
+                      >
                         {/* Floor section header */}
                         <div className="flex items-center justify-between mb-5">
                           <div className="flex items-center gap-3">

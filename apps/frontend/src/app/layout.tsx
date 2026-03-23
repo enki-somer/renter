@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import React, { ReactNode } from "react";
 import { Changa } from "next/font/google";
+import { ViewTransitions } from "next-view-transitions";
 import "./globals.css";
 import ClientProviders from "../components/providers/ClientProviders";
 
@@ -45,12 +46,14 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="ar" dir="rtl">
-      <body className={`${changa.variable} font-sans antialiased`}>
-        <ClientProviders>
-          {children}
-        </ClientProviders>
-      </body>
-    </html>
+    <ViewTransitions>
+      <html lang="ar" dir="rtl">
+        <body className={`${changa.variable} font-sans antialiased`}>
+          <ClientProviders>
+            {children}
+          </ClientProviders>
+        </body>
+      </html>
+    </ViewTransitions>
   );
 }

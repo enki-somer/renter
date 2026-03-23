@@ -829,7 +829,21 @@ export default function BuildingDetailPage() {
           onClose={() => setUnitToDelete(null)}
           onConfirm={handleConfirmDeleteUnit}
           title="حذف الوحدة"
-          description={unitToDelete ? `هل أنت متأكد من حذف الوحدة "${unitToDelete.unit_number}" بشكل دائم؟ لا يمكن التراجع عن هذا الإجراء.` : ''}
+          description={
+            unitToDelete
+              ? (() => {
+                  const hasActiveLease =
+                    (unitToDelete.lease?.status === 'active' ||
+                      unitToDelete.lease?.status === 'renewed') ||
+                    occupiedUnits.some(
+                      (ou) => ou.id === unitToDelete!.id || ou.unit_id === unitToDelete!.id
+                    );
+                  return hasActiveLease
+                    ? `سيتم إلغاء عقد المستأجر وتحديد حالته كـ "عقد مفسوخ"، ثم حذف الوحدة "${unitToDelete.unit_number}" بشكل دائم. لا يمكن التراجع عن هذا الإجراء.`
+                    : `هل أنت متأكد من حذف الوحدة "${unitToDelete.unit_number}" بشكل دائم؟ لا يمكن التراجع عن هذا الإجراء.`;
+                })()
+              : ''
+          }
           confirmText="حذف"
           cancelText="إلغاء"
           variant="destructive"

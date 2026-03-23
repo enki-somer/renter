@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, Suspense, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Plus, Users, LogOut } from 'lucide-react';
 import { collectorApi, buildingApi } from '../../lib/api';
@@ -12,6 +12,7 @@ import { FullPageLoading } from '../../components/ui/UnifiedLoadingSystem';
 import CollectorForm from '../../components/forms/CollectorForm';
 import CollectorMasterList from '../../components/collectors/CollectorMasterList';
 import CollectorDetailView from '../../components/collectors/CollectorDetailView';
+import { type CollectorTabType } from '../../components/collectors/types';
 import MobileCollectorList from '../../components/collectors/MobileCollectorList';
 import MobileCollectorDetail from '../../components/collectors/MobileCollectorDetail';
 import CollectorBottomNav from '../../components/collectors/CollectorBottomNav';
@@ -22,9 +23,8 @@ import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useAuth } from '../../hooks/useAuth';
 import NotificationPanel from '../../components/fcm/NotificationPanel';
 
-type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
-
 function CollectorsPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -37,7 +37,7 @@ function CollectorsPageContent() {
   const [searchTerm, setSearchTerm] = useState('');
   const [collectorToDelete, setCollectorToDelete] = useState<Collector | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'details'>('list');
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [activeTab, setActiveTab] = useState<CollectorTabType>('overview');
 
   // Get current month/year for default filter
   const now = new Date();
@@ -50,31 +50,43 @@ function CollectorsPageContent() {
     queryFn: () => collectorApi.getAll(selectedMonth, selectedYear),
   });
 
-  // Sync selected collector from URL query param (?collector=id)
+  // Sync selected collector and tab from URL (?collector=id&tab=expenses)
   useEffect(() => {
     const collectorId = searchParams.get('collector');
+    const tab = searchParams.get('tab');
     if (collectorId) {
       setSelectedCollectorId(collectorId);
       if (isMobile) setMobileView('details');
     }
+    if (tab && ['overview', 'collections', 'expenses', 'buildings', 'activities', 'loans'].includes(tab)) {
+      setActiveTab(tab as CollectorTabType);
+    }
   }, [searchParams, isMobile]);
+
+  // Update URL when tab changes (/collectors?collector=X&tab=expenses)
+  const switchTab = useCallback((tab: CollectorTabType) => {
+    setActiveTab(tab);
+    const params = new URLSearchParams();
+    if (selectedCollectorId) params.set('collector', selectedCollectorId);
+    if (tab && tab !== 'overview') params.set('tab', tab);
+    const qs = params.toString();
+    router.replace(qs ? `/collectors?${qs}` : '/collectors', { scroll: false });
+  }, [router, selectedCollectorId]);
 
   // Listen for navigation events from notifications
   useEffect(() => {
     const handleNavigateToExpenses = (event: CustomEvent) => {
       const { collectorId } = event.detail || {};
       
-      // Navigate to expenses tab
-      setActiveTab('expenses');
-      
-      // Select collector if provided
       if (collectorId) {
         setSelectedCollectorId(collectorId);
-        // For mobile view, switch to details if collector is selected
-        if (isMobile) {
-          setMobileView('details');
-        }
+        if (isMobile) setMobileView('details');
       }
+      setActiveTab('expenses');
+      const params = new URLSearchParams();
+      if (collectorId) params.set('collector', collectorId);
+      params.set('tab', 'expenses');
+      router.replace(`/collectors?${params.toString()}`, { scroll: false });
     };
 
     window.addEventListener('navigate-to-expenses', handleNavigateToExpenses as EventListener);
@@ -82,7 +94,7 @@ function CollectorsPageContent() {
     return () => {
       window.removeEventListener('navigate-to-expenses', handleNavigateToExpenses as EventListener);
     };
-  }, [isMobile]);
+  }, [isMobile, router]);
 
   // Fetch buildings for building assignment modal
   const { data: buildings = [] } = useQuery({
@@ -95,9 +107,11 @@ function CollectorsPageContent() {
 
   const handleSelectCollector = (collectorId: string) => {
     setSelectedCollectorId(collectorId);
-    if (isMobile) {
-      setMobileView('details');
-    }
+    if (isMobile) setMobileView('details');
+    const params = new URLSearchParams();
+    params.set('collector', collectorId);
+    if (activeTab !== 'overview') params.set('tab', activeTab);
+    router.replace(`/collectors?${params.toString()}`, { scroll: false });
   };
 
   const handleBackToList = () => {
@@ -250,10 +264,10 @@ function CollectorsPageContent() {
                   onYearChange={setSelectedYear}
                   onBack={handleBackToList}
                   activeTab={activeTab}
-                  onTabChange={setActiveTab}
+                  onTabChange={switchTab}
                 />
                 {/* Bottom Navigation Bar - Collector Tabs */}
-                <CollectorBottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+                <CollectorBottomNav activeTab={activeTab} onTabChange={switchTab} />
               </>
             )}
           </div>
@@ -412,6 +426,8 @@ function CollectorsPageContent() {
             onYearChange={setSelectedYear}
             onEdit={handleEdit}
             onManageBuildings={handleManageBuildings}
+            activeTab={activeTab}
+            onTabChange={switchTab}
           />
         </div>
 

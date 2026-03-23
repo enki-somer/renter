@@ -8,12 +8,12 @@ import CollectorCollectionsTab from './CollectorCollectionsTab';
 import CollectorExpensesTab from './CollectorExpensesTab';
 import CollectorBuildingsTab from './CollectorBuildingsTab';
 import CollectorActivityLog from './CollectorActivityLog';
+import CollectorLoansTab from './CollectorLoansTab';
+import { type CollectorTabType } from './types';
 import { formatNumber } from '../../utils/formatters';
 import { StatusPill } from './design-primitives';
 import { cn } from '../../lib/utils';
 import { glassStyles } from './tokens';
-
-type TabType = 'overview' | 'collections' | 'expenses' | 'buildings' | 'activities';
 
 interface MobileCollectorDetailProps {
   collector: Collector | null;
@@ -22,8 +22,8 @@ interface MobileCollectorDetailProps {
   onMonthChange: (month: number) => void;
   onYearChange: (year: number) => void;
   onBack: () => void;
-  activeTab: TabType;
-  onTabChange: (tab: TabType) => void;
+  activeTab: CollectorTabType;
+  onTabChange: (tab: CollectorTabType) => void;
 }
 
 export default function MobileCollectorDetail({
@@ -197,6 +197,9 @@ export default function MobileCollectorDetail({
                 month={selectedMonth}
                 year={selectedYear}
               />
+            )}
+            {activeTab === 'loans' && (
+              <CollectorLoansTab collectorId={collector.id} />
             )}
           </motion.div>
         </AnimatePresence>

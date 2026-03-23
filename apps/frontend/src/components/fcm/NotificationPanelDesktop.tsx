@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { Bell, Check, CheckCheck, X } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useTransitionRouter } from 'next-view-transitions';
+import { Bell, X } from 'lucide-react';
 import axios from 'axios';
 import { formatDistanceToNow } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useNotificationContext } from '@/contexts/NotificationContext';
 import NotificationBadge from './NotificationBadge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const API_URL = '/api';
 const HOURS_72_MS = 72 * 60 * 60 * 1000;
@@ -34,26 +36,79 @@ interface NotificationPanelDesktopProps {
   user: { id: string; role: string } | null;
 }
 
+// Type-to-category mapping for filter
+const TYPE_CATEGORIES: Record<string, string> = {
+  expense_created: 'expenses',
+  expense_approved: 'expenses',
+  expense_rejected: 'expenses',
+  payment_collected: 'payments',
+  promotional_payment_collected: 'payments',
+  prorata_collected: 'payments',
+  insurance_collected: 'payments',
+  advance_loan: 'loans',
+  advance_settled: 'loans',
+  salary_paid: 'salaries',
+  salary_batch_paid: 'salaries',
+  lease_created: 'leases',
+  lease_expiring_soon: 'leases',
+  insurance_deposited: 'insurance',
+  complaint_created: 'complaints',
+  complaint_resolved: 'complaints',
+  utility_bill_uploaded: 'bills',
+  utility_bill_updated: 'bills',
+  bill_acknowledged: 'bills',
+  rent_reminder: 'other',
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  all: 'الكل',
+  expenses: 'مصروفات',
+  payments: 'مدفوعات',
+  loans: 'سلف',
+  complaints: 'شكاوى',
+  salaries: 'رواتب',
+  leases: 'عقود',
+  insurance: 'تأمين',
+  bills: 'فواتير',
+  other: 'أخرى',
+};
+
+// Fixed order: payments, expenses, loans, complaints first (admin-relevant)
+const CATEGORY_ORDER = ['expenses', 'payments', 'loans', 'complaints', 'salaries', 'leases', 'insurance', 'bills', 'other'];
+
+function normalizeBuildingId(raw: unknown): string {
+  if (raw == null || String(raw).trim() === '') return '__none__';
+  const s = String(raw).trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
+    ? s.toLowerCase()
+    : s;
+}
+
 export default function NotificationPanelDesktop({ user }: NotificationPanelDesktopProps) {
-  const router = useRouter();
+  const router = useTransitionRouter();
   const { onNotificationReceived, notifications, setNotifications, unreadCount } = useNotificationContext();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [buildingFilter, setBuildingFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const [platform, setPlatform] = useState<'ios' | 'android' | 'web'>('web');
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [positionAbove, setPositionAbove] = useState(false);
   const [maxHeight, setMaxHeight] = useState(500);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Detect platform
+  // Detect platform and reduced motion
   useEffect(() => {
     const userAgent = navigator.userAgent.toLowerCase();
-    if (/iphone|ipad|ipod/.test(userAgent)) {
-      setPlatform('ios');
-    } else if (/android/.test(userAgent)) {
-      setPlatform('android');
-    }
+    if (/iphone|ipad|ipod/.test(userAgent)) setPlatform('ios');
+    else if (/android/.test(userAgent)) setPlatform('android');
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const handler = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
   }, []);
 
   const fetchNotifications = useCallback(async () => {
@@ -173,7 +228,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     }
   };
 
-  // Handle notification click — optimistic update on array (count derived); then navigate
+  // Handle notification click — optimistic update; then navigate by type and role
   const handleNotificationClick = async (notification: Notification) => {
     if (!notification.read_at) {
       setNotifications((prev) =>
@@ -186,9 +241,69 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     setIsOpen(false);
 
     const data = notification.data || {};
-    const buildingId = data.building_id;
-    if (!buildingId) return;
+    const role = user?.role || '';
 
+    // expense_created -> admin: /collectors?collector=X&tab=expenses
+    if (notification.type === 'expense_created' && role === 'admin') {
+      const collectorId = data.collector_id;
+      if (collectorId) {
+        router.push(`/collectors?collector=${collectorId}&tab=expenses`);
+        window.dispatchEvent(new CustomEvent('navigate-to-expenses', { detail: { collectorId } }));
+      }
+      return;
+    }
+
+    // expense_approved, expense_rejected -> collector: /collector?tab=expenses
+    if (['expense_approved', 'expense_rejected'].includes(notification.type) && role === 'collector') {
+      router.push('/collector?tab=expenses');
+      return;
+    }
+
+    // rent_reminder -> tenant
+    if (notification.type === 'rent_reminder' && role === 'tenant') {
+      router.push('/tenant/payments');
+      return;
+    }
+
+    // utility_bill_uploaded, utility_bill_updated -> tenant
+    if (['utility_bill_uploaded', 'utility_bill_updated'].includes(notification.type) && role === 'tenant') {
+      router.push('/tenant/bills');
+      return;
+    }
+
+    // bill_acknowledged -> collector
+    if (notification.type === 'bill_acknowledged' && role === 'collector') {
+      router.push('/collector?tab=bills');
+      return;
+    }
+
+    // salary_paid, salary_batch_paid -> admin/owner
+    if (['salary_paid', 'salary_batch_paid'].includes(notification.type) && ['admin', 'owner'].includes(role)) {
+      router.push('/employees');
+      return;
+    }
+
+    // advance_loan, advance_settled -> owner/admin
+    if (['advance_loan', 'advance_settled'].includes(notification.type) && ['admin', 'owner'].includes(role)) {
+      const buildingId = data.building_id;
+      if (buildingId) {
+        router.push(`/buildings/${buildingId}`);
+      } else {
+        router.push('/advances');
+      }
+      return;
+    }
+
+    // insurance_deposited -> owner
+    if (notification.type === 'insurance_deposited' && role === 'owner') {
+      const buildingId = data.building_id;
+      if (buildingId) router.push(`/buildings/${buildingId}`);
+      else router.push('/owner');
+      return;
+    }
+
+    // Building-based notifications
+    const buildingId = data.building_id;
     const unitId = data.unit_id;
     const unitNumber = data.unit_number;
     const leaseId = data.lease_id;
@@ -197,19 +312,22 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     const collectionTypes = ['payment_collected', 'promotional_payment_collected', 'insurance_collected', 'prorata_collected'];
     const isCollection = collectionTypes.includes(notification.type);
     const isLease = ['lease_expiring_soon', 'lease_created'].includes(notification.type);
+    const isComplaint = ['complaint_created', 'complaint_resolved'].includes(notification.type);
 
-    const params = new URLSearchParams();
-    if (unitId) params.set('unitId', unitId);
-    else if (unitNumber) params.set('unitNumber', unitNumber);
-    if (isCollection) params.set('tab', 'payments');
-    else if (isLease && renterId && leaseId) {
-      params.set('showTenantProfile', '1');
-      params.set('renterId', renterId);
-      params.set('leaseId', leaseId);
-    } else if (isLease) params.set('tab', 'payments');
-
-    const qs = params.toString();
-    router.push(`/buildings/${buildingId}${qs ? `?${qs}` : ''}`);
+    if (buildingId) {
+      const params = new URLSearchParams();
+      if (unitId) params.set('unitId', unitId);
+      else if (unitNumber) params.set('unitNumber', unitNumber);
+      if (isCollection) params.set('tab', 'payments');
+      else if (isLease && renterId && leaseId) {
+        params.set('showTenantProfile', '1');
+        params.set('renterId', renterId);
+        params.set('leaseId', leaseId);
+      } else if (isLease) params.set('tab', 'payments');
+      else if (isComplaint) params.set('tab', 'complaints');
+      const qs = params.toString();
+      router.push(`/buildings/${buildingId}${qs ? `?${qs}` : ''}`);
+    }
   };
 
   // Get type badge configuration
@@ -223,6 +341,8 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'مصروف مرفوض', color: 'bg-red-500/90' };
       case 'payment_collected':
         return { label: 'إيجار', color: 'bg-blue-500/90' };
+      case 'promotional_payment_collected':
+        return { label: 'دفعة ترويجية', color: 'bg-amber-500/90' };
       case 'prorata_collected':
         return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
       case 'insurance_collected':
@@ -243,6 +363,16 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'راتب', color: 'bg-emerald-500/90' };
       case 'salary_batch_paid':
         return { label: 'رواتب', color: 'bg-emerald-600/90' };
+      case 'complaint_created':
+        return { label: 'شكوى', color: 'bg-red-500/90' };
+      case 'complaint_resolved':
+        return { label: 'تم حل الشكوى', color: 'bg-green-500/90' };
+      case 'utility_bill_uploaded':
+        return { label: 'فاتورة خدمات', color: 'bg-blue-500/90' };
+      case 'utility_bill_updated':
+        return { label: 'تحديث فاتورة', color: 'bg-indigo-500/90' };
+      case 'bill_acknowledged':
+        return { label: 'تأكيد فاتورة', color: 'bg-green-500/90' };
       default:
         return { label: 'إشعار', color: 'bg-gray-500/90' };
     }
@@ -471,12 +601,49 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
   };
 
   const readCount = notifications.filter((n) => n.read_at).length;
-  const displayedNotifications =
-    filter === 'all'
-      ? notifications
-      : filter === 'unread'
-        ? notifications.filter((n) => !n.read_at)
-        : notifications.filter((n) => n.read_at);
+
+  // Extract unique buildings by building_id only (one entry per building, no duplicates across notification types)
+  const buildingOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; count: number }>();
+    for (const n of notifications) {
+      const data = n.data || {};
+      const bid = normalizeBuildingId(data.building_id);
+      if (!map.has(bid)) {
+        const name = bid === '__none__'
+          ? 'غير مرتبط بمبنى'
+          : (data.building_name_ar || data.building_name || 'مبنى').trim() || 'مبنى';
+        map.set(bid, { id: bid, name, count: 0 });
+      }
+      map.get(bid)!.count++;
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [notifications]);
+
+  // Type categories: always show expenses, payments, loans, complaints for admin filtering
+  const typeCategoriesPresent = useMemo(() => {
+    const set = new Set<string>();
+    for (const n of notifications) {
+      const cat = TYPE_CATEGORIES[n.type] || 'other';
+      set.add(cat);
+    }
+    const adminAlways = ['expenses', 'payments', 'loans', 'complaints'];
+    adminAlways.forEach((c) => set.add(c));
+    return CATEGORY_ORDER.filter((c) => set.has(c));
+  }, [notifications]);
+
+  // Filter pipeline
+  const displayedNotifications = useMemo(() => {
+    let list = filter === 'all' ? notifications
+      : filter === 'unread' ? notifications.filter((n) => !n.read_at)
+      : notifications.filter((n) => n.read_at);
+    if (typeFilter !== 'all') {
+      list = list.filter((n) => (TYPE_CATEGORIES[n.type] || 'other') === typeFilter);
+    }
+    if (buildingFilter !== 'all') {
+      list = list.filter((n) => normalizeBuildingId((n.data || {}).building_id) === buildingFilter);
+    }
+    return list;
+  }, [notifications, filter, typeFilter, buildingFilter]);
 
   if (!user) return null;
 
@@ -486,205 +653,201 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       <button
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        className="relative p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-200"
         aria-label="الإشعارات"
       >
-        <Bell className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+        <Bell className="h-5 w-5 text-slate-700 dark:text-slate-300" />
         <NotificationBadge count={unreadCount} platform={platform} />
       </button>
 
       {/* Dropdown Panel - Desktop Only */}
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-[100]"
-            onClick={() => setIsOpen(false)}
-          />
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0.05 : 0.2 }}
+              className="fixed inset-0 z-[100]"
+              onClick={() => setIsOpen(false)}
+            />
 
-          {/* Panel - Desktop Style */}
-          <div 
-            ref={panelRef}
-            className={`absolute w-[420px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 z-[110] overflow-hidden ${
-              positionAbove ? 'bottom-full mb-2 right-0' : 'top-full mt-2 right-0'
-            }`}
-            style={{
-              animation: 'slideInWithBounce 0.3s ease-out'
-            }}
-          >
-            <style jsx>{`
-              @keyframes slideInWithBounce {
-                0% {
-                  opacity: 0;
-                  transform: translateY(${positionAbove ? '10px' : '-10px'}) scale(0.95);
-                }
-                60% {
-                  opacity: 1;
-                  transform: translateY(${positionAbove ? '-2px' : '2px'}) scale(1.01);
-                }
-                100% {
-                  opacity: 1;
-                  transform: translateY(0) scale(1);
-                }
-              }
-            `}</style>
-            
-            {/* Header */}
-            <div className="px-4 py-3 border-b border-gray-200/50 dark:border-gray-700/50">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[17px] font-semibold text-gray-900 dark:text-white" style={{ letterSpacing: '-0.3px' }}>
-                  الإشعارات
-                </h3>
-                <div className="flex items-center gap-2">
-                  {unreadCount > 0 && (
+            {/* Panel - Desktop Style (UX: 0.35s ease, solid bg, clean hierarchy) */}
+            <motion.div
+              ref={panelRef}
+              className={`absolute w-[380px] bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 z-[110] overflow-hidden ${
+                positionAbove ? 'bottom-full mb-2 right-0' : 'top-full mt-2 right-0'
+              }`}
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97, y: positionAbove ? 6 : -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+              transition={prefersReducedMotion ? { duration: 0.05 } : { duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
+            >
+              {/* Header */}
+              <div className="px-5 pt-4 pb-3 border-b border-slate-200/80 dark:border-slate-700/80">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                    الإشعارات
+                  </h3>
+                  <div className="flex items-center gap-1">
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={markAllAsRead}
+                        className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline transition-all duration-200"
+                      >
+                        تعليم الكل
+                      </button>
+                    )}
                     <button
-                      onClick={markAllAsRead}
-                      className="text-[15px] text-blue-600 dark:text-blue-400 font-medium hover:scale-95 transition-transform"
+                      onClick={() => setIsOpen(false)}
+                      className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-200"
                     >
-                      تعليم الكل
+                      <X className="w-4 h-4 text-slate-500" />
                     </button>
-                  )}
-                  <button
-                    onClick={() => setIsOpen(false)}
-                    className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors hover:scale-95"
-                  >
-                    <X className="w-5 h-5 text-gray-500" />
-                  </button>
+                  </div>
+                </div>
+
+                {/* Status tabs */}
+                <div className="flex gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 mb-3">
+                  {[
+                    { key: 'all' as const, label: 'الكل', count: notifications.length },
+                    { key: 'unread' as const, label: 'غير مقروءة', count: unreadCount },
+                    { key: 'read' as const, label: 'مقروءة', count: readCount },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setFilter(tab.key)}
+                      className={`flex-1 min-w-0 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 ${
+                        filter === tab.key
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-50 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-300'
+                      }`}
+                    >
+                      {tab.label}
+                      {tab.count > 0 && (
+                        <span className={`text-xs font-bold ${filter === tab.key ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'}`}>
+                          {tab.count > 99 ? '99+' : tab.count}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Filters: Type + Building dropdowns (Radix Select) */}
+                <div className="flex gap-2">
+                  <Select value={typeFilter} onValueChange={setTypeFilter}>
+                    <SelectTrigger className="h-9 text-sm rounded-lg border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 w-[140px] text-slate-800 dark:text-slate-200 [&_[data-placeholder]]:text-slate-600 [&_[data-placeholder]]:dark:text-slate-400">
+                      <SelectValue placeholder="النوع" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-lg">
+                      <SelectItem value="all">كل الأنواع</SelectItem>
+                      {typeCategoriesPresent.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {CATEGORY_LABELS[cat] || cat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={buildingFilter} onValueChange={setBuildingFilter}>
+                    <SelectTrigger className="h-9 text-sm rounded-lg border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 flex-1 min-w-0 text-slate-800 dark:text-slate-200 [&_[data-placeholder]]:text-slate-600 [&_[data-placeholder]]:dark:text-slate-400">
+                      <SelectValue placeholder="المبنى" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-lg">
+                      <SelectItem value="all">كل المباني</SelectItem>
+                      {buildingOptions.map((b) => (
+                        <SelectItem key={b.id} value={b.id}>
+                          {`${b.name} (${b.count})`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-
-              {/* Tabs: All | Unread | Read */}
-              <div className="flex gap-1 p-1 rounded-xl bg-gray-100/80 dark:bg-gray-800/80">
-                {[
-                  { key: 'all' as const, label: 'الكل', count: notifications.length },
-                  { key: 'unread' as const, label: 'غير مقروءة', count: unreadCount },
-                  { key: 'read' as const, label: 'مقروءة', count: readCount },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setFilter(tab.key)}
-                    className={`flex-1 min-w-0 px-3 py-2 rounded-lg transition-all duration-200 z-10 flex items-center justify-center gap-1.5 ${
-                      filter === tab.key
-                        ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
-                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-300'
-                    }`}
-                    style={tab.key === 'unread' && tab.count > 0 ? { animation: 'redPulse 2s ease-in-out infinite' } : undefined}
-                  >
-                    <span className="text-[13px] font-medium">{tab.label}</span>
-                    {tab.count > 0 && (
-                      <span
-                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold ${
-                          filter === tab.key
-                            ? tab.key === 'unread'
-                              ? 'bg-red-500/20 text-red-600 dark:text-red-400'
-                              : 'bg-gray-200/80 dark:bg-gray-600/80 text-gray-700 dark:text-gray-300'
-                            : 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'
-                        }`}
-                      >
-                        {tab.count > 99 ? '99+' : tab.count}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             {/* Notifications List */}
-            <div 
-              className="overflow-y-auto"
-              style={{
-                maxHeight: `${maxHeight}px`
-              }}
+            <div
+              className="overflow-y-auto scrollbar-thin"
+              style={{ maxHeight: `${maxHeight}px` }}
             >
               {loading ? (
-                <div className="p-8 text-center text-gray-500">
-                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                  <p className="mt-2 text-[15px]">جاري التحميل...</p>
+                <div className="py-10 px-6 text-center text-slate-500">
+                  <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500" />
+                  <p className="mt-3 text-sm font-medium">جاري التحميل...</p>
                 </div>
               ) : displayedNotifications.length === 0 ? (
-                <div className="p-12 text-center">
-                  <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                    <Bell className="w-8 h-8 text-gray-400" />
+                <div className="py-12 px-6 text-center">
+                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
+                    <Bell className="h-7 w-7 text-slate-400" />
                   </div>
-                  <p className="text-gray-500 dark:text-gray-400 text-[15px] font-medium">
-                    {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة' : filter === 'read' ? 'لا توجد إشعارات مقروءة' : 'لا توجد إشعارات'}
+                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                    {filter === 'unread' ? 'لا توجد إشعارات غير مقروءة'
+                      : filter === 'read' ? 'لا توجد إشعارات مقروءة'
+                      : typeFilter !== 'all' || buildingFilter !== 'all'
+                        ? 'لا توجد إشعارات تطابق الفلتر'
+                        : 'لا توجد إشعارات'}
                   </p>
                 </div>
               ) : (
-                <div className="px-2 py-2">
+                <div className="px-3 py-2">
                   {displayedNotifications.map((notification, index) => {
                     const data = notification.data || {};
                     const badge = getTypeBadge(notification.type);
                     const notificationText = formatNotificationText(notification, data);
-                    
                     return (
-                      <div
+                      <motion.div
                         key={notification.id}
                         onClick={() => handleNotificationClick(notification)}
-                        className={`mb-1 rounded-xl transition-all hover:scale-[0.98] cursor-pointer ${
-                          !notification.read_at 
-                            ? 'bg-blue-50/80 dark:bg-blue-900/20' 
-                            : 'bg-gray-50/50 dark:bg-gray-800/30'
+                        whileTap={prefersReducedMotion ? {} : { scale: 0.99 }}
+                        transition={{ duration: 0.2 }}
+                        className={`mb-1.5 rounded-lg cursor-pointer transition-colors duration-200 ${
+                          !notification.read_at
+                            ? 'bg-blue-50/60 dark:bg-blue-900/15 hover:bg-blue-50/80 dark:hover:bg-blue-900/25'
+                            : 'bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                        } ${
+                          index < displayedNotifications.length - 1
+                            ? 'border-b border-slate-200/60 dark:border-slate-700/50'
+                            : ''
                         }`}
-                        style={{
-                          borderBottom: index < displayedNotifications.length - 1 ? '0.5px solid rgba(0,0,0,0.05)' : 'none'
-                        }}
                       >
-                        <div className="px-4 py-3 flex items-start gap-2.5">
+                        <div className="px-4 py-3 flex items-start gap-3">
                           {/* Unread Indicator */}
                           {!notification.read_at ? (
-                            <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
+                            <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0" />
                           ) : (
-                            <div className="w-2 h-2 mt-1.5 flex-shrink-0" />
+                            <div className="w-2 h-2 mt-1.5 shrink-0" />
                           )}
                           
                           {/* Content */}
                           <div className="flex-1 min-w-0 overflow-hidden">
-                            {/* Badge */}
-                            <div className="mb-2">
-                              <span 
-                                className={`${badge.color} text-white text-[11px] font-bold px-2.5 py-1 rounded-md inline-block`}
-                              >
+                            <div className="mb-1.5">
+                              <span className={`${badge.color} inline-block rounded px-2 py-0.5 text-[11px] font-semibold text-white`}>
                                 {badge.label}
                               </span>
                             </div>
-                            
-                            {/* Main notification text */}
-                            <p 
-                              className="text-[15px] text-gray-900 dark:text-gray-100 font-medium mb-2"
-                              style={{ 
-                                lineHeight: '1.5',
-                                wordBreak: 'break-word',
-                                overflowWrap: 'break-word',
-                                hyphens: 'auto'
-                              }}
-                            >
-                              <span dangerouslySetInnerHTML={{ 
+                            <p
+                              className="text-sm text-slate-900 dark:text-slate-50 font-medium mb-1.5 leading-snug break-words"
+                              dangerouslySetInnerHTML={{
                                 __html: notificationText
-                                  // First, style numbers
                                   .replace(
-                                    /(\d[\d,]*)/g, 
-                                    '<span style="font-family: -apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif; font-weight: 700; letter-spacing: -0.5px; font-size: 15px; white-space: nowrap;">$1</span>'
+                                    /(\d[\d,]*)/g,
+                                    '<span style="font-weight: 700; letter-spacing: -0.3px; white-space: nowrap;">$1</span>'
                                   )
-                                  // Then, style owner name (emerald-600 for light, emerald-400 for dark)
                                   .replace(
                                     /\{\{OWNER:([^}]+)\}\}/g,
                                     '<span style="font-weight: 700; color: #059669;">$1</span>'
                                   )
-                              }} />
-                            </p>
-                            
-                            {/* Collector name and timestamp */}
-                            <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-[13px]">
+                              }}
+                            />
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                               {data.collector_name && (
                                 <>
-                                  <span className="text-gray-600 dark:text-gray-400 font-medium">
-                                    {data.collector_name}
-                                  </span>
-                                  <span className="text-gray-400">•</span>
+                                  <span className="font-medium">{data.collector_name}</span>
+                                  <span>•</span>
                                 </>
                               )}
-                              <span className="text-gray-500 dark:text-gray-500">
+                              <span>
                                 {formatDistanceToNow(new Date(notification.created_at), {
                                   addSuffix: true,
                                   locale: ar,
@@ -693,15 +856,16 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         </>
       )}
+      </AnimatePresence>
     </div>
   );
 }

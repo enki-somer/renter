@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collectorApi } from '@/lib/api';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
@@ -121,7 +122,9 @@ const getStatusBadge = (status: 'paid' | 'paid_advance' | 'partial' | 'unpaid' |
   }
 };
 
-export default function CollectorCollectionPage() {
+function CollectorCollectionPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { logout, user } = useAuth();
   const { socket, isConnected, on } = useSocket();
@@ -137,16 +140,20 @@ export default function CollectorCollectionPage() {
   const [showExpenseUpload, setShowExpenseUpload] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'payments' | 'expenses' | 'tenants-portal' | 'bills'>('dashboard');
 
-  // Read tab from URL query parameter (client-side only)
+  // Sync tab from URL (?tab=expenses)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    
-    const urlParams = new URLSearchParams(window.location.search);
-    const tab = urlParams.get('tab');
+    const tab = searchParams.get('tab');
     if (tab === 'expenses' || tab === 'payments' || tab === 'dashboard' || tab === 'tenants-portal' || tab === 'bills') {
       setActiveTab(tab);
     }
-  }, []);
+  }, [searchParams]);
+
+  // Update URL when tab changes (keeps /collector?tab=expenses in sync)
+  const switchTab = useCallback((tab: 'dashboard' | 'payments' | 'expenses' | 'tenants-portal' | 'bills') => {
+    setActiveTab(tab);
+    const url = tab === 'dashboard' ? '/collector' : `/collector?tab=${tab}`;
+    router.replace(url, { scroll: false });
+  }, [router]);
   const [swipeState, setSwipeState] = useState<{ [key: string]: { startX: number; currentX: number } }>({});
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
 
@@ -594,7 +601,7 @@ export default function CollectorCollectionPage() {
                   <div className="space-y-2">
                     <Button
                       onClick={() => {
-                        setActiveTab('payments');
+                        switchTab('payments');
                         setSelectedBuildingId(null);
                       }}
                       className="w-full bg-primary hover:bg-primary/90 text-white h-12 text-base font-semibold touch-target"
@@ -604,7 +611,7 @@ export default function CollectorCollectionPage() {
                     </Button>
                     <Button
                       onClick={() => {
-                        setActiveTab('expenses');
+                        switchTab('expenses');
                         setSelectedBuildingId(null);
                       }}
                       variant="outline"
@@ -615,7 +622,7 @@ export default function CollectorCollectionPage() {
                     </Button>
                     <Button
                       onClick={() => {
-                        setActiveTab('bills');
+                        switchTab('bills');
                         setSelectedBuildingId(null);
                       }}
                       variant="outline"
@@ -1181,7 +1188,7 @@ export default function CollectorCollectionPage() {
             <div className="flex items-center justify-around h-16 md:h-20 px-2">
               <button
                 onClick={() => {
-                  setActiveTab('dashboard');
+                  switchTab('dashboard');
                   setSelectedBuildingId(null);
                 }}
                 className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
@@ -1250,7 +1257,7 @@ export default function CollectorCollectionPage() {
               </button>
               <button
                 onClick={() => {
-                  setActiveTab('payments');
+                  switchTab('payments');
                   setSelectedBuildingId(null);
                 }}
                 className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
@@ -1319,7 +1326,7 @@ export default function CollectorCollectionPage() {
               </button>
               <button
                 onClick={() => {
-                  setActiveTab('expenses');
+                  switchTab('expenses');
                   setSelectedBuildingId(null);
                 }}
                 className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
@@ -1388,7 +1395,7 @@ export default function CollectorCollectionPage() {
               </button>
               <button
                 onClick={() => {
-                  setActiveTab('bills');
+                  switchTab('bills');
                   setSelectedBuildingId(null);
                 }}
                 className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
@@ -1456,7 +1463,7 @@ export default function CollectorCollectionPage() {
               </button>
               <button
                 onClick={() => {
-                  setActiveTab('tenants-portal');
+                  switchTab('tenants-portal');
                   setSelectedBuildingId(null);
                 }}
                 className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full transition-all duration-300 touch-target rounded-2xl mx-1 overflow-hidden ${
@@ -1612,5 +1619,13 @@ export default function CollectorCollectionPage() {
         )}
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function CollectorPage() {
+  return (
+    <Suspense fallback={<FullPageLoading text="جاري التحميل..." />}>
+      <CollectorCollectionPageContent />
+    </Suspense>
   );
 }
