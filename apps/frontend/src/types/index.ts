@@ -307,6 +307,7 @@ export interface Lease {
   actual_move_in_date?: string;
   prorata_amount?: number;
   prorata_days?: number;
+  prorata_waived?: boolean;
   created_at: string;
   updated_at: string;
   renter?: Renter;
@@ -514,6 +515,7 @@ export interface CreateLeaseRequest {
   actual_move_in_date?: string; // ISO date string
   prorata_days?: number;
   prorata_amount?: number;
+  prorata_waived?: boolean;
 }
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}
@@ -560,6 +562,7 @@ export interface LeaseFormData {
   actual_move_in_date: string;
   prorata_days: number | '';
   prorata_amount: number | '';
+  prorata_waived: boolean;
 }
 
 // Unit type options
@@ -746,7 +749,12 @@ export interface PaymentReceipt {
     payment_type?: string;
     payment_type_ar?: string;
     prorata_days?: number;
+    prorata_waived?: boolean;
+    prorata_would_have_been_amount?: number;
+    actual_move_in_date?: string;
+    lease_start_date?: string;
     notes?: string;
+    notes_ar?: string;
     is_promotional?: boolean;
     promotional_amount?: number;
     regular_amount?: number;

@@ -205,6 +205,7 @@ export default function UnifiedCreateTenantModal({
     actual_move_in_date: '',
     prorata_days: '',
     prorata_amount: '',
+    prorata_waived: false,
   });
 
   // ── Sync rent_type_ar / status_ar ─────────────────────────────────────────
@@ -223,6 +224,17 @@ export default function UnifiedCreateTenantModal({
       setLease(p => ({ ...p, promotional_rent_amount: '', promotional_period_months: '', regular_rent_amount: p.rent_amount || '' }));
     }
   }, [lease.payment_type]);
+
+  const showProrataEarly =
+    !!lease.actual_move_in_date &&
+    !!lease.lease_start_date &&
+    new Date(lease.actual_move_in_date) < new Date(lease.lease_start_date);
+
+  useEffect(() => {
+    if (!showProrataEarly && lease.prorata_waived) {
+      setLease(p => ({ ...p, prorata_waived: false }));
+    }
+  }, [showProrataEarly, lease.prorata_waived]);
 
   // ── Tenant field helpers ───────────────────────────────────────────────────
   const setT = (field: keyof TenantFormData, value: string) => {
@@ -252,7 +264,7 @@ export default function UnifiedCreateTenantModal({
   };
 
   // ── Lease field helper ─────────────────────────────────────────────────────
-  const setL = (field: keyof typeof lease, value: string | number) => {
+  const setL = (field: keyof typeof lease, value: string | number | boolean) => {
     setLease(p => ({ ...p, [field]: value }));
     if (leaseErrors[field]) setLeaseErrors(p => { const n = { ...p }; delete n[field]; return n; });
   };
@@ -363,7 +375,8 @@ export default function UnifiedCreateTenantModal({
       regular_rent_amount: rentAmt,
       actual_move_in_date: lease.actual_move_in_date || undefined,
       prorata_days: lease.prorata_days ? Number(lease.prorata_days) : undefined,
-      prorata_amount: lease.prorata_amount ? Number(lease.prorata_amount) : undefined,
+      prorata_amount: lease.prorata_waived ? 0 : (lease.prorata_amount ? Number(lease.prorata_amount) : undefined),
+      prorata_waived: lease.prorata_waived || undefined,
     };
     createLeaseMutation.mutate(payload);
   };
@@ -380,8 +393,7 @@ export default function UnifiedCreateTenantModal({
   const isLeaseLoading = createLeaseMutation.isPending;
 
   // ── Pro-rata calculation helpers ───────────────────────────────────────────
-  const showProrata = lease.actual_move_in_date && lease.lease_start_date &&
-    new Date(lease.actual_move_in_date) < new Date(lease.lease_start_date);
+  const showProrata = showProrataEarly;
 
   const rentAmt = lease.payment_type === 'basic' ? Number(lease.rent_amount) : Number(lease.regular_rent_amount || lease.rent_amount);
   const autoProrataCalc = (() => {
@@ -767,12 +779,25 @@ export default function UnifiedCreateTenantModal({
                     <motion.div
                       initial={{ opacity: 0, y: -5 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-4 p-3 bg-slate-100 border border-slate-200 rounded-lg"
+                      className="mt-4 p-3 bg-slate-100 border border-slate-200 rounded-lg space-y-3"
                     >
-                      <div className="flex items-center gap-2 mb-3">
+                      <div className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-slate-600" />
                         <span className="text-xs font-semibold text-slate-700">حساب الدخول المبكر</span>
                       </div>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={lease.prorata_waived}
+                          onChange={e => setL('prorata_waived', e.target.checked)}
+                          disabled={isLeaseLoading}
+                          className="mt-0.5 rounded border-slate-300"
+                        />
+                        <span className="text-xs text-slate-700 leading-snug">
+                          إعفاء من أجرة الأيام قبل بداية العقد (لا يُستوفى مبلغ الدخول المبكر)
+                          <span className="block text-slate-500 mt-0.5">سيُنشأ إيصال بمبلغ صفر يوضح الأيام والمبلغ المرجعي المحسوب للسجل.</span>
+                        </span>
+                      </label>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <FieldLabel hint="الأيام بين تاريخ الدخول وبداية العقد">عدد الأيام</FieldLabel>
@@ -782,7 +807,7 @@ export default function UnifiedCreateTenantModal({
                             onChange={e => {
                               const d = e.target.value ? Number(e.target.value) : '';
                               setL('prorata_days', d);
-                              if (d && rentAmt) setL('prorata_amount', Math.round((rentAmt / 30) * Number(d) * 100) / 100);
+                              if (!lease.prorata_waived && d && rentAmt) setL('prorata_amount', Math.round((rentAmt / 30) * Number(d) * 100) / 100);
                             }}
                             placeholder={String(autoProrataCalc.days)}
                             min="1" dir="ltr" disabled={isLeaseLoading}
@@ -792,12 +817,16 @@ export default function UnifiedCreateTenantModal({
                         <div>
                           <FieldLabel hint="المبلغ المحسوب تلقائياً">مبلغ الدخول المبكر</FieldLabel>
                           <FormattedCurrencyInput
-                            value={lease.prorata_amount || autoProrataCalc.amount}
+                            value={lease.prorata_waived ? '' : (lease.prorata_amount || autoProrataCalc.amount)}
                             onChange={v => setL('prorata_amount', v)}
                             placeholder={String(autoProrataCalc.amount)}
-                            disabled={isLeaseLoading}
+                            disabled={isLeaseLoading || lease.prorata_waived}
                           />
-                          <p className="text-xs text-slate-500 mt-0.5">محسوب: {autoProrataCalc.amount.toLocaleString('en-US')} دينار</p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {lease.prorata_waived
+                              ? `مرجعي: ${autoProrataCalc.amount.toLocaleString('en-US')} دينار (غير محصّل)`
+                              : `محسوب: ${autoProrataCalc.amount.toLocaleString('en-US')} دينار`}
+                          </p>
                         </div>
                       </div>
                     </motion.div>

@@ -5,6 +5,19 @@ import { Lease } from '../types';
 import { emitSocketEvent } from '../utils/socket';
 import { FCMService } from './fcm.service';
 
+/** YYYY-MM-DD for receipt JSON (avoids timezone noise from Date serialization). */
+function isoDateOnlyForReceipt(value: unknown): string | undefined {
+  if (value == null || value === '') return undefined;
+  if (typeof value === 'string') return value.split('T')[0];
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, '0');
+    const d = String(value.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(value).split('T')[0];
+}
+
 export interface PaymentRecord {
   id: string;
   lease_id: string;
@@ -2613,7 +2626,9 @@ export class PaymentService {
           rent_type_ar,
           payment_day,
           status,
-          services_fee
+          services_fee,
+          actual_move_in_date,
+          lease_start_date
         FROM leases
         WHERE id = $1 AND status = 'active'
       `;
@@ -2631,11 +2646,11 @@ export class PaymentService {
           ? 'تحويل بنكي'
           : 'شيك';
 
-      // Create period dates based on move-in month/year
-      const periodStart = new Date(year, month - 1, 1);
-      const periodEnd = new Date(year, month, 0); // Last day of the month
+      // Calendar month in UTC so pg/JSON ISO dates stay YYYY-MM-01 (local Date() shifts UTC-8h+ and breaks frontend filters that use split('T')[0]).
+      const periodStart = new Date(Date.UTC(year, month - 1, 1));
+      const periodEnd = new Date(Date.UTC(year, month, 0));
       const dueDate = new Date(periodStart);
-      dueDate.setDate(dueDate.getDate() + 5); // 5 days grace period
+      dueDate.setUTCDate(dueDate.getUTCDate() + 5);
 
       // Create pro-rata payment record
       const paymentQuery = `
@@ -2808,6 +2823,8 @@ export class PaymentService {
         payment_type: 'prorata',
         payment_type_ar: 'دخول مبكر',
         prorata_days: prorataDays,
+        actual_move_in_date: isoDateOnlyForReceipt(lease.actual_move_in_date),
+        lease_start_date: isoDateOnlyForReceipt(lease.lease_start_date),
         period_month: month,
         period_year: year,
         notes: notes || null,
@@ -3007,6 +3024,260 @@ export class PaymentService {
       return {
         payment: payment,
         receipt: receipt,
+        transaction_id: transactionResult.rows[0].id,
+      };
+    } catch (error: any) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Documentation-only receipt when early move-in days are waived (no collection).
+   * Does not update rent rows or settle owner advances.
+   */
+  static async recordProrataWaiverReceipt(
+    leaseId: string,
+    prorataDays: number,
+    wouldHaveBeenAmount: number,
+    adminId: string,
+    adminName: string,
+    month: number,
+    year: number
+  ): Promise<{ payment: PaymentRecord; receipt: ReceiptRecord; transaction_id: string }> {
+    const paymentTableExists = await this.paymentTableExists();
+    if (!paymentTableExists) {
+      throw new Error('Payments table does not exist');
+    }
+
+    const client = await DatabaseService.getClient();
+    const paymentMethod: 'cash' = 'cash';
+    const paymentMethodAr = 'نقدي';
+
+    try {
+      await client.query('BEGIN');
+
+      const leaseQuery = `
+        SELECT id, rent_amount, rent_type, rent_type_ar, payment_day, status, services_fee,
+          actual_move_in_date, lease_start_date
+        FROM leases
+        WHERE id = $1 AND status = 'active'
+      `;
+      const leaseResult = await client.query<Lease>(leaseQuery, [leaseId]);
+      if (leaseResult.rows.length === 0) {
+        throw new Error('Active lease not found');
+      }
+      const lease = leaseResult.rows[0];
+      const servicesFee = lease.services_fee ? parseFloat(lease.services_fee.toString()) : 0;
+      const moveInIso = isoDateOnlyForReceipt(lease.actual_move_in_date);
+      const leaseStartIso = isoDateOnlyForReceipt(lease.lease_start_date);
+      const dateLineEn =
+        moveInIso && leaseStartIso
+          ? ` Move-in ${moveInIso}; official lease start ${leaseStartIso}.`
+          : '';
+      const dateLineAr =
+        moveInIso && leaseStartIso
+          ? ` تاريخ الدخول الفعلي ${moveInIso}؛ تاريخ بداية العقد ${leaseStartIso}.`
+          : '';
+      const notesEn = `No early move-in rent charged for ${prorataDays} day(s) before lease start (waived). Reference calculated amount: ${wouldHaveBeenAmount} IQD.${dateLineEn}`;
+      const notesAr = `لم يُستوفَ أي مبلغ عن أجرة ${prorataDays} يوماً قبل بداية العقد (إعفاء). المبلغ المرجعي المحسوب: ${wouldHaveBeenAmount} د.ع${dateLineAr}`;
+
+      const periodStart = new Date(Date.UTC(year, month - 1, 1));
+      const periodEnd = new Date(Date.UTC(year, month, 0));
+      const dueDate = new Date(periodStart);
+      dueDate.setUTCDate(dueDate.getUTCDate() + 5);
+
+      const paymentQuery = `
+        INSERT INTO payments (
+          lease_id,
+          amount,
+          paid_amount,
+          payment_type,
+          payment_type_ar,
+          payment_method,
+          payment_method_ar,
+          payment_date,
+          due_date,
+          period_start,
+          period_end,
+          collector_id,
+          status,
+          status_ar,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::DECIMAL(10,2), $3::DECIMAL(10,2), $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, CURRENT_DATE, $8::DATE, $9::DATE, $10::DATE, $11::UUID, $12::VARCHAR, $13::VARCHAR, $14::TEXT, $15::TEXT)
+        RETURNING 
+          id,
+          lease_id,
+          amount,
+          paid_amount,
+          status,
+          status_ar,
+          period_start,
+          period_end,
+          due_date,
+          payment_date
+      `;
+
+      const paymentResult = await client.query<PaymentRecord>(paymentQuery, [
+        leaseId,
+        0,
+        0,
+        'prorata',
+        'دخول مبكر',
+        paymentMethod,
+        paymentMethodAr,
+        dueDate,
+        periodStart,
+        periodEnd,
+        adminId,
+        'paid',
+        'مدفوع',
+        notesEn,
+        notesAr,
+      ]);
+
+      const payment = paymentResult.rows[0];
+      const receiptNumber = await this.generateReceiptNumber();
+
+      const receiptData = {
+        lease_id: leaseId,
+        amount: 0,
+        rent_amount: 0,
+        services_fee: servicesFee,
+        total_amount: 0,
+        payment_method: paymentMethod,
+        payment_method_ar: paymentMethodAr,
+        collector_id: adminId,
+        collector_name: adminName,
+        payment_type: 'prorata',
+        payment_type_ar: 'دخول مبكر',
+        prorata_days: prorataDays,
+        prorata_waived: true,
+        prorata_would_have_been_amount: wouldHaveBeenAmount,
+        actual_move_in_date: moveInIso,
+        lease_start_date: leaseStartIso,
+        period_month: month,
+        period_year: year,
+        notes: notesEn,
+        notes_ar: notesAr,
+      };
+
+      const receiptQuery = `
+        INSERT INTO receipts (
+          payment_id,
+          receipt_number,
+          receipt_type,
+          amount,
+          collector_name,
+          collector_name_ar,
+          receipt_data
+        )
+        VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::DECIMAL(10,2), $5::VARCHAR, $6::VARCHAR, $7::JSONB)
+        RETURNING 
+          id,
+          payment_id,
+          receipt_number,
+          amount,
+          collector_name,
+          collector_name_ar,
+          issued_date,
+          receipt_data
+      `;
+
+      const receiptResult = await client.query<ReceiptRecord>(receiptQuery, [
+        payment.id,
+        receiptNumber,
+        'payment',
+        0,
+        adminName,
+        adminName,
+        JSON.stringify(receiptData),
+      ]);
+
+      const receipt = receiptResult.rows[0];
+
+      const transactionQuery = `
+        INSERT INTO payment_transactions (
+          payment_id,
+          receipt_id,
+          amount,
+          transaction_date,
+          payment_method,
+          payment_method_ar,
+          collector_name,
+          collector_id,
+          notes,
+          notes_ar
+        )
+        VALUES ($1::UUID, $2::UUID, $3::DECIMAL, CURRENT_TIMESTAMP, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::UUID, $8::TEXT, $9::TEXT)
+        RETURNING id
+      `;
+
+      const transactionResult = await client.query<{ id: string }>(transactionQuery, [
+        payment.id,
+        receipt.id,
+        0,
+        paymentMethod,
+        paymentMethodAr,
+        adminName,
+        adminId,
+        notesEn,
+        notesAr,
+      ]);
+
+      await client.query(`UPDATE payments SET receipt_number = $1 WHERE id = $2`, [receiptNumber, payment.id]);
+
+      await client.query('COMMIT');
+
+      try {
+        const renterInfoQuery = `
+          SELECT 
+            r.name as renter_name,
+            u.unit_number,
+            u.building_id,
+            b.name_ar as building_name_ar
+          FROM leases l
+          JOIN renters r ON l.renter_id = r.id
+          JOIN units u ON l.unit_id = u.id
+          JOIN buildings b ON u.building_id = b.id
+          WHERE l.id = $1
+        `;
+        const renterInfoResult = await DatabaseService.query(renterInfoQuery, [leaseId]);
+        if (renterInfoResult.rows.length > 0 && renterInfoResult.rows[0].building_id) {
+          const ri = renterInfoResult.rows[0];
+          const formattedRef = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+          }).format(wouldHaveBeenAmount);
+          await FCMService.sendNotificationToOwners(ri.building_id, {
+            type: 'prorata_waived',
+            title: 'Early move-in rent waived',
+            title_ar: 'إعفاء أجرة الدخول المبكر',
+            body: `Unit ${ri.unit_number}: no charge for ${prorataDays} early day(s). Reference amount ${formattedRef} IQD (not collected).`,
+            body_ar: `الشقة ${ri.unit_number}: لم يُستوفَ مبلغ عن ${prorataDays} يوم دخول مبكر. المبلغ المرجعي ${formattedRef} د.ع (غير محصّل).`,
+            data: {
+              payment_id: payment.id,
+              lease_id: leaseId,
+              building_id: ri.building_id,
+              building_name_ar: ri.building_name_ar,
+              unit_number: ri.unit_number,
+              prorata_days: prorataDays.toString(),
+              would_have_been_amount: wouldHaveBeenAmount.toString(),
+              payment_type: 'prorata_waiver',
+            },
+          });
+        }
+      } catch (e) {
+        console.error('Error sending FCM for prorata waiver:', e);
+      }
+
+      return {
+        payment,
+        receipt,
         transaction_id: transactionResult.rows[0].id,
       };
     } catch (error: any) {

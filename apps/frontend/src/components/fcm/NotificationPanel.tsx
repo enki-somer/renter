@@ -144,6 +144,8 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
         return { label: 'دفعة ترويجية', color: 'bg-amber-500/90' };
       case 'prorata_collected':
         return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
+      case 'prorata_waived':
+        return { label: 'إعفاء دخول مبكر', color: 'bg-violet-400/90' };
       case 'insurance_collected':
         return { label: 'تحصيل تأمين', color: 'bg-teal-500/90' };
       case 'insurance_deposited':
@@ -232,6 +234,14 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
       }
       // Fallback to notification body_ar if data is missing
       return notification.body_ar || 'تم تحصيل دخول مبكر';
+    } else if (notification.type === 'prorata_waived') {
+      if (data.unit_number && data.building_name_ar && data.prorata_days) {
+        const ref = data.would_have_been_amount
+          ? new Intl.NumberFormat('en-US').format(parseFloat(data.would_have_been_amount))
+          : '';
+        return `إعفاء أجرة دخول مبكر: الشقة ${data.unit_number} في "${data.building_name_ar}" — ${data.prorata_days} يوم${ref ? `، مرجعي ${ref} د.ع (غير محصّل)` : ''}`;
+      }
+      return notification.body_ar || 'إعفاء أجرة الدخول المبكر';
     } else if (notification.type === 'insurance_collected') {
       if (isTenant) {
         // For tenants, use backend formatted message directly (already properly formatted)

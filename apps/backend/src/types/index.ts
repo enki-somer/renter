@@ -163,6 +163,7 @@ export interface Lease {
   actual_move_in_date?: Date;
   prorata_amount?: number;
   prorata_days?: number;
+  prorata_waived?: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -336,6 +337,7 @@ export interface CreateLeaseRequest {
   actual_move_in_date?: string; // ISO date string
   prorata_days?: number;
   prorata_amount?: number;
+  prorata_waived?: boolean;
 }
 
 export interface UpdateLeaseRequest extends Partial<Omit<CreateLeaseRequest, 'unit_id' | 'renter_id'>> {}

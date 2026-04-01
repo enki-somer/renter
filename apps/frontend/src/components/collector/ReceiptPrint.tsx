@@ -121,6 +121,18 @@ export default function ReceiptPrint({
     });
   };
 
+  const formatIsoDateOnly = (value: string | undefined | null) => {
+    if (!value) return '—';
+    const d = String(value).split('T')[0];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return formatDate(value);
+    const [y, mo, day] = d.split('-').map(Number);
+    return new Date(y, mo - 1, day).toLocaleDateString('ar-IQ', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  };
+
   const getMonthName = (month: number): string => {
     const months = [
       'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -133,6 +145,13 @@ export default function ReceiptPrint({
   const isInsurancePayment = receipt.receipt_data?.payment_type === 'insurance';
   // Check if this is a pro-rata payment
   const isProrataPayment = receipt.receipt_data?.payment_type === 'prorata';
+  const isProrataWaived =
+    isProrataPayment &&
+    (receipt.receipt_data?.prorata_waived === true ||
+      (amount === 0 && receipt.receipt_data?.prorata_would_have_been_amount != null));
+  const prorataWouldHave = receipt.receipt_data?.prorata_would_have_been_amount != null
+    ? parseFloat(String(receipt.receipt_data.prorata_would_have_been_amount))
+    : null;
   
   // Use rent_amount from receipt_data if available (for promotional payments), otherwise use lease rent_amount
   // Parse as number to handle string values from JSON
@@ -152,7 +171,7 @@ export default function ReceiptPrint({
         {/* Print Header - Hidden in print */}
         <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
           <h2 className="text-lg md:text-xl font-semibold">
-            {isInsurancePayment ? 'إيصال استلام تأمين' : 'إيصال التحصيل'}
+            {isInsurancePayment ? 'إيصال استلام تأمين' : isProrataWaived ? 'إيصال توثيقي — إعفاء دخول مبكر' : 'إيصال التحصيل'}
           </h2>
           <div className="flex gap-2">
             <Button
@@ -179,10 +198,10 @@ export default function ReceiptPrint({
           {/* Receipt Header - Compact for thermal */}
           <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">
-              {isInsurancePayment ? 'إيصال استلام تأمين' : 'إيصال استلام'}
+              {isInsurancePayment ? 'إيصال استلام تأمين' : isProrataWaived ? 'إيصال توثيقي — إعفاء دخول مبكر' : 'إيصال استلام'}
             </h1>
             <p className="text-xs md:text-sm text-black mb-2">
-              {isInsurancePayment ? 'Insurance Receipt' : 'Receipt'}
+              {isInsurancePayment ? 'Insurance Receipt' : isProrataWaived ? 'Documentation — early move-in waived' : 'Receipt'}
             </p>
             <div className="text-xs md:text-sm text-black space-y-1">
               <p>رقم الإيصال: {receipt.receipt_number}</p>
@@ -201,7 +220,7 @@ export default function ReceiptPrint({
           <div className="mb-2 receipt-section">
             <div className="border-b-2 border-black pb-2 mb-2">
               <p className="text-xs md:text-sm font-bold text-black mb-2">المستأجر</p>
-              <p className="text-base md:text-lg font-bold text-black text-center py-3 md:py-2 bg-gray-100 rounded">
+              <p className="text-base md:text-lg font-bold text-black text-center py-3 md:py-2 bg-transparent rounded">
                 {unit.renter?.name || 'لا يوجد'}
               </p>
             </div>
@@ -243,15 +262,48 @@ export default function ReceiptPrint({
             <div className="text-xs text-black space-y-1">
               {/* Pro-rata payment details */}
               {isProrataPayment && receipt.receipt_data?.prorata_days && (
-                <div className="mb-2 p-2 bg-purple-50 border border-purple-200 rounded">
+                <div className="mb-2 p-2 bg-transparent  space-y-1">
                   <div className="flex justify-between mb-1">
                     <span className="font-bold text-purple-700">نوع الدفع:</span>
-                    <span className="font-medium text-purple-700">دخول مبكر</span>
+                    <span className="font-medium text-purple-700">
+                      {isProrataWaived ? 'دخول مبكر — معفى' : 'دخول مبكر'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-xs text-purple-600">عدد الأيام:</span>
                     <span className="text-xs font-medium text-purple-700">{receipt.receipt_data.prorata_days} يوم</span>
                   </div>
+                  {(receipt.receipt_data?.actual_move_in_date || unit.lease?.actual_move_in_date) && (
+                    <div className="flex justify-between">
+                      <span className="text-xs text-purple-600">تاريخ الدخول الفعلي:</span>
+                      <span className="text-xs font-medium text-purple-700" dir="ltr">
+                        {formatIsoDateOnly(
+                          receipt.receipt_data?.actual_move_in_date ?? unit.lease?.actual_move_in_date
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {(receipt.receipt_data?.lease_start_date || unit.lease?.lease_start_date) && (
+                    <div className="flex justify-between">
+                      <span className="text-xs text-purple-600">تاريخ بداية العقد (الرسمي):</span>
+                      <span className="text-xs font-medium text-purple-700" dir="ltr">
+                        {formatIsoDateOnly(
+                          receipt.receipt_data?.lease_start_date ?? unit.lease?.lease_start_date
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {isProrataWaived && prorataWouldHave != null && !isNaN(prorataWouldHave) && (
+                    <div className="flex justify-between">
+                      <span className="text-xs text-purple-600">المبلغ المرجعي (محسوب):</span>
+                      <span className="text-xs font-medium text-purple-700">{formatCurrency(prorataWouldHave)} د.ع</span>
+                    </div>
+                  )}
+                  {isProrataWaived && (
+                    <p className="text-xs text-purple-800 font-medium pt-1 border-t border-purple-200">
+                      لم يُستوفَ أي مبلغ عن هذه الأيام (إعفاء إداري).
+                    </p>
+                  )}
                   {receipt.receipt_data?.period_month && receipt.receipt_data?.period_year && (
                     <div className="flex justify-between mt-1">
                       <span className="text-xs text-purple-600">الفترة:</span>
@@ -306,15 +358,27 @@ export default function ReceiptPrint({
               <div className="border-t border-black pt-2 space-y-1">
                 <div className="flex justify-between">
                   <span className="font-bold">
-                    {isInsurancePayment ? 'المبلغ المحصل (تأمين):' : isProrataPayment ? 'المبلغ المحصل (دخول مبكر):' : 'المبلغ المحصل:'}
+                    {isInsurancePayment
+                      ? 'المبلغ المحصل (تأمين):'
+                      : isProrataWaived
+                        ? 'المبلغ المحصل (إعفاء):'
+                        : isProrataPayment
+                          ? 'المبلغ المحصل (دخول مبكر):'
+                          : 'المبلغ المحصل:'}
                   </span>
                   <span className="text-base font-bold text-black">{formatCurrency(amount)} د.ع</span>
                 </div>
                 <div className="text-xs text-black mt-1">
                   <span className="font-medium">
-                    فقط {numberToArabicWords(Math.floor(amount))} دينار عراقي لا غير
-                    {isInsurancePayment && ' (تأمين)'}
-                    {isProrataPayment && ' (دخول مبكر)'}
+                    {isProrataWaived ? (
+                      <>صفر دينار عراقي — إعفاء أجرة الدخول المبكر (لا تحصيل)</>
+                    ) : (
+                      <>
+                        فقط {numberToArabicWords(Math.floor(amount))} دينار عراقي لا غير
+                        {isInsurancePayment && ' (تأمين)'}
+                        {isProrataPayment && ' (دخول مبكر)'}
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
@@ -329,11 +393,20 @@ export default function ReceiptPrint({
                 <span>طريقة الدفع:</span>
                 <span className="font-medium">{paymentMethod}</span>
               </div>
-              {receipt.receipt_data?.notes && (
-                <div className="mt-2 pt-2 border-t border-black">
-                  <p className="font-bold mb-1">ملاحظات:</p>
-                  <p className="text-xs">{receipt.receipt_data.notes}</p>
-                </div>
+              {isProrataPayment ? (
+                receipt.receipt_data?.notes_ar && (
+                  <div className="mt-2 pt-2 border-t border-black">
+                    <p className="font-bold mb-1">ملاحظات:</p>
+                    <p className="text-xs">{receipt.receipt_data.notes_ar}</p>
+                  </div>
+                )
+              ) : (
+                receipt.receipt_data?.notes && (
+                  <div className="mt-2 pt-2 border-t border-black">
+                    <p className="font-bold mb-1">ملاحظات:</p>
+                    <p className="text-xs">{receipt.receipt_data.notes}</p>
+                  </div>
+                )
               )}
             </div>
           </div>

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   X, Send, CheckCircle, CheckCircle2, RotateCcw,
-  ImageIcon, User, Building2, DoorOpen, Calendar,
+  ImageIcon, ChevronDown,
 } from 'lucide-react';
 
 // ── types ──────────────────────────────────────────────────────────────────
@@ -32,8 +32,17 @@ export interface ComplaintDetail {
   }[];
 }
 
+const STATUS_HEADER: Record<ComplaintDetail['status'], { label: string; bg: string; text: string }> = {
+  pending:     { label: 'قيد المراجعة', bg: 'bg-amber-100', text: 'text-amber-800' },
+  in_progress: { label: 'قيد المراجعة', bg: 'bg-amber-100', text: 'text-amber-800' },
+  resolved:    { label: 'بانتظار موافقة المستأجر', bg: 'bg-sky-100', text: 'text-sky-800' },
+  closed:      { label: 'مغلقة', bg: 'bg-emerald-100', text: 'text-emerald-800' },
+};
+
 interface ComplaintDetailModalProps {
   complaint: ComplaintDetail;
+  /** From list numbering, e.g. شكوى - 003 */
+  uiTitle?: string;
   onClose: () => void;
   onResolve?: (id: string, responseAr?: string) => Promise<void>;
   onViewImage?: (url: string) => void;
@@ -179,7 +188,7 @@ function buildTimelineItems(c: ComplaintDetail): TimelineItem[] {
 
 function NoteCard({ title, content, isAdmin }: { title: string; content: string; isAdmin: boolean }) {
   return (
-    <div className={`p-2.5 rounded-lg border max-w-[280px] min-w-[120px] ${
+    <div className={`p-3 rounded-lg border w-full min-w-0 ${
       isAdmin ? 'bg-[#6d1625]/8 border-[#6d1625]/20' : 'bg-gray-50 border-gray-200'
     }`}>
       <p className={`text-xs font-semibold mb-1 ${isAdmin ? 'text-[#6d1625]' : 'text-gray-600'}`}>{title}</p>
@@ -188,27 +197,16 @@ function NoteCard({ title, content, isAdmin }: { title: string; content: string;
   );
 }
 
-function DetailRow({ icon: Icon, label, value }: { icon: typeof User; label: string; value: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <Icon className="w-5 h-5 text-[#6d1625] shrink-0 mt-0.5" />
-      <div className="flex-1 min-w-0">
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="text-sm font-medium text-gray-800">{value || '—'}</p>
-      </div>
-    </div>
-  );
-}
-
 // ── main component ──────────────────────────────────────────────────────────
 
 export default function ComplaintDetailModal({
   complaint: c,
+  uiTitle,
   onClose,
   onResolve,
   onViewImage,
 }: ComplaintDetailModalProps) {
-  const [timelineExpanded, setTimelineExpanded] = useState(true);
+  const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [selectedImageGroup, setSelectedImageGroup] = useState(0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [resolveResponseAr, setResolveResponseAr] = useState('');
@@ -218,6 +216,8 @@ export default function ComplaintDetailModal({
   const currentUrls = imageGroups[selectedImageGroup]?.urls ?? [];
   const timelineItems = buildTimelineItems(c);
   const canResolve = (c.status === 'in_progress' || c.status === 'pending') && onResolve;
+  const headerSt = STATUS_HEADER[c.status] ?? STATUS_HEADER.closed;
+  const heading = uiTitle?.trim() || 'تفاصيل الشكوى';
 
   const resolveUrl = (url: string) => getComplaintImageUrl(url) ?? url;
 
@@ -239,183 +239,202 @@ export default function ComplaintDetailModal({
       dir="rtl"
     >
       <div
-        className="bg-white rounded-2xl border border-gray-200 shadow-[0_2px_12px_rgba(0,0,0,0.07)] w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
+        className="bg-white rounded-2xl border border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.08)] w-full max-w-2xl max-h-[min(90vh,720px)] overflow-hidden flex flex-col"
         onClick={e => e.stopPropagation()}
       >
-        {/* header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-          <h3 className="text-lg font-semibold text-gray-900">تفاصيل الشكوى</h3>
+        {/* header — title hierarchy + status only */}
+        <header className="flex items-start gap-3 px-5 py-4 border-b border-gray-100 shrink-0 bg-white">
+          <div className="flex-1 min-w-0 space-y-2">
+            <h2 className="text-lg font-bold text-gray-900 leading-tight tracking-tight">{heading}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex text-xs font-bold px-2.5 py-1 rounded-full ${headerSt.bg} ${headerSt.text}`}>
+                {headerSt.label}
+              </span>
+              {(c.reopened_count ?? 0) > 0 && (
+                <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                  أُعيد فتحها {c.reopened_count} مرة
+                </span>
+              )}
+            </div>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
+            className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 hover:text-gray-800 transition-colors shrink-0"
+            aria-label="إغلاق"
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
+        </header>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* image carousel */}
-          {imageGroups.length > 0 ? (
-            <div className="rounded-xl border border-gray-200 overflow-hidden">
-              {imageGroups.length > 1 && (
-                <div className="flex gap-2 p-2 border-b border-gray-100 overflow-x-auto">
-                  {imageGroups.map((g, i) => (
-                    <button
-                      key={i}
-                      onClick={() => { setSelectedImageGroup(i); setCurrentImageIndex(0); }}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-                        i === selectedImageGroup
-                          ? 'bg-[#6d1625] text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div
-                className="relative aspect-video bg-gray-50 cursor-pointer"
-                onClick={() => {
-                  const url = resolveUrl(currentUrls[currentImageIndex]);
-                  if (url && onViewImage) onViewImage(url);
-                }}
-              >
-                {currentUrls.length > 0 ? (
-                  <>
-                    <img
-                      src={resolveUrl(currentUrls[Math.min(currentImageIndex, currentUrls.length - 1)]) ?? ''}
-                      alt=""
-                      className="w-full h-full object-cover"
-                      onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                    />
-                    {currentUrls.length > 1 && (
-                      <div
-                        className="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5"
-                        onClick={e => e.stopPropagation()}
+        {/* body: one scroll for images + timeline + footer (no nested timeline scroll) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scroll-smooth px-5 pb-5 pt-4 gap-4 flex flex-col">
+          {/* الصور — fixed footprint */}
+          <section className="shrink-0 rounded-xl border border-gray-200 overflow-hidden bg-gray-50/80" aria-label="صور الشكوى">
+            {imageGroups.length > 0 ? (
+              <>
+                {imageGroups.length > 1 && (
+                  <div className="flex gap-1.5 p-2 border-b border-gray-100 overflow-x-auto bg-white">
+                    {imageGroups.map((g, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => { setSelectedImageGroup(i); setCurrentImageIndex(0); }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                          i === selectedImageGroup
+                            ? 'bg-[#6d1625] text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
                       >
-                        {currentUrls.map((_, i) => (
-                          <button
-                            key={i}
-                            onClick={() => setCurrentImageIndex(i)}
-                            className={`w-2 h-2 rounded-full transition-colors ${
-                              i === currentImageIndex ? 'bg-[#6d1625]' : 'bg-gray-400/60 hover:bg-gray-500'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
-                    <ImageIcon className="w-12 h-12 mb-2" />
-                    <span className="text-sm">لا توجد صورة</span>
+                        {g.label}
+                      </button>
+                    ))}
                   </div>
                 )}
+                <div
+                  className="relative h-44 sm:h-48 bg-gray-100 cursor-pointer"
+                  onClick={() => {
+                    const url = resolveUrl(currentUrls[currentImageIndex]);
+                    if (url && onViewImage) onViewImage(url);
+                  }}
+                >
+                  {currentUrls.length > 0 ? (
+                    <>
+                      <img
+                        src={resolveUrl(currentUrls[Math.min(currentImageIndex, currentUrls.length - 1)]) ?? ''}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                      {currentUrls.length > 1 && (
+                        <div
+                          className="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          {currentUrls.map((_, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => setCurrentImageIndex(i)}
+                              className={`w-2 h-2 rounded-full transition-colors ${
+                                i === currentImageIndex ? 'bg-white shadow' : 'bg-white/50 hover:bg-white/80'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
+                      <ImageIcon className="w-10 h-10 mb-1 opacity-60" />
+                      <span className="text-xs">لا توجد صورة</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="h-36 flex flex-col items-center justify-center text-gray-400 border-t border-gray-100">
+                <ImageIcon className="w-10 h-10 mb-1 opacity-60" />
+                <span className="text-xs">لا توجد صورة</span>
               </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-gray-200 aspect-video bg-gray-50 flex flex-col items-center justify-center text-gray-400">
-              <ImageIcon className="w-12 h-12 mb-2" />
-              <span className="text-sm">لا توجد صورة</span>
-            </div>
-          )}
+            )}
+          </section>
 
-          {/* timeline */}
-          <div className="rounded-xl border border-gray-200 overflow-hidden">
+          {/* سير الشكوى — full height when expanded; scroll is the modal body above */}
+          <section
+            className="shrink-0 flex flex-col rounded-xl border border-gray-200 bg-white overflow-hidden"
+            aria-label="سير الشكوى"
+          >
             <button
+              type="button"
               onClick={() => setTimelineExpanded(!timelineExpanded)}
-              className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50/50 transition-colors"
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-gray-50/80 transition-colors text-start shrink-0 ${
+                timelineExpanded ? 'border-b border-gray-100' : ''
+              }`}
+              aria-expanded={timelineExpanded}
             >
-              <span className="font-semibold text-gray-900">سير الشكوى</span>
-              <span className="text-sm text-gray-500">
-                {timelineItems.length === 1 ? 'خطوة واحدة' : `${timelineItems.length} خطوات`}
-              </span>
-              <span className={`transition-transform ${timelineExpanded ? 'rotate-180' : ''}`}>
-                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-sm font-bold text-gray-900">سير الشكوى</span>
+                <span className="text-xs text-gray-500 leading-relaxed">
+                  {timelineExpanded
+                    ? 'مرّر النافذة لعرض السجل كاملاً'
+                    : (timelineItems.length === 1 ? 'خطوة واحدة — اضغط للتوسيع' : `${timelineItems.length} خطوات — اضغط للتوسيع لعرض السجل`)}
+                </span>
+              </div>
+              <ChevronDown className={`w-5 h-5 text-gray-400 shrink-0 transition-transform duration-200 ${timelineExpanded ? 'rotate-180' : ''}`} aria-hidden />
             </button>
             {timelineExpanded && (
-              <div className="px-5 pb-5 pt-0">
-                <div className="space-y-0">
+              <div className="px-4 pb-4 pt-2 border-t border-gray-100">
+                <div className="space-y-0 pr-0.5">
                   {timelineItems.map((item, idx) => (
-                    <div key={idx} className="flex gap-4">
-                      <div className="flex flex-col items-center">
+                    <div key={idx} className="flex gap-3">
+                      <div className="flex flex-col items-center pt-0.5">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                           item.isCurrent
-                            ? 'bg-[#6d1625]/15 border-2 border-[#6d1625]/50'
+                            ? 'bg-[#6d1625]/15 border-2 border-[#6d1625]/45'
                             : 'bg-gray-100 border border-gray-200'
                         }`}>
                           <item.icon className={`w-4 h-4 ${item.isCurrent ? 'text-[#6d1625]' : 'text-gray-500'}`} />
                         </div>
                         {idx < timelineItems.length - 1 && (
-                          <div className="w-0.5 flex-1 min-h-[24px] bg-gray-200 rounded-full my-1" />
+                          <div className="w-0.5 flex-1 min-h-[28px] bg-gray-200 rounded-full my-1" />
                         )}
                       </div>
-                      <div className={`flex-1 pb-5 ${item.isCurrent ? 'ring-1 ring-[#6d1625]/20 rounded-lg p-3 -m-1' : ''}`}>
-                        <p className={`text-sm font-semibold ${item.isCurrent ? 'text-[#6d1625]' : 'text-gray-800'}`}>
+                      <div className={`flex-1 pb-5 min-w-0 ${item.isCurrent ? 'ring-1 ring-[#6d1625]/18 rounded-lg p-3 -m-1 bg-[#6d1625]/[0.02]' : ''}`}>
+                        <p className="text-[11px] font-semibold text-gray-400 mb-0.5 tabular-nums">
+                          {idx + 1} / {timelineItems.length}
+                        </p>
+                        <p className={`text-sm font-semibold leading-snug ${item.isCurrent ? 'text-[#6d1625]' : 'text-gray-800'}`}>
                           {item.label}
                         </p>
-                        <p className="text-xs text-gray-500 mt-0.5">{item.date}</p>
-                        {item.child && <div className="mt-2">{item.child}</div>}
+                        <p className="text-xs text-gray-500 mt-1 leading-relaxed">{item.date}</p>
+                        {item.child && <div className="mt-2.5 space-y-2">{item.child}</div>}
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* details card */}
-          <div className="rounded-xl border border-gray-200 p-5 space-y-4">
-            {(c.reopened_count ?? 0) > 0 && (
-              <div className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-sm font-medium">
-                أُعيد فتحها {c.reopened_count} مرة
+          {/* footer actions — always visible, compact */}
+          <footer className="shrink-0 space-y-3 pt-3 border-t border-gray-100">
+            {canResolve && (
+              <div className="rounded-xl border border-gray-200 p-4 space-y-3 bg-gray-50/40">
+                <p className="text-sm font-semibold text-[#6d1625]">معالجة الشكوى</p>
+                <textarea
+                  value={resolveResponseAr}
+                  onChange={e => setResolveResponseAr(e.target.value)}
+                  placeholder="رد / تعليق (اختياري)"
+                  rows={2}
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none bg-white focus:ring-2 focus:ring-[#6d1625]/20 focus:border-[#6d1625]/40 leading-relaxed"
+                />
+                <button
+                  type="button"
+                  onClick={handleResolve}
+                  disabled={resolving}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {resolving ? 'جاري...' : 'تم معالجة المشكلة'}
+                </button>
               </div>
             )}
-            <DetailRow icon={User} label="المستأجر" value={c.tenant_name ?? ''} />
-            <DetailRow icon={Building2} label="المبنى" value={c.building_name ?? ''} />
-            <DetailRow icon={DoorOpen} label="الوحدة" value={c.unit_display_name ?? c.unit_number ?? ''} />
-            <DetailRow icon={Calendar} label="التاريخ" value={fmtDateWithTime(c.created_at)} />
-          </div>
-
-          {/* action */}
-          {canResolve && (
-            <div className="rounded-xl border border-gray-200 p-5 space-y-4">
-              <p className="text-sm font-semibold text-[#6d1625]">المرحلة الحالية: قيد المراجعة</p>
-              <textarea
-                value={resolveResponseAr}
-                onChange={e => setResolveResponseAr(e.target.value)}
-                placeholder="رد / تعليق (اختياري)"
-                rows={3}
-                className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:ring-2 focus:ring-[#6d1625]/20 focus:border-[#6d1625]/40"
-              />
-              <button
-                onClick={handleResolve}
-                disabled={resolving}
-                className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-              >
-                <CheckCircle className="w-4 h-4" />
-                {resolving ? 'جاري...' : 'تم معالجة المشكلة'}
-              </button>
-            </div>
-          )}
-          {c.status === 'resolved' && (
-            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center shrink-0">
-                <Send className="w-5 h-5 text-sky-600" />
+            {c.status === 'resolved' && (
+              <div className="rounded-xl border border-sky-200/80 bg-sky-50/90 p-3.5 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-sky-100 flex items-center justify-center shrink-0">
+                  <Send className="w-4 h-4 text-sky-600" />
+                </div>
+                <p className="text-sm font-semibold text-sky-900 leading-relaxed">بانتظار موافقة المستأجر على الحل</p>
               </div>
-              <p className="text-sm font-semibold text-sky-800">المرحلة الحالية: بانتظار موافقة المستأجر</p>
-            </div>
-          )}
-          {c.status === 'closed' && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex items-center gap-3">
-              <CheckCircle2 className="w-10 h-10 text-emerald-600 shrink-0" />
-              <p className="text-sm font-semibold text-emerald-800">المرحلة النهائية: أغلق المستأجر الشكوى بنجاح</p>
-            </div>
-          )}
+            )}
+            {c.status === 'closed' && (
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/90 p-3.5 flex items-start gap-3">
+                <CheckCircle2 className="w-9 h-9 text-emerald-600 shrink-0" />
+                <p className="text-sm font-semibold text-emerald-900 leading-relaxed">أغلق المستأجر الشكوى بنجاح</p>
+              </div>
+            )}
+          </footer>
         </div>
       </div>
     </div>

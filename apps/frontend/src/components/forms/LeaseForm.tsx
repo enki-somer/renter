@@ -331,6 +331,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     actual_move_in_date: lease?.actual_move_in_date ? lease.actual_move_in_date.split('T')[0] : '',
     prorata_days: lease?.prorata_days || '',
     prorata_amount: lease?.prorata_amount || '',
+    prorata_waived: lease?.prorata_waived ?? false,
   });
 
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>('');
@@ -465,8 +466,15 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
     }
   }, [isEditing, lease?.unit_id, buildings, selectedBuildingId]);
 
+  useEffect(() => {
+    if (!formData.actual_move_in_date || !formData.lease_start_date) return;
+    if (new Date(formData.actual_move_in_date) >= new Date(formData.lease_start_date) && formData.prorata_waived) {
+      setFormData(prev => ({ ...prev, prorata_waived: false }));
+    }
+  }, [formData.actual_move_in_date, formData.lease_start_date, formData.prorata_waived]);
+
   // Handlers
-  const handleInputChange = (field: keyof LeaseFormData, value: string | number) => {
+  const handleInputChange = (field: keyof LeaseFormData, value: string | number | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors(prev => {
@@ -590,7 +598,8 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
         : Number(formData.regular_rent_amount || formData.rent_amount),
       actual_move_in_date: formData.actual_move_in_date || undefined,
       prorata_days: formData.prorata_days ? Number(formData.prorata_days) : undefined,
-      prorata_amount: formData.prorata_amount ? Number(formData.prorata_amount) : undefined,
+      prorata_amount: formData.prorata_waived ? 0 : (formData.prorata_amount ? Number(formData.prorata_amount) : undefined),
+      prorata_waived: formData.prorata_waived || undefined,
     };
 
     try {
@@ -953,11 +962,23 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                         const autoCalculatedAmount = Math.round((dailyRate * autoCalculatedDays) * 100) / 100;
                         
                         // Use manual values if set, otherwise use auto-calculated
-                        const displayDays = formData.prorata_days || autoCalculatedDays;
-                        const displayAmount = formData.prorata_amount || autoCalculatedAmount;
-                        
                         return (
                           <div className="space-y-3">
+                            <label className="flex items-start gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={formData.prorata_waived}
+                                onChange={(e) => handleInputChange('prorata_waived', e.target.checked)}
+                                disabled={isLoading}
+                                className="mt-0.5 rounded border-input"
+                              />
+                              <span className="text-sm text-foreground leading-snug">
+                                إعفاء من أجرة الأيام قبل بداية العقد (لا يُستوفى مبلغ الدخول المبكر)
+                                <span className="block text-xs text-muted-foreground mt-0.5">
+                                  يُنشأ إيصال بمبلغ صفر يوضح الأيام والمبلغ المرجعي للسجل.
+                                </span>
+                              </span>
+                            </label>
                             <div>
                               <FieldLabel hint="عدد الأيام بين تاريخ الدخول وبداية العقد">عدد الأيام</FieldLabel>
                               <Input
@@ -966,8 +987,7 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                                 onChange={(e) => {
                                   const days = e.target.value ? Number(e.target.value) : '';
                                   handleInputChange('prorata_days', days);
-                                  // Auto-recalculate amount when days change
-                                  if (days && rentAmount) {
+                                  if (!formData.prorata_waived && days && rentAmount) {
                                     const newAmount = Math.round((dailyRate * Number(days)) * 100) / 100;
                                     handleInputChange('prorata_amount', newAmount);
                                   }
@@ -985,17 +1005,21 @@ export default function LeaseForm({ lease, unitId, renterId, onClose, onSuccess 
                             <div>
                               <FieldLabel hint="المبلغ المحسوب تلقائياً بناءً على عدد الأيام">مبلغ الدخول المبكر</FieldLabel>
                               <FormattedCurrencyInput
-                                value={formData.prorata_amount || autoCalculatedAmount}
+                                value={formData.prorata_waived ? '' : (formData.prorata_amount || autoCalculatedAmount)}
                                 onChange={(value) => handleInputChange('prorata_amount', value)}
                                 placeholder={autoCalculatedAmount.toLocaleString('en-US')}
-                                disabled={isLoading}
+                                disabled={isLoading || formData.prorata_waived}
                               />
                               <p className="text-xs text-muted-foreground mt-1">
-                                محسوب تلقائياً: {autoCalculatedAmount.toLocaleString('en-US')} دينار
+                                {formData.prorata_waived
+                                  ? `مرجعي: ${autoCalculatedAmount.toLocaleString('en-US')} دينار (غير محصّل)`
+                                  : `محسوب تلقائياً: ${autoCalculatedAmount.toLocaleString('en-US')} دينار`}
                               </p>
                             </div>
                             <p className="text-xs text-muted-foreground pt-2 border-t border-primary/20">
-                              سيتم تحصيل هذا المبلغ تلقائياً وتوزيعه على الملاك
+                              {formData.prorata_waived
+                                ? 'لم يُستوفَ أي مبلغ؛ يُسجَّل إيصال توثيقي فقط عند إنشاء العقد.'
+                                : 'سيتم تحصيل هذا المبلغ تلقائياً وتوزيعه على الملاك'}
                             </p>
                           </div>
                         );

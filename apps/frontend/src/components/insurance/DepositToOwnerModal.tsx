@@ -1,17 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, ArrowUpCircle, Building2 } from 'lucide-react';
 import { ownerApi } from '../../lib/api';
-import { UnitInsuranceWithDetails, Owner } from '../../types';
+import { UnitInsuranceWithDetails } from '../../types';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
 import { Card } from '../ui/card';
 
 interface DepositToOwnerModalProps {
   insurance?: UnitInsuranceWithDetails;
   buildingId?: string;
+  /** When set (e.g. unit/tenant context), only owners linked to this building; options show name only. */
+  restrictOwnersToBuildingId?: string;
   onClose: () => void;
   onDeposit: (ownerId: string, notes?: string, notes_ar?: string) => void;
 }
@@ -19,25 +20,33 @@ interface DepositToOwnerModalProps {
 export default function DepositToOwnerModal({
   insurance,
   buildingId,
+  restrictOwnersToBuildingId,
   onClose,
   onDeposit,
 }: DepositToOwnerModalProps) {
   const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
-  const [notes, setNotes] = useState('');
   const [notes_ar, setNotesAr] = useState('');
 
-  // Fetch owners
   const { data: owners = [] } = useQuery({
     queryKey: ['owners'],
     queryFn: ownerApi.getAll,
   });
+
+  const ownersForSelect = useMemo(() => {
+    if (!restrictOwnersToBuildingId) return owners;
+    return owners.filter((o) =>
+      (o.owner_buildings || []).some((ob) => ob.building?.id === restrictOwnersToBuildingId),
+    );
+  }, [owners, restrictOwnersToBuildingId]);
+
+  const showPhoneInOption = !restrictOwnersToBuildingId;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedOwnerId) {
       return;
     }
-    onDeposit(selectedOwnerId, notes || undefined, notes_ar || undefined);
+    onDeposit(selectedOwnerId, undefined, notes_ar || undefined);
   };
 
   const formatCurrency = (amount: number | undefined | null): string => {
@@ -101,14 +110,22 @@ export default function DepositToOwnerModal({
               onChange={(e) => setSelectedOwnerId(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
               required
+              disabled={restrictOwnersToBuildingId ? ownersForSelect.length === 0 : false}
             >
               <option value="">-- اختر المالك --</option>
-              {owners.map((owner) => (
+              {ownersForSelect.map((owner) => (
                 <option key={owner.id} value={owner.id}>
-                  {owner.name || owner.username} {owner.phone && `(${owner.phone})`}
+                  {showPhoneInOption
+                    ? `${owner.name || owner.username || '—'}${owner.phone ? ` (${owner.phone})` : ''}`
+                    : owner.name || owner.username || '—'}
                 </option>
               ))}
             </select>
+            {restrictOwnersToBuildingId && ownersForSelect.length === 0 && (
+              <p className="mt-2 text-sm text-amber-700">
+                لا يوجد ملاك مرتبطون بهذا المبنى. أضف مالكاً للمبنى أولاً.
+              </p>
+            )}
           </div>
 
           <div>
@@ -122,22 +139,16 @@ export default function DepositToOwnerModal({
             />
           </div>
 
-          {/*<div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">ملاحظات (إنجليزي)</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-              placeholder="Notes in English..."
-            />
-          </div>*/}
 
           <div className="flex gap-3 justify-end pt-4 border-t">
             <Button type="button" variant="outline" onClick={onClose}>
               إلغاء
             </Button>
-            <Button type="submit" className="bg-purple-600 hover:bg-purple-700" disabled={!selectedOwnerId}>
+            <Button
+              type="submit"
+              className="bg-purple-600 hover:bg-purple-700"
+              disabled={!selectedOwnerId || (Boolean(restrictOwnersToBuildingId) && ownersForSelect.length === 0)}
+            >
               تأكيد الإيداع
             </Button>
           </div>

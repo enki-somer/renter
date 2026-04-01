@@ -16,6 +16,24 @@ import {
 } from '../types';
 
 export class RenterService {
+  /**
+   * Calendar month/year from a date-only ISO string (YYYY-MM-DD), matching how the UI filters payments.
+   * Avoids timezone shifts from Date#getMonth() when the client sends "YYYY-MM-DD".
+   */
+  private static calendarMonthYearFromIsoDate(iso: string | undefined | null): { month: number; year: number } | null {
+    if (!iso) return null;
+    const datePart = String(iso).trim().split('T')[0];
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      if (year > 0 && month >= 1 && month <= 12) return { month, year };
+    }
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return { month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
+  }
+
   // Helper method to convert base64 to Buffer
   private static base64ToBuffer(base64String: string): Buffer {
     // Remove data URL prefix if present (e.g., "data:image/jpeg;base64,")
@@ -476,43 +494,53 @@ export class RenterService {
     // Calculate pro-rata if actual_move_in_date is provided
     let prorataAmount: number | null = null;
     let prorataDays: number | null = null;
-    
+    let prorataWaived = false;
+
     if (data.actual_move_in_date) {
       const moveInDate = new Date(data.actual_move_in_date);
       const leaseStartDate = new Date(data.lease_start_date);
-      
+
       // Only calculate if move-in is before lease start
       if (moveInDate < leaseStartDate) {
-        // Use provided values if available, otherwise auto-calculate
-        if (data.prorata_days !== undefined && data.prorata_days !== null) {
-          prorataDays = data.prorata_days;
+        if (data.prorata_waived) {
+          prorataWaived = true;
+          if (data.prorata_days !== undefined && data.prorata_days !== null) {
+            prorataDays = data.prorata_days;
+          } else {
+            const diffTime = leaseStartDate.getTime() - moveInDate.getTime();
+            prorataDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          }
+          prorataAmount = 0;
         } else {
-          const diffTime = leaseStartDate.getTime() - moveInDate.getTime();
-          prorataDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        }
-        
-        if (data.prorata_amount !== undefined && data.prorata_amount !== null) {
-          prorataAmount = data.prorata_amount;
-        } else {
-          // Calculate daily rate (assuming 30 days per month)
-          const dailyRate = rentAmount / 30;
-          prorataAmount = Math.round((dailyRate * prorataDays) * 100) / 100; // Round to 2 decimals
+          if (data.prorata_days !== undefined && data.prorata_days !== null) {
+            prorataDays = data.prorata_days;
+          } else {
+            const diffTime = leaseStartDate.getTime() - moveInDate.getTime();
+            prorataDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          }
+
+          if (data.prorata_amount !== undefined && data.prorata_amount !== null) {
+            prorataAmount = data.prorata_amount;
+          } else {
+            const dailyRate = rentAmount / 30;
+            prorataAmount = Math.round(dailyRate * (prorataDays || 0) * 100) / 100;
+          }
         }
       }
     }
-    
+
     const query = `
       INSERT INTO leases (
         unit_id, renter_id, rent_amount, rent_type, rent_type_ar,
         security_deposit, insurance_amount, services_fee, lease_start_date, lease_end_date, 
         payment_day, status, status_ar, contract_file, notes, notes_ar,
         payment_type, promotional_rent_amount, promotional_period_months, regular_rent_amount,
-        actual_move_in_date, prorata_amount, prorata_days
+        actual_move_in_date, prorata_amount, prorata_days, prorata_waived
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
       RETURNING *
     `;
-    
+
     const values = [
       data.unit_id,
       data.renter_id,
@@ -537,6 +565,7 @@ export class RenterService {
       data.actual_move_in_date || null,
       prorataAmount,
       prorataDays,
+      prorataWaived,
     ];
 
     const result = await DatabaseService.query<Lease>(query, values);
@@ -685,7 +714,6 @@ export class RenterService {
     // Record pro-rata payment if applicable (non-blocking)
     if (prorataAmount && prorataAmount > 0 && prorataDays && prorataDays > 0) {
       try {
-        // Get an admin user for the payment (use first active admin)
         const adminQuery = `
           SELECT id, name
           FROM users
@@ -694,28 +722,58 @@ export class RenterService {
         `;
         const adminResult = await DatabaseService.query<{ id: string; name?: string }>(adminQuery);
         const admin = adminResult.rows[0];
-        
+
         if (admin) {
-          // Get move-in date month/year for the payment period
-          const moveInDate = new Date(data.actual_move_in_date!);
-          const moveInMonth = moveInDate.getMonth() + 1;
-          const moveInYear = moveInDate.getFullYear();
-          
-          await PaymentService.recordProrataPayment(
-            newLease.id,
-            prorataAmount, // Use calculated or provided amount
-            'cash', // Default payment method for auto-collected pro-rata
-            admin.id,
-            admin.name || 'Admin',
-            moveInMonth,
-            moveInYear,
-            prorataDays, // Use calculated or provided days
-            undefined // No auto-generated notes - admin can add notes manually if needed
-          );
+          const cal = RenterService.calendarMonthYearFromIsoDate(data.actual_move_in_date);
+          if (cal) {
+            await PaymentService.recordProrataPayment(
+              newLease.id,
+              prorataAmount,
+              'cash',
+              admin.id,
+              admin.name || 'Admin',
+              cal.month,
+              cal.year,
+              prorataDays,
+              undefined
+            );
+          }
         }
       } catch (error) {
         console.error('Error recording pro-rata payment:', error);
-        // Don't fail the lease creation if pro-rata payment fails
+      }
+    }
+
+    // Documentation receipt when early move-in prorata is waived (non-blocking)
+    if (prorataWaived && prorataDays && prorataDays > 0) {
+      try {
+        const adminQuery = `
+          SELECT id, name
+          FROM users
+          WHERE role = 'admin' AND status = 'active'
+          LIMIT 1
+        `;
+        const adminResult = await DatabaseService.query<{ id: string; name?: string }>(adminQuery);
+        const admin = adminResult.rows[0];
+
+        if (admin) {
+          const cal = RenterService.calendarMonthYearFromIsoDate(data.actual_move_in_date);
+          if (cal) {
+            const wouldHaveBeen = Math.round((rentAmount / 30) * prorataDays * 100) / 100;
+
+            await PaymentService.recordProrataWaiverReceipt(
+              newLease.id,
+              prorataDays,
+              wouldHaveBeen,
+              admin.id,
+              admin.name || 'Admin',
+              cal.month,
+              cal.year
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Error recording prorata waiver receipt:', error);
       }
     }
 

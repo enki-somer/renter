@@ -44,6 +44,7 @@ const TYPE_CATEGORIES: Record<string, string> = {
   payment_collected: 'payments',
   promotional_payment_collected: 'payments',
   prorata_collected: 'payments',
+  prorata_waived: 'payments',
   insurance_collected: 'payments',
   advance_loan: 'loans',
   advance_settled: 'loans',
@@ -161,20 +162,17 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       const viewportHeight = window.innerHeight;
       const spaceBelow = viewportHeight - buttonRect.bottom;
       const spaceAbove = buttonRect.top;
-      const preferredPanelHeight = 500; // Preferred max height of the panel
+      const preferredPanelHeight = 500;
 
-      // Calculate available space
       let availableSpace: number;
       let shouldPositionAbove = false;
 
       if (spaceBelow < preferredPanelHeight && spaceAbove > spaceBelow) {
-        // Position above if there's more space above
         shouldPositionAbove = true;
-        availableSpace = Math.max(300, spaceAbove - 40); // Leave 40px margin
+        availableSpace = Math.max(300, spaceAbove - 40);
       } else {
-        // Position below
         shouldPositionAbove = false;
-        availableSpace = Math.max(300, spaceBelow - 40); // Leave 40px margin
+        availableSpace = Math.max(300, spaceBelow - 40);
       }
 
       setPositionAbove(shouldPositionAbove);
@@ -309,7 +307,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
     const leaseId = data.lease_id;
     const renterId = data.renter_id;
 
-    const collectionTypes = ['payment_collected', 'promotional_payment_collected', 'insurance_collected', 'prorata_collected'];
+    const collectionTypes = ['payment_collected', 'promotional_payment_collected', 'insurance_collected', 'prorata_collected', 'prorata_waived'];
     const isCollection = collectionTypes.includes(notification.type);
     const isLease = ['lease_expiring_soon', 'lease_created'].includes(notification.type);
     const isComplaint = ['complaint_created', 'complaint_resolved'].includes(notification.type);
@@ -345,6 +343,8 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
         return { label: 'دفعة ترويجية', color: 'bg-amber-500/90' };
       case 'prorata_collected':
         return { label: 'دخول مبكر', color: 'bg-purple-500/90' };
+      case 'prorata_waived':
+        return { label: 'إعفاء دخول مبكر', color: 'bg-violet-400/90' };
       case 'insurance_collected':
         return { label: 'تحصيل تأمين', color: 'bg-teal-500/90' };
       case 'insurance_deposited':
@@ -400,6 +400,14 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       }
       // Fallback to notification body_ar if data is missing
       return notification.body_ar || 'تم تحصيل دخول مبكر';
+    } else if (notification.type === 'prorata_waived') {
+      if (data.unit_number && data.building_name_ar && data.prorata_days) {
+        const ref = data.would_have_been_amount
+          ? new Intl.NumberFormat('en-US').format(parseFloat(data.would_have_been_amount))
+          : '';
+        return `إعفاء أجرة دخول مبكر: الشقة ${data.unit_number} في "${data.building_name_ar}" — ${data.prorata_days} يوم${ref ? `، مرجعي ${ref} د.ع (غير محصّل)` : ''}`;
+      }
+      return notification.body_ar || 'إعفاء أجرة الدخول المبكر';
     } else if (notification.type === 'insurance_collected') {
       // Insurance collection from renter by collector
       if (data.renter_name) {
@@ -677,7 +685,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
             {/* Panel - Desktop Style (UX: 0.35s ease, solid bg, clean hierarchy) */}
             <motion.div
               ref={panelRef}
-              className={`absolute w-[380px] bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 z-[110] overflow-hidden ${
+              className={`absolute flex flex-col w-[380px] max-h-[calc(100vh-3rem)] bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 z-[110] overflow-hidden ${
                 positionAbove ? 'bottom-full mb-2 right-0' : 'top-full mt-2 right-0'
               }`}
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97, y: positionAbove ? 6 : -6 }}
@@ -686,7 +694,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
               transition={prefersReducedMotion ? { duration: 0.05 } : { duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
             >
               {/* Header */}
-              <div className="px-5 pt-4 pb-3 border-b border-slate-200/80 dark:border-slate-700/80">
+              <div className="shrink-0 px-5 pt-4 pb-3 border-b border-slate-200/80 dark:border-slate-700/80">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
                     الإشعارات
@@ -741,7 +749,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                     <SelectTrigger className="h-9 text-sm rounded-lg border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 w-[140px] text-slate-800 dark:text-slate-200 [&_[data-placeholder]]:text-slate-600 [&_[data-placeholder]]:dark:text-slate-400">
                       <SelectValue placeholder="النوع" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-lg">
+                    <SelectContent className="rounded-lg z-[200] max-h-[min(18rem,calc(100vh-6rem))]">
                       <SelectItem value="all">كل الأنواع</SelectItem>
                       {typeCategoriesPresent.map((cat) => (
                         <SelectItem key={cat} value={cat}>
@@ -754,7 +762,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
                     <SelectTrigger className="h-9 text-sm rounded-lg border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 flex-1 min-w-0 text-slate-800 dark:text-slate-200 [&_[data-placeholder]]:text-slate-600 [&_[data-placeholder]]:dark:text-slate-400">
                       <SelectValue placeholder="المبنى" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-lg">
+                    <SelectContent className="rounded-lg z-[200] max-h-[min(18rem,calc(100vh-6rem))]">
                       <SelectItem value="all">كل المباني</SelectItem>
                       {buildingOptions.map((b) => (
                         <SelectItem key={b.id} value={b.id}>
@@ -768,7 +776,7 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
 
             {/* Notifications List */}
             <div
-              className="overflow-y-auto scrollbar-thin"
+              className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin"
               style={{ maxHeight: `${maxHeight}px` }}
             >
               {loading ? (
