@@ -12,8 +12,6 @@ import {
   Settings, 
   Trash2, 
   MoreVertical,
-  TrendingUp,
-  AlertCircle,
   Ruler,
   FileText
 } from 'lucide-react';
@@ -75,28 +73,11 @@ export default function BuildingCardModern({
     return 'from-red-500 to-pink-500';
   };
 
-  const getStatusBadge = () => {
-    // High occupancy - building is performing well
-    if (buildingStats.occupancyRate >= 90) {
-      return { text: 'ممتلئ', color: 'bg-green-100 text-green-800', icon: TrendingUp };
-    }
-    
-    // Good occupancy - building is active and healthy
-    if (buildingStats.occupancyRate >= 70) {
-      return { text: 'نشط', color: 'bg-blue-100 text-blue-800', icon: Building2 };
-    }
-    
-    // Low occupancy - needs attention to improve performance
-    if (buildingStats.occupancyRate < 50) {
-      return { text: 'يحتاج انتباه', color: 'bg-red-100 text-red-800', icon: AlertCircle };
-    }
-    
-    // Moderate occupancy - normal status
-    return { text: 'عادي', color: 'bg-gray-100 text-gray-800', icon: Building2 };
-  };
-
-  const statusBadge = getStatusBadge();
-  const StatusIcon = statusBadge.icon;
+  const { totalUnits, occupiedUnits, occupancyRate } = buildingStats;
+  const isFullyOccupied =
+    totalUnits > 0
+      ? occupiedUnits >= totalUnits
+      : occupancyRate >= 100;
 
   return (
     <div className="relative">
@@ -148,13 +129,15 @@ export default function BuildingCardModern({
       {/* Background Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
-      {/* Status Badge */}
-      <div className="absolute top-4 right-4 z-10">
-        <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${statusBadge.color} backdrop-blur-sm`}>
-          <StatusIcon className="w-3 h-3" />
-          {statusBadge.text}
+      {/* Status: full occupancy only */}
+      {isFullyOccupied && (
+        <div className="absolute top-4 right-4 z-10">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 backdrop-blur-sm">
+            <Building2 className="w-3 h-3" />
+            بالكامل ممتلئ
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Quick Actions Menu */}
       <div className="absolute top-4 left-4 z-10">

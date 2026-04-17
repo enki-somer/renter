@@ -35,38 +35,30 @@ export class ExpenseController {
         return res.status(400).json(response);
       }
 
-      if (!file) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'Receipt file is required',
-          message_ar: 'ملف الإيصال مطلوب',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(400).json(response);
-      }
+      if (file) {
+        // Validate file type
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
+        if (!allowedTypes.includes(file.mimetype)) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'Invalid file type. Only images (JPEG, PNG) and PDF are allowed',
+            message_ar: 'نوع الملف غير صحيح. يُسمح بصور JPEG و PNG و PDF فقط',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(400).json(response);
+        }
 
-      // Validate file type
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
-      if (!allowedTypes.includes(file.mimetype)) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'Invalid file type. Only images (JPEG, PNG) and PDF are allowed',
-          message_ar: 'نوع الملف غير صحيح. يُسمح بصور JPEG و PNG و PDF فقط',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(400).json(response);
-      }
-
-      // Validate file size (5MB max)
-      const maxSize = 5 * 1024 * 1024; // 5MB
-      if (file.size > maxSize) {
-        const response: ApiResponse = {
-          success: false,
-          message: 'File size exceeds 5MB limit',
-          message_ar: 'حجم الملف يتجاوز الحد المسموح به (5 ميجابايت)',
-          timestamp: new Date().toISOString(),
-        };
-        return res.status(400).json(response);
+        // Validate file size (5MB max)
+        const maxSize = 5 * 1024 * 1024; // 5MB
+        if (file.size > maxSize) {
+          const response: ApiResponse = {
+            success: false,
+            message: 'File size exceeds 5MB limit',
+            message_ar: 'حجم الملف يتجاوز الحد المسموح به (5 ميجابايت)',
+            timestamp: new Date().toISOString(),
+          };
+          return res.status(400).json(response);
+        }
       }
 
       // Validate building_id if provided - ensure collector has access to this building

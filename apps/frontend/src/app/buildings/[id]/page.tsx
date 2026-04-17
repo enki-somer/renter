@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { buildingApi, unitApi, leaseApi, floorApi, renterApi, ownerApi, collectorApi, collectorSalaryApi, employeeApi } from '../../../lib/api';
-import { Building, Floor, Unit } from '../../../types';
+import { Building, Floor, OccupiedUnit, Unit } from '../../../types';
 import { Button } from '../../../components/ui/button';
 import { FullPageLoading } from '../../../components/ui/UnifiedLoadingSystem';
 import UnifiedBuildingView from '../../../components/building/UnifiedBuildingView';
@@ -14,6 +14,7 @@ import BuildingCreationWizard from '../../../components/building/BuildingCreatio
 import FloorFormModal from '../../../components/building/FloorFormModal';
 import ConfirmationDialog from '../../../components/ui/confirmation-dialog';
 import TenantProfileModal from '../../../components/building/TenantProfileModal';
+import CancelLeaseModal from '../../../components/building/CancelLeaseModal';
 import { useAssignTenantFlow } from '../../../hooks/useAssignTenantFlow';
 import { toast } from 'sonner';
 
@@ -40,6 +41,7 @@ export default function BuildingDetailPage() {
     showTenantProfile?: boolean;
   } | null>(null);
   const [vacateConfirm, setVacateConfirm] = useState<{ unit: Unit; renterId: string; renterName: string } | null>(null);
+  const [cancelLeaseModal, setCancelLeaseModal] = useState<{ leaseId: string; unitNumber: string; renterName: string } | null>(null);
 
   const assignFlow = useAssignTenantFlow(
     buildingId,
@@ -244,7 +246,7 @@ export default function BuildingDetailPage() {
     
     if (!occupiedUnitData && !leaseFromUnit) return { renter: undefined, lease: undefined };
     
-    const ou = occupiedUnitData || {};
+    const ou: Partial<OccupiedUnit> = occupiedUnitData ?? {};
     const profilePicture =
       (ou as any).renter_profile_picture ??
       (leaseFromUnit?.renter?.profile_picture && leaseFromUnit?.renter?.profile_picture_mime_type
@@ -604,6 +606,14 @@ export default function BuildingDetailPage() {
     setTenantProfileModal({ renterId, leaseId });
   };
 
+  const handleCancelLease = (unit: Unit, leaseId: string, renterId: string, renterName: string) => {
+    setCancelLeaseModal({
+      leaseId,
+      unitNumber: unit.unit_display_name || unit.unit_number,
+      renterName,
+    });
+  };
+
   const handleMoreUnitActions = (unit: Unit) => {
     console.log('More actions for unit:', unit.id);
     // TODO: Implement more actions menu
@@ -723,6 +733,7 @@ export default function BuildingDetailPage() {
         onDeleteUnit={handleDeleteUnit}
         onVacateUnit={handleVacateUnit}
         onRenewLease={handleRenewLease}
+        onCancelLease={handleCancelLease}
         onAssignFlowModalClosed={() => {
           if (returnToUnitDetails) {
             setSelectedUnit(returnToUnitDetails);
@@ -873,6 +884,23 @@ export default function BuildingDetailPage() {
               setTenantProfileModal(null);
               queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
               queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+            }}
+          />
+        )}
+
+        {/* Cancel Lease Modal */}
+        {cancelLeaseModal && (
+          <CancelLeaseModal
+            isOpen={!!cancelLeaseModal}
+            onClose={() => setCancelLeaseModal(null)}
+            leaseId={cancelLeaseModal.leaseId}
+            unitNumber={cancelLeaseModal.unitNumber}
+            renterName={cancelLeaseModal.renterName}
+            onSuccess={() => {
+              setCancelLeaseModal(null);
+              queryClient.invalidateQueries({ queryKey: ['building', buildingId] });
+              queryClient.invalidateQueries({ queryKey: ['units', 'occupied'] });
+              queryClient.invalidateQueries({ queryKey: ['renters'] });
             }}
           />
         )}

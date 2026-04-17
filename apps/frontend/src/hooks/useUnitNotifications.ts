@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi, notificationsApi } from '../lib/api';
-import { Unit } from '../types';
+import { OccupiedUnit, Unit } from '../types';
 
 export type UnitNotificationType = 'collection' | 'complaint' | 'complaint_resolved' | 'lease_ending';
 
@@ -40,7 +40,7 @@ function isWithin72h(dateStr: string): boolean {
 export interface UseUnitNotificationsParams {
   buildingId: string | undefined;
   units: Unit[];
-  occupiedUnits: any[];
+  occupiedUnits: OccupiedUnit[];
   /** Local read IDs (complaints, lease) - no backend; mark when admin clicks view */
   readIds?: Set<string>;
 }
@@ -73,8 +73,11 @@ export function useUnitNotifications({
     for (const unit of units) {
       const leaseFromUnit = unit.lease as any;
       const leaseFromApi = occupiedUnits.find(
-        (l: any) =>
-          l.unit_id === unit.id || l.id === unit.id || l.unit_number === unit.unit_number
+        (l) =>
+          l.unit_id === unit.id ||
+          l.id === unit.id ||
+          (l.unit_number === unit.unit_number &&
+            l.building_id === unit.building_id)
       );
       // Normalize lease: occupiedUnits has flat structure (payment_day, payment_status, lease_id at top level)
       const lease = leaseFromUnit

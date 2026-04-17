@@ -433,6 +433,10 @@ export interface OwnerWithBuildings extends Owner {
   total_collections_share?: number;
   total_expenses_share?: number;
   net_amount?: number;
+  pending_advances_balance?: number;
+  cancellation_refunds_share?: number;
+  cancellation_refunds_rent_services_share?: number;
+  cancellation_refunds_insurance_share?: number;
 }
 
 export interface UnitWithRenter extends Unit {

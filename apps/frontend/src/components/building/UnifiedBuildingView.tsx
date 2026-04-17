@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   ChevronDown,
   MapPin,
+  XCircle,
 } from 'lucide-react';
 import { Building, Unit, Floor } from '../../types';
 import { leaseApi, notificationsApi } from '../../lib/api';
@@ -83,6 +84,7 @@ interface UnifiedBuildingViewProps {
   onAssignFlowLeaseSuccess?: () => void;
   onVacateUnit?: (unit: Unit, renterId: string, renterName: string) => void;
   onRenewLease?: (unit: Unit, renterId: string, leaseId: string) => void;
+  onCancelLease?: (unit: Unit, leaseId: string, renterId: string, renterName: string) => void;
 }
 
 // ─── Unit Card ──────────────────────────────────────────────────────────────
@@ -102,6 +104,7 @@ interface UnitCardProps {
   onEditTenant?: () => void;
   onVacateUnit?: (unit: Unit, renterId: string, renterName: string) => void;
   onRenewLease?: (unit: Unit, renterId: string, leaseId: string) => void;
+  onCancelLease?: (unit: Unit, leaseId: string, renterId: string, renterName: string) => void;
 }
 
 function UnitCard({
@@ -119,6 +122,7 @@ function UnitCard({
   onEditTenant,
   onVacateUnit,
   onRenewLease,
+  onCancelLease,
 }: UnitCardProps) {
   const leaseFromUnit = unit.lease as any;
   const leaseFromApi = occupiedUnits.find(
@@ -466,6 +470,32 @@ function UnitCard({
                 </p>
               </div>
             </div>
+            {/* Active/renewed lease: فسخ العقد */}
+            {cardState !== 'ended' && isOccupied && onCancelLease &&
+              (() => {
+                const renterId = leaseFromUnit?.renter?.id ?? leaseFromApi?.renter_id;
+                const renterName = lease.renter_name_ar || lease.renter_name || '';
+                const leaseId = leaseFromUnit?.id ?? leaseFromApi?.lease_id;
+                return renterId && leaseId ? (
+                  <div className="flex gap-2 mt-3" onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        onCancelLease(unit, leaseId, renterId, renterName);
+                      }}
+                      className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border font-semibold transition-all hover:shadow-sm cursor-pointer"
+                      style={{
+                        borderColor: 'rgba(220,38,38,0.4)',
+                        color: '#dc2626',
+                        background: '#fef2f2',
+                      }}
+                    >
+                      <XCircle className="w-4 h-4" />
+                      فسخ العقد
+                    </button>
+                  </div>
+                ) : null;
+              })()}
             {/* Ended lease actions: فسح and تجديد */}
             {cardState === 'ended' &&
               (onVacateUnit || onRenewLease) &&
@@ -766,6 +796,7 @@ export default function UnifiedBuildingView({
   onAssignFlowLeaseSuccess,
   onVacateUnit,
   onRenewLease,
+  onCancelLease,
 }: UnifiedBuildingViewProps) {
   const internalAssignFlow = useAssignTenantFlow(
     buildingId && !assignFlowProp ? buildingId : undefined,
@@ -1592,6 +1623,7 @@ export default function UnifiedBuildingView({
                               }
                               onVacateUnit={onVacateUnit}
                               onRenewLease={onRenewLease}
+                              onCancelLease={onCancelLease}
                             />
                           ))}
                           <GhostAddTile onClick={() => onAddUnit?.(floor.id)} />
@@ -1645,6 +1677,7 @@ export default function UnifiedBuildingView({
                     }
                     onVacateUnit={onVacateUnit}
                     onRenewLease={onRenewLease}
+                    onCancelLease={onCancelLease}
                   />
                 ))}
               </div>

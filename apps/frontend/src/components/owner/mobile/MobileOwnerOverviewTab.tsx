@@ -20,6 +20,7 @@ interface FinancialSummary {
   total_expenses_share: number;
   net_amount: number;
   total_area_owned: number;
+  cancellation_refunds_share?: number;
 }
 
 interface DashboardData {
@@ -284,6 +285,18 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
             </Card>
           </div>
 
+          {(totalSummary.cancellation_refunds_share ?? 0) > 0 && (
+            <Card className="bg-gradient-to-br from-amber-500/15 to-amber-600/10 border-amber-500/30">
+              <CardContent className="p-4">
+                <p className="text-xs text-amber-200/90 mb-1">استرداد فسخ عقد (حصتك)</p>
+                <p className="text-[10px] text-amber-100/70 mb-2">ليست من المصاريف التشغيلية</p>
+                <p className="text-xl font-bold text-amber-300">
+                  {formatCurrency(totalSummary.cancellation_refunds_share ?? 0)} د.ع
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="text-center py-8">
             <p className="text-gray-400 text-sm">اختر مبنى لعرض التفاصيل</p>
           </div>
@@ -308,6 +321,12 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
                     <p className="text-red-300 font-bold">{formatCurrency(totalSummary.total_expenses_share)} د.ع</p>
                   </div>
                 </div>
+                {(totalSummary.cancellation_refunds_share ?? 0) > 0 && (
+                  <p className="text-[11px] text-amber-200/90 mt-2">
+                    استرداد فسخ عقد (حصتك): {formatCurrency(totalSummary.cancellation_refunds_share ?? 0)} د.ع
+                    <span className="text-amber-100/60"> — ليست من المصاريف</span>
+                  </p>
+                )}
                 <p className="text-sm text-blue-200 mt-2 font-bold">
                   صافي: {formatCurrency(totalSummary.net_amount)} د.ع
                 </p>
@@ -417,6 +436,12 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
                   }}
                 />
               </div>
+            )}
+            {(summary.cancellation_refunds_share ?? 0) > 0 && (
+              <p className="text-xs text-amber-200/90 mt-3 text-right">
+                استرداد فسخ عقد (حصتك): {formatCurrency(summary.cancellation_refunds_share ?? 0)} د.ع
+                <span className="text-amber-100/60"> — ليست من المصاريف</span>
+              </p>
             )}
           </CardContent>
         </Card>

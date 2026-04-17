@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { RenterController } from '../controllers/renter.controller';
 import { ContractService } from '../services/contract.service';
 import { RenterService } from '../services/renter.service';
+import { LeaseCancellationService } from '../services/lease-cancellation.service';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation.middleware';
 
@@ -536,6 +537,58 @@ router.put('/leases/:id/contract', async (req, res) => {
       message: 'Failed to update contract data',
       message_ar: 'فشل في تحديث بيانات العقد',
       error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+// ── Lease Cancellation routes ──
+
+router.get('/leases/:id/cancel-preview', [
+  param('id').isUUID().withMessage('Invalid lease ID format'),
+], validateRequest, async (req, res) => {
+  try {
+    const cancellationDate = (req.query.date as string) || new Date().toISOString().split('T')[0];
+    const preview = await LeaseCancellationService.getPreview(req.params.id, cancellationDate);
+    res.json({ success: true, data: preview, timestamp: new Date().toISOString() });
+  } catch (error: any) {
+    console.error('Error getting cancel preview:', error);
+    res.status(error.message === 'Lease not found' ? 404 : 500).json({
+      success: false, error: error.message,
+      message_ar: 'فشل في تحميل بيانات فسخ العقد',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+router.post('/leases/:id/cancel', [
+  param('id').isUUID().withMessage('Invalid lease ID format'),
+  body('cancellation_date').isISO8601().withMessage('Valid cancellation date required'),
+  body('refund_rent').isBoolean().withMessage('refund_rent must be boolean'),
+  body('refund_rent_amount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('refund_services_fee').isBoolean().withMessage('refund_services_fee must be boolean'),
+  body('refund_services_amount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('refund_insurance').isBoolean().withMessage('refund_insurance must be boolean'),
+  body('refund_insurance_amount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('reverse_advance_settlements').isBoolean(),
+  body('notes').optional().trim(),
+], validateRequest, async (req, res) => {
+  try {
+    const result = await LeaseCancellationService.cancelLease(
+      { lease_id: req.params.id, ...req.body },
+      (req as any).user?.id
+    );
+    res.json({
+      success: true, data: result,
+      message: 'Lease cancelled successfully',
+      message_ar: 'تم فسخ العقد بنجاح',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('Error cancelling lease:', error);
+    res.status(error.message === 'Lease not found' ? 404 : 500).json({
+      success: false, error: error.message,
+      message_ar: 'فشل في فسخ العقد',
       timestamp: new Date().toISOString(),
     });
   }

@@ -6,6 +6,7 @@ import {
   Unit,
   Renter,
   Lease,
+  OccupiedUnit,
   CreateBuildingRequest,
   UpdateBuildingRequest,
   CreateFloorRequest,
@@ -354,6 +355,21 @@ export const leaseApi = {
     await api.delete(`/leases/${id}`);
   },
 
+  // Cancel lease preview
+  getCancelPreview: async (id: string, date?: string): Promise<any> => {
+    const params = date ? `?date=${date}` : '';
+    const response = await api.get<ApiResponse<any>>(`/leases/${id}/cancel-preview${params}`);
+    if (!response.data.data) throw new Error('Failed to fetch cancel preview');
+    return response.data.data;
+  },
+
+  // Cancel lease with refund
+  cancel: async (id: string, data: any): Promise<any> => {
+    const response = await api.post<ApiResponse<any>>(`/leases/${id}/cancel`, data);
+    if (!response.data.data) throw new Error('Failed to cancel lease');
+    return response.data.data;
+  },
+
   // Get available units
   getAvailableUnits: async (): Promise<any[]> => {
     const response = await api.get<ApiResponse<any[]>>('/units/available');
@@ -364,7 +380,7 @@ export const leaseApi = {
   },
 
   // Get occupied units
-  getOccupiedUnits: async (): Promise<any[]> => {
+  getOccupiedUnits: async (): Promise<OccupiedUnit[]> => {
     const response = await api.get<ApiResponse<any[]>>('/units/occupied');
     if (!response.data.data) {
       throw new Error('Failed to fetch occupied units');

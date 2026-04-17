@@ -313,6 +313,40 @@ export interface Lease {
   renter?: Renter;
 }
 
+/** Flat row from GET /units/occupied (denormalized lease + unit fields). */
+export interface OccupiedUnit {
+  unit_id: string;
+  /** Lease id */
+  id: string;
+  lease_id?: string;
+  unit_number: string;
+  building_id: string;
+  renter_id: string;
+  payment_day: number;
+  payment_status?: 'paid' | 'paid_advance' | 'partial' | 'unpaid';
+  lease_end_date?: string;
+  renter_name?: string;
+  renter_name_ar?: string;
+  renter_phone?: string;
+  renter_profile_picture?: string;
+  rent_amount: number;
+  rent_type: 'monthly' | 'annual' | string;
+  rent_type_ar?: string;
+  is_promotional?: boolean;
+  status?: Lease['status'];
+  status_ar?: string;
+  security_deposit?: number;
+  insurance_amount?: number;
+  services_fee?: number;
+  lease_start_date?: string;
+  notes?: string;
+  notes_ar?: string;
+  contract_file?: string;
+  lease_created_at?: string;
+  lease_updated_at?: string;
+  building_name_ar?: string;
+}
+
 export interface LeaseWithRenter extends Lease {
   renter: Renter;
   unit: Unit;
@@ -642,6 +676,9 @@ export interface Owner {
   total_collections_share?: number;
   total_expenses_share?: number;
   net_amount?: number;
+  cancellation_refunds_share?: number;
+  cancellation_refunds_rent_services_share?: number;
+  cancellation_refunds_insurance_share?: number;
   documents?: { name: string; data: string; mime_type: string }[];
   created_at: string;
   updated_at: string;

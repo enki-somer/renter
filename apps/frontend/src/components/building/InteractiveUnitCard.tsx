@@ -14,13 +14,14 @@ import {
   Trash2,
   RefreshCw,
   Unlock,
+  XCircle,
 } from 'lucide-react';
-import { Unit } from '../../types';
+import { OccupiedUnit, Unit } from '../../types';
 import { renterApi, leaseApi } from '../../lib/api';
 
 interface InteractiveUnitCardProps {
   unit: Unit;
-  occupiedUnits: any[];
+  occupiedUnits: OccupiedUnit[];
   onViewDetails?: (unit: Unit) => void;
   onEditUnit?: (unit: Unit) => void;
   onMoreActions?: (unit: Unit) => void;
@@ -30,6 +31,7 @@ interface InteractiveUnitCardProps {
   onDeleteUnit?: (unit: Unit) => void;
   onVacateUnit?: (unit: Unit, lease: any, renter: any) => void;
   onRenewLease?: (unit: Unit, lease: any, renter: any) => void;
+  onCancelLease?: (unit: Unit, lease: any, renter: any) => void;
 }
 
 export default function InteractiveUnitCard({
@@ -44,9 +46,14 @@ export default function InteractiveUnitCard({
   onDeleteUnit,
   onVacateUnit,
   onRenewLease,
+  onCancelLease,
 }: InteractiveUnitCardProps) {
   const activeLease = occupiedUnits.find(
-    l => l.unit_id === unit.id || l.id === unit.id || l.unit_number === unit.unit_number
+    l =>
+      l.unit_id === unit.id ||
+      l.id === unit.id ||
+      (l.unit_number === unit.unit_number &&
+        l.building_id === unit.building_id)
   );
   const isOccupied = !!activeLease;
 
@@ -211,7 +218,43 @@ export default function InteractiveUnitCard({
         className="px-4 py-3 flex items-center gap-2"
         style={{ borderTop: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.1)' }}
       >
-        {lastExpiredLease && expiredRenter ? (
+        {isOccupied && activeLease && renter ? (
+          // Active/renewed lease: show فسخ العقد + edit
+          <>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onCancelLease?.(unit, activeLease, renter);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(239,68,68,0.12)',
+                border: '1px solid rgba(239,68,68,0.25)',
+                color: '#f87171',
+              }}
+            >
+              <XCircle className="w-3 h-3" />
+              فسخ العقد
+            </button>
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEditUnit?.(unit);
+              }}
+              className="mr-auto flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+              style={{
+                background: 'rgba(109,22,37,0.35)',
+                border: '1px solid rgba(109,22,37,0.5)',
+                color: '#e8dcc8',
+              }}
+            >
+              <Edit className="w-3 h-3" />
+              تعديل
+            </button>
+          </>
+        ) : lastExpiredLease && expiredRenter ? (
           // Expired-lease unit: show فسح and تجديد
           <>
             <button

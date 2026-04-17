@@ -604,6 +604,9 @@ export class OwnerService {
     total_expenses_share: number;
     net_amount: number;
     pending_advances_balance?: number;
+    cancellation_refunds_share?: number;
+    cancellation_refunds_rent_services_share?: number;
+    cancellation_refunds_insurance_share?: number;
   }> {
     // Get owner's buildings with their area shares
     const ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
@@ -613,6 +616,9 @@ export class OwnerService {
         total_collections_share: 0,
         total_expenses_share: 0,
         net_amount: 0,
+        cancellation_refunds_share: 0,
+        cancellation_refunds_rent_services_share: 0,
+        cancellation_refunds_insurance_share: 0,
       };
     }
 
@@ -807,6 +813,44 @@ export class OwnerService {
       }
     }
 
+    // Lease cancellation refunds: rent+services reduce rent collection share; insurance refunds reduce
+    // insurance income only (not net when insurance isn't part of this summary — all-time has no insurance line).
+    let rentServicesRefundOwnerShare = 0;
+    let insuranceRefundOwnerShare = 0;
+    try {
+      const refundsQuery = `
+        SELECT building_id,
+          COALESCE(SUM(rent_refund_amount + services_refund_amount), 0) AS rs_total,
+          COALESCE(SUM(insurance_refund_amount), 0) AS ins_total
+        FROM lease_cancellation_refunds
+        WHERE building_id = ANY($1::uuid[])
+        GROUP BY building_id
+      `;
+      const refundsResult = await DatabaseService.query<{
+        building_id: string;
+        rs_total: string;
+        ins_total: string;
+      }>(refundsQuery, [buildingIds]);
+      for (const row of refundsResult.rows) {
+        const ob = ownerBuildings.find(o => o.building.id === row.building_id);
+        if (ob) {
+          const buildingTotalArea = Number(ob.building.total_area_sqm) || 0;
+          if (buildingTotalArea > 0) {
+            rentServicesRefundOwnerShare += this.calculateOwnerShareFromCollection(
+              parseFloat(row.rs_total || '0'), ob.owner_area_sqm, buildingTotalArea
+            );
+            insuranceRefundOwnerShare += this.calculateOwnerShareFromCollection(
+              parseFloat(row.ins_total || '0'), ob.owner_area_sqm, buildingTotalArea
+            );
+          }
+        }
+      }
+    } catch (_) {
+      // Table may not exist yet — ignore
+    }
+
+    const totalCancellationRefundsShare = rentServicesRefundOwnerShare + insuranceRefundOwnerShare;
+
     // Get pending advances balance (only loans supported)
     // Loans: money given to owner (they owe us back) - reduces their net profit
     const advancesQuery = `
@@ -824,26 +868,22 @@ export class OwnerService {
 
     const totalPendingLoans = parseFloat(advancesResult.rows[0]?.total_pending_loans || '0');
     
-    // Debug logging
-    console.log('🔍 [getOwnerFinancialShares] Owner:', ownerId);
-    console.log('  Collections Share:', totalCollectionsShare);
-    console.log('  Expenses Share:', totalExpensesShare);
-    console.log('  Pending Loans:', totalPendingLoans);
-    
     // Loans reduce owner's net amount (money they owe us back)
     const pendingAdvancesBalance = totalPendingLoans;
 
-    // Calculate final net amount: collections - expenses - pending loans
-    const netAmount = totalCollectionsShare - totalExpensesShare - pendingAdvancesBalance;
-    
-    console.log('  Net Amount (after loan deduction):', netAmount);
-    console.log('  Formula: ', totalCollectionsShare, '-', totalExpensesShare, '-', pendingAdvancesBalance, '=', netAmount);
+    // Net = (rent/service collection share after rent+services refunds) - expenses - loans.
+    // Insurance refunds are not subtracted here (all-time summary has no insurance income line).
+    const netCollectionsAfterRentRefunds = totalCollectionsShare - rentServicesRefundOwnerShare;
+    const netAmount = netCollectionsAfterRentRefunds - totalExpensesShare - pendingAdvancesBalance;
 
     return {
-      total_collections_share: parseFloat(totalCollectionsShare.toFixed(2)),
+      total_collections_share: parseFloat(netCollectionsAfterRentRefunds.toFixed(2)),
       total_expenses_share: parseFloat(totalExpensesShare.toFixed(2)),
       net_amount: parseFloat(netAmount.toFixed(2)),
       pending_advances_balance: parseFloat(pendingAdvancesBalance.toFixed(2)),
+      cancellation_refunds_share: parseFloat(totalCancellationRefundsShare.toFixed(2)),
+      cancellation_refunds_rent_services_share: parseFloat(rentServicesRefundOwnerShare.toFixed(2)),
+      cancellation_refunds_insurance_share: parseFloat(insuranceRefundOwnerShare.toFixed(2)),
     };
   }
 
@@ -935,6 +975,11 @@ export class OwnerService {
       total_expenses_share: number;
       net_amount: number;
       total_area_owned: number;
+      settlements_this_period: number;
+      insurance_collections_share: number;
+      cancellation_refunds_share: number;
+      cancellation_refunds_rent_services_share: number;
+      cancellation_refunds_insurance_share: number;
     };
   }> {
     // Get owner's buildings with area
@@ -951,6 +996,11 @@ export class OwnerService {
             total_expenses_share: 0,
             net_amount: 0,
             total_area_owned: 0,
+            settlements_this_period: 0,
+            insurance_collections_share: 0,
+            cancellation_refunds_share: 0,
+            cancellation_refunds_rent_services_share: 0,
+            cancellation_refunds_insurance_share: 0,
           },
         };
       }
@@ -964,14 +1014,17 @@ export class OwnerService {
           total_expenses_share: 0,
           net_amount: 0,
           total_area_owned: 0,
+          settlements_this_period: 0,
+          insurance_collections_share: 0,
+          cancellation_refunds_share: 0,
+          cancellation_refunds_rent_services_share: 0,
+          cancellation_refunds_insurance_share: 0,
         },
       };
     }
 
-    // Get financial summary (filtered by buildingId if provided)
-    const financialShares = buildingId 
-      ? await this.getOwnerFinancialSummary(ownerId, month, year, buildingId)
-      : await this.getOwnerFinancialShares(ownerId);
+    // Period-based summary for all buildings or a single building (same source as financial report)
+    const financialShares = await this.getOwnerFinancialSummary(ownerId, month, year, buildingId);
     const total_area_owned = ownerBuildings.reduce((sum, ob) => sum + Number(ob.owner_area_sqm), 0);
 
     // Get buildings with collectors and unit counts
@@ -993,8 +1046,9 @@ export class OwnerService {
           [ob.building.id]
         );
 
-        // Get total building income
+        // Get total building income (cash-in during month — legacy charts)
         const totalIncome = await this.getBuildingTotalIncome(ob.building.id, month, year);
+        const periodRent = await this.getBuildingPeriodRentCollectionStats(ob.building.id, month, year);
 
         return {
           ...ob,
@@ -1002,6 +1056,9 @@ export class OwnerService {
           total_units: parseInt(unitsResult.rows[0]?.total_units || '0'),
           occupied_units: parseInt(unitsResult.rows[0]?.occupied_units || '0'),
           total_income: totalIncome,
+          period_rent_expected: periodRent.period_rent_expected,
+          period_rent_collected: periodRent.period_rent_collected,
+          period_rent_outstanding: periodRent.period_rent_outstanding,
         };
       })
     );
@@ -1013,6 +1070,13 @@ export class OwnerService {
         total_expenses_share: financialShares.total_expenses_share,
         net_amount: financialShares.net_amount,
         total_area_owned: parseFloat(total_area_owned.toFixed(2)),
+        settlements_this_period: financialShares.settlements_this_period ?? 0,
+        insurance_collections_share: financialShares.insurance_collections_share ?? 0,
+        cancellation_refunds_share: financialShares.cancellation_refunds_share ?? 0,
+        cancellation_refunds_rent_services_share:
+          financialShares.cancellation_refunds_rent_services_share ?? 0,
+        cancellation_refunds_insurance_share:
+          financialShares.cancellation_refunds_insurance_share ?? 0,
       },
     };
   }
@@ -1152,7 +1216,7 @@ export class OwnerService {
    */
   static async getOwnerAuditTrail(ownerId: string, month?: number, year?: number, buildingId?: string): Promise<Array<{
     id: string;
-    type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled';
+    type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled' | 'lease_cancellation_refund';
     amount: number;
     description?: string;
     description_ar?: string;
@@ -1188,7 +1252,7 @@ export class OwnerService {
 
     const auditTrail: Array<{
       id: string;
-      type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled';
+      type: 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advance_loan' | 'advance_debt' | 'advance_settled' | 'lease_cancellation_refund';
       amount: number;
       description?: string;
       description_ar?: string;
@@ -1460,6 +1524,52 @@ export class OwnerService {
       });
     });
 
+    // Lease cancellation refunds
+    try {
+      const refundsQuery = `
+        SELECT lcr.id, lcr.building_id, lcr.total_refund_amount, lcr.rent_refund_amount,
+               lcr.services_refund_amount, lcr.insurance_refund_amount,
+               lcr.renter_name, lcr.unit_number, lcr.building_name_ar,
+               lcr.notes, lcr.created_at, lcr.cancellation_date
+        FROM lease_cancellation_refunds lcr
+        WHERE lcr.building_id = ANY($1::uuid[])
+          AND EXTRACT(MONTH FROM lcr.created_at) = $2
+          AND EXTRACT(YEAR FROM lcr.created_at) = $3
+        ORDER BY lcr.created_at DESC
+      `;
+      const refundsResult = await DatabaseService.query<any>(refundsQuery, [buildingIds, targetMonth, targetYear]);
+      refundsResult.rows.forEach(row => {
+        const ob = ownerBuildings.find(o => o.building.id === row.building_id);
+        const buildingTotalArea = ob ? Number(ob.building.total_area_sqm) || 0 : 0;
+        const ownerArea = ob ? ob.owner_area_sqm : 0;
+        const ownerShare = buildingTotalArea > 0
+          ? parseFloat(((parseFloat(row.total_refund_amount) * (ownerArea / buildingTotalArea)).toFixed(2)))
+          : 0;
+
+        auditTrail.push({
+          id: row.id,
+          type: 'lease_cancellation_refund' as any,
+          amount: ownerShare,
+          description: row.notes,
+          description_ar: `فسخ عقد — ${row.renter_name} — وحدة ${row.unit_number}`,
+          building_name_ar: row.building_name_ar,
+          unit_number: row.unit_number,
+          renter_name: row.renter_name,
+          created_at: row.created_at,
+          metadata: {
+            total_refund: parseFloat(row.total_refund_amount),
+            rent_refund: parseFloat(row.rent_refund_amount || '0'),
+            services_refund: parseFloat(row.services_refund_amount || '0'),
+            insurance_refund: parseFloat(row.insurance_refund_amount || '0'),
+            cancellation_date: row.cancellation_date,
+            owner_share: ownerShare,
+          },
+        });
+      });
+    } catch (_) {
+      // Table may not exist yet
+    }
+
     // Sort by created_at descending
     auditTrail.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
@@ -1487,6 +1597,10 @@ export class OwnerService {
     net_amount: number;
     total_area_owned: number;
     settlements_this_period?: number;
+    insurance_collections_share?: number;
+    cancellation_refunds_share?: number;
+    cancellation_refunds_rent_services_share?: number;
+    cancellation_refunds_insurance_share?: number;
   }> {
     // Get owner's buildings
     let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
@@ -1500,6 +1614,11 @@ export class OwnerService {
           total_expenses_share: 0,
           net_amount: 0,
           total_area_owned: 0,
+          settlements_this_period: 0,
+          insurance_collections_share: 0,
+          cancellation_refunds_share: 0,
+          cancellation_refunds_rent_services_share: 0,
+          cancellation_refunds_insurance_share: 0,
         };
       }
     }
@@ -1510,6 +1629,11 @@ export class OwnerService {
         total_expenses_share: 0,
         net_amount: 0,
         total_area_owned: 0,
+        settlements_this_period: 0,
+        insurance_collections_share: 0,
+        cancellation_refunds_share: 0,
+        cancellation_refunds_rent_services_share: 0,
+        cancellation_refunds_insurance_share: 0,
       };
     }
 
@@ -1577,6 +1701,33 @@ export class OwnerService {
         );
         totalCollectionsShare += ownerShare;
       }
+    }
+
+    // Insurance: full amounts admin deposited to this owner (unit_insurances), not building-area share.
+    let insuranceDepositQuery = `
+      SELECT COALESCE(SUM(ui.insurance_amount), 0) AS total_insurance
+      FROM unit_insurances ui
+      WHERE ui.deposited_to_owner_id = $1
+        AND ui.insurance_status = 'deposited_to_owner'
+        AND ui.deposit_date IS NOT NULL
+        AND EXTRACT(MONTH FROM ui.deposit_date) = $2
+        AND EXTRACT(YEAR FROM ui.deposit_date) = $3
+    `;
+    const insuranceDepositParams: (string | number)[] = [ownerId, targetMonth, targetYear];
+    if (buildingId) {
+      insuranceDepositQuery += ` AND ui.building_id = $4`;
+      insuranceDepositParams.push(buildingId);
+    }
+    let insuranceCollectionsShare = 0;
+    try {
+      const insuranceDepositResult = await DatabaseService.query<{ total_insurance: string }>(
+        insuranceDepositQuery,
+        insuranceDepositParams
+      );
+      insuranceCollectionsShare = parseFloat(insuranceDepositResult.rows[0]?.total_insurance || '0');
+    } catch (_) {
+      // unit_insurances may be missing in older DBs
+      insuranceCollectionsShare = 0;
     }
 
     // Calculate expenses share for the month
@@ -1716,6 +1867,44 @@ export class OwnerService {
       }
     }
 
+    // Lease cancellation refunds: rent+services come off rent collection share; insurance off insurance line only.
+    let rentServicesRefundOwnerShare = 0;
+    let insuranceRefundOwnerShare = 0;
+    try {
+      const refundsPeriodQuery = `
+        SELECT lcr.id, lcr.building_id,
+          lcr.rent_refund_amount, lcr.services_refund_amount, lcr.insurance_refund_amount
+        FROM lease_cancellation_refunds lcr
+        WHERE lcr.building_id = ANY($1::uuid[])
+          AND EXTRACT(MONTH FROM lcr.created_at) = $2
+          AND EXTRACT(YEAR FROM lcr.created_at) = $3
+      `;
+      const refundsPeriodResult = await DatabaseService.query<{
+        id: string;
+        building_id: string;
+        rent_refund_amount: string;
+        services_refund_amount: string;
+        insurance_refund_amount: string;
+      }>(refundsPeriodQuery, [buildingIds, targetMonth, targetYear]);
+      for (const row of refundsPeriodResult.rows) {
+        const ob = ownerBuildings.find(o => o.building.id === row.building_id);
+        const buildingTotalArea = ob ? Number(ob.building.total_area_sqm) || 0 : 0;
+        const ownerArea = ob ? ob.owner_area_sqm : 0;
+        if (buildingTotalArea <= 0) continue;
+        const rs =
+          parseFloat(row.rent_refund_amount || '0') + parseFloat(row.services_refund_amount || '0');
+        const ins = parseFloat(row.insurance_refund_amount || '0');
+        const rsShare = parseFloat(((rs * (ownerArea / buildingTotalArea)).toFixed(2)));
+        const insShare = parseFloat(((ins * (ownerArea / buildingTotalArea)).toFixed(2)));
+        rentServicesRefundOwnerShare += rsShare;
+        insuranceRefundOwnerShare += insShare;
+      }
+    } catch (_) {
+      // Table may not exist yet
+    }
+
+    const cancellationRefundsShare = rentServicesRefundOwnerShare + insuranceRefundOwnerShare;
+
     // Get loan settlements that happened during THIS period (month/year)
     // These are amounts already deducted from owner's share during collection
     const settlementsThisPeriodQuery = `
@@ -1737,24 +1926,47 @@ export class OwnerService {
     
     // Debug logging
     console.log('🔍 [getOwnerFinancialSummary] Owner:', ownerId, 'Month:', targetMonth, 'Year:', targetYear);
-    console.log('  Collections Share (gross):', totalCollectionsShare);
-    console.log('  Expenses Share:', totalExpensesShare);
+    console.log('  Rent collection share (gross, before refunds):', totalCollectionsShare);
+    console.log('  Insurance deposits (gross, before refunds):', insuranceCollectionsShare);
+    console.log('  Expenses Share (operating only):', totalExpensesShare);
+    console.log('  Refund (rent+services) share — off collection income:', rentServicesRefundOwnerShare);
+    console.log('  Refund (insurance) share — off insurance line only:', insuranceRefundOwnerShare);
     console.log('  Loan Settlements This Period:', settlementsThisPeriod);
     
-    // Calculate net amount: collections - expenses - settlements that happened this period
-    const netAmount = totalCollectionsShare - totalExpensesShare - settlementsThisPeriod;
+    // Collection income after rent/service refunds; insurance refunds reduce insurance_collections only (not net formula).
+    const netRentCollectionShare = totalCollectionsShare - rentServicesRefundOwnerShare;
+    const netInsuranceShare = Math.max(
+      0,
+      insuranceCollectionsShare - insuranceRefundOwnerShare
+    );
+
+    const netAmount =
+      netRentCollectionShare - totalExpensesShare - settlementsThisPeriod;
     
     console.log('  Net Amount (after deductions):', netAmount);
-    console.log('  Formula: ', totalCollectionsShare, '-', totalExpensesShare, '-', settlementsThisPeriod, '=', netAmount);
+    console.log(
+      '  Formula: (collections - rent/svc refunds) - expenses - settlements =',
+      netRentCollectionShare,
+      '-',
+      totalExpensesShare,
+      '-',
+      settlementsThisPeriod,
+      '=',
+      netAmount
+    );
     
     const total_area_owned = ownerBuildings.reduce((sum, ob) => sum + Number(ob.owner_area_sqm), 0);
 
     return {
-      total_collections_share: parseFloat(totalCollectionsShare.toFixed(2)),
+      total_collections_share: parseFloat(netRentCollectionShare.toFixed(2)),
       total_expenses_share: parseFloat(totalExpensesShare.toFixed(2)),
       net_amount: parseFloat(netAmount.toFixed(2)),
       total_area_owned: parseFloat(total_area_owned.toFixed(2)),
       settlements_this_period: parseFloat(settlementsThisPeriod.toFixed(2)), // Include for reference
+      insurance_collections_share: parseFloat(netInsuranceShare.toFixed(2)),
+      cancellation_refunds_share: parseFloat(cancellationRefundsShare.toFixed(2)),
+      cancellation_refunds_rent_services_share: parseFloat(rentServicesRefundOwnerShare.toFixed(2)),
+      cancellation_refunds_insurance_share: parseFloat(insuranceRefundOwnerShare.toFixed(2)),
     };
   }
 
@@ -1808,6 +2020,7 @@ export class OwnerService {
         p.payment_method_ar,
         p.payment_type,
         p.payment_type_ar,
+        COALESCE(p.paid_amount, 0) as paid_amount,
         u.unit_number,
         u.unit_display_name,
         b.id as building_id,
@@ -1828,7 +2041,7 @@ export class OwnerService {
           -- Regular payments for this month
           (EXTRACT(MONTH FROM p.period_start) = $2
            AND EXTRACT(YEAR FROM p.period_start) = $3
-           AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata', 'insurance')))
+           AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata', 'insurance', 'prorata_waiver')))
           OR
           -- Promotional payments: check if receipt_data contains promotional info and if this month is in the promotional period
           (r.receipt_data->>'is_promotional' = 'true'
@@ -1849,18 +2062,25 @@ export class OwnerService {
       buildingShareMap.set(ob.building.id, ob.share_percentage);
     });
 
-    // Calculate owner share for each receipt
+    // Calculate owner share from economic collection (paid_amount), not receipt face amount
     return result.rows.map((row: any) => {
       const amount = parseFloat(row.amount || '0');
+      const paidAmount = parseFloat(row.paid_amount ?? '0');
       const sharePercentage = buildingShareMap.get(row.building_id) || 0;
       const isInsurance = row.payment_type === 'insurance';
-      const ownerShare = parseFloat(((amount * sharePercentage) / 100).toFixed(2));
+      const isWaiver = row.payment_type === 'prorata_waiver';
+      const economicBase = isWaiver || paidAmount <= 0 ? 0 : paidAmount;
+      const ownerShare = parseFloat(((economicBase * sharePercentage) / 100).toFixed(2));
+      const isDocumentationOnly = isWaiver || paidAmount <= 0;
       return {
         ...row,
         amount: amount,
+        paid_amount: paidAmount,
         owner_share: ownerShare,
         share_percentage: sharePercentage,
         is_insurance: isInsurance,
+        is_waiver: isWaiver,
+        is_documentation_only: isDocumentationOnly,
       };
     });
   }
@@ -2104,6 +2324,71 @@ export class OwnerService {
   }
 
   /**
+   * Expected vs collected rent (and services) for a calendar month — all active leases in the building.
+   * Used for owner dashboard "مساهمة العقارات" collection progress (not portfolio share of one payment).
+   */
+  static async getBuildingPeriodRentCollectionStats(
+    buildingId: string,
+    month?: number,
+    year?: number
+  ): Promise<{ period_rent_expected: number; period_rent_collected: number; period_rent_outstanding: number }> {
+    const now = new Date();
+    const targetMonth = month || now.getMonth() + 1;
+    const targetYear = year || now.getFullYear();
+
+    const query = `
+      SELECT COALESCE(SUM(per_lease.expected), 0) AS expected_total,
+             COALESCE(SUM(per_lease.collected), 0) AS collected_total
+      FROM (
+        SELECT
+          COALESCE(
+            (
+              SELECT (p.amount + COALESCE(p.carryover_amount, 0) + COALESCE(p.penalty_amount, 0))
+              FROM payments p
+              WHERE p.lease_id = l.id
+                AND EXTRACT(MONTH FROM p.period_start) = $2
+                AND EXTRACT(YEAR FROM p.period_start) = $3
+                AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata'))
+              ORDER BY p.updated_at DESC NULLS LAST, p.created_at DESC
+              LIMIT 1
+            ),
+            (l.rent_amount + COALESCE(l.services_fee, 0))
+          ) AS expected,
+          COALESCE(
+            (
+              SELECT SUM(p.paid_amount)
+              FROM payments p
+              WHERE p.lease_id = l.id
+                AND EXTRACT(MONTH FROM p.period_start) = $2
+                AND EXTRACT(YEAR FROM p.period_start) = $3
+                AND (p.payment_type IS NULL OR p.payment_type IN ('rent', 'prorata'))
+            ),
+            0
+          ) AS collected
+        FROM leases l
+        INNER JOIN units u ON u.id = l.unit_id
+        WHERE u.building_id = $1::uuid AND l.status = 'active'
+      ) per_lease
+    `;
+
+    const result = await DatabaseService.query<{ expected_total: string; collected_total: string }>(query, [
+      buildingId,
+      targetMonth,
+      targetYear,
+    ]);
+
+    const expected = parseFloat(result.rows[0]?.expected_total || '0');
+    const collected = parseFloat(result.rows[0]?.collected_total || '0');
+    const outstanding = Math.max(0, expected - collected);
+
+    return {
+      period_rent_expected: parseFloat(expected.toFixed(2)),
+      period_rent_collected: parseFloat(collected.toFixed(2)),
+      period_rent_outstanding: parseFloat(outstanding.toFixed(2)),
+    };
+  }
+
+  /**
    * Get all renters for owner's buildings
    */
   static async getOwnerRenters(ownerId: string, buildingId?: string): Promise<Array<{
@@ -2246,6 +2531,163 @@ export class OwnerService {
         profile_picture: profilePicture,
         profile_picture_mime_type: row.profile_picture_mime_type || undefined,
         active_lease: activeLease,
+      };
+    });
+  }
+
+  /**
+   * All-time lease cancellation refunds for owner's buildings (with receipt join).
+   */
+  static async getLeaseCancellationRefundsForOwner(
+    ownerId: string,
+    buildingId?: string
+  ): Promise<
+    Array<{
+      id: string;
+      lease_id: string;
+      building_id: string;
+      unit_id: string | null;
+      renter_id: string | null;
+      cancellation_date: string;
+      days_used: number | null;
+      days_remaining: number | null;
+      total_period_days: number | null;
+      period_rent_amount: number;
+      period_services_fee: number;
+      period_insurance_amount: number;
+      rent_refund_amount: number;
+      services_refund_amount: number;
+      insurance_refund_amount: number;
+      total_refund_amount: number;
+      advance_settlements_reversed: boolean;
+      reversed_settlement_total: number;
+      renter_name: string | null;
+      unit_number: string | null;
+      building_name_ar: string | null;
+      notes: string | null;
+      notes_ar: string | null;
+      created_at: string;
+      receipt_id: string | null;
+      receipt_number: string | null;
+      receipt_issued_at: string | null;
+      receipt_data: any;
+      owner_share_deducted: number;
+      share_percentage: number;
+    }>
+  > {
+    let ownerBuildings = await this.getOwnerBuildingsWithArea(ownerId);
+
+    if (buildingId) {
+      ownerBuildings = ownerBuildings.filter((ob) => ob.building.id === buildingId);
+      if (ownerBuildings.length === 0) {
+        return [];
+      }
+    }
+
+    const buildingIds = ownerBuildings.map((ob) => ob.building.id);
+    if (buildingIds.length === 0) {
+      return [];
+    }
+
+    const tableCheck = await DatabaseService.query<{ exists: boolean }>(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_name = 'lease_cancellation_refunds'
+      ) as exists
+    `);
+    if (!tableCheck.rows[0]?.exists) {
+      return [];
+    }
+
+    const query = `
+      SELECT
+        lcr.id,
+        lcr.lease_id,
+        lcr.building_id,
+        lcr.unit_id,
+        lcr.renter_id,
+        lcr.cancellation_date,
+        lcr.days_used,
+        lcr.days_remaining,
+        lcr.total_period_days,
+        lcr.period_rent_amount,
+        lcr.period_services_fee,
+        lcr.period_insurance_amount,
+        lcr.rent_refund_amount,
+        lcr.services_refund_amount,
+        lcr.insurance_refund_amount,
+        lcr.total_refund_amount,
+        lcr.advance_settlements_reversed,
+        lcr.reversed_settlement_total,
+        lcr.renter_name,
+        lcr.unit_number,
+        lcr.building_name_ar,
+        lcr.notes,
+        lcr.notes_ar,
+        lcr.created_at,
+        r.id AS receipt_id,
+        r.receipt_number,
+        r.issued_date AS receipt_issued_at,
+        r.receipt_data
+      FROM lease_cancellation_refunds lcr
+      LEFT JOIN receipts r ON r.id = lcr.receipt_id
+      WHERE lcr.building_id = ANY($1::uuid[])
+      ORDER BY lcr.cancellation_date DESC, lcr.created_at DESC
+    `;
+
+    const result = await DatabaseService.query<any>(query, [buildingIds]);
+
+    return result.rows.map((row) => {
+      const ob = ownerBuildings.find((o) => o.building.id === row.building_id);
+      const buildingTotalArea = ob ? Number(ob.building.total_area_sqm) || 0 : 0;
+      const ownerArea = ob ? ob.owner_area_sqm : 0;
+      const totalRefund = parseFloat(row.total_refund_amount || '0');
+      let ownerShare = 0;
+      let sharePct = ob ? Number(ob.share_percentage) || 0 : 0;
+      if (ob && buildingTotalArea > 0) {
+        ownerShare = parseFloat(((totalRefund * (ownerArea / buildingTotalArea)).toFixed(2)));
+      }
+
+      let receiptData = row.receipt_data;
+      if (receiptData && typeof receiptData === 'string') {
+        try {
+          receiptData = JSON.parse(receiptData);
+        } catch {
+          receiptData = null;
+        }
+      }
+
+      return {
+        id: row.id,
+        lease_id: row.lease_id,
+        building_id: row.building_id,
+        unit_id: row.unit_id,
+        renter_id: row.renter_id,
+        cancellation_date: row.cancellation_date,
+        days_used: row.days_used != null ? parseInt(row.days_used, 10) : null,
+        days_remaining: row.days_remaining != null ? parseInt(row.days_remaining, 10) : null,
+        total_period_days: row.total_period_days != null ? parseInt(row.total_period_days, 10) : null,
+        period_rent_amount: parseFloat(row.period_rent_amount || '0'),
+        period_services_fee: parseFloat(row.period_services_fee || '0'),
+        period_insurance_amount: parseFloat(row.period_insurance_amount || '0'),
+        rent_refund_amount: parseFloat(row.rent_refund_amount || '0'),
+        services_refund_amount: parseFloat(row.services_refund_amount || '0'),
+        insurance_refund_amount: parseFloat(row.insurance_refund_amount || '0'),
+        total_refund_amount: totalRefund,
+        advance_settlements_reversed: !!row.advance_settlements_reversed,
+        reversed_settlement_total: parseFloat(row.reversed_settlement_total || '0'),
+        renter_name: row.renter_name,
+        unit_number: row.unit_number,
+        building_name_ar: row.building_name_ar,
+        notes: row.notes,
+        notes_ar: row.notes_ar,
+        created_at: row.created_at,
+        receipt_id: row.receipt_id,
+        receipt_number: row.receipt_number,
+        receipt_issued_at: row.receipt_issued_at,
+        receipt_data: receiptData,
+        owner_share_deducted: ownerShare,
+        share_percentage: parseFloat(sharePct.toFixed(4)),
       };
     });
   }

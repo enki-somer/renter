@@ -10,7 +10,7 @@ import {
   TrendingUp,
   Plus
 } from 'lucide-react';
-import { Building } from '../../types';
+import { Building, OccupiedUnit } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import {
@@ -24,11 +24,7 @@ import { BuildingFilters } from '../../utils/buildingFilters';
 
 interface BuildingsHeroSectionProps {
   buildings: Building[];
-  occupiedUnits?: Array<{
-    id: string;
-    rent_amount: number;
-    rent_type: 'monthly' | 'annual';
-  }>;
+  occupiedUnits?: OccupiedUnit[];
   allUnits?: Array<{
     id: string;
     building_id: string;

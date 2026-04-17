@@ -201,23 +201,27 @@ export class ComplaintService {
   }
 
   /**
-   * Get complaints for a tenant (with image_urls and follow_ups including follow_up images)
+   * Attach gallery images and follow-up threads to complaint rows (same shape as list endpoints expect).
    */
-  static async getTenantComplaints(tenantId: string): Promise<(Complaint & {
-    image_urls?: string[];
-    follow_ups?: { notes: string | null; notes_ar: string | null; admin_notes: string | null; admin_notes_ar: string | null; created_at: Date; image_urls: string[] }[];
-  })[]> {
-    const query = `
-      SELECT *
-      FROM complaints
-      WHERE tenant_id = $1
-      ORDER BY created_at DESC
-    `;
-
-    const result = await DatabaseService.query<Complaint>(query, [tenantId]);
-    const complaints = result.rows;
-
-    if (complaints.length === 0) return complaints;
+  private static async enrichComplaintsWithImagesAndFollowUps<
+    T extends { id: string; image_url: string },
+  >(
+    complaints: T[],
+  ): Promise<
+    (T & {
+      image_urls?: string[];
+      follow_ups?: {
+        notes: string | null;
+        notes_ar: string | null;
+        admin_notes: string | null;
+        admin_notes_ar: string | null;
+        previous_response_ar?: string | null;
+        created_at: Date;
+        image_urls: string[];
+      }[];
+    })[]
+  > {
+    if (complaints.length === 0) return complaints as any;
 
     const ids = complaints.map((c) => c.id);
 
@@ -227,20 +231,29 @@ export class ComplaintService {
         `SELECT complaint_id, image_url, sort_order FROM complaint_images
          WHERE complaint_id = ANY($1::uuid[])
          ORDER BY complaint_id, sort_order`,
-        [ids]
+        [ids],
       );
     } catch {
       // complaint_images may not exist if migration 033 not run
     }
 
-    type FollowUpRow = { id: string; complaint_id: string; notes: string | null; notes_ar: string | null; admin_notes: string | null; admin_notes_ar: string | null; previous_response_ar?: string | null; created_at: Date };
+    type FollowUpRow = {
+      id: string;
+      complaint_id: string;
+      notes: string | null;
+      notes_ar: string | null;
+      admin_notes: string | null;
+      admin_notes_ar: string | null;
+      previous_response_ar?: string | null;
+      created_at: Date;
+    };
     let followUpsResult: { rows: FollowUpRow[] } = { rows: [] };
     try {
       followUpsResult = await DatabaseService.query<FollowUpRow>(
         `SELECT id, complaint_id, notes, notes_ar, admin_notes, admin_notes_ar, previous_response_ar, created_at FROM complaint_follow_ups
          WHERE complaint_id = ANY($1::uuid[])
          ORDER BY complaint_id, created_at`,
-        [ids]
+        [ids],
       );
     } catch {
       try {
@@ -248,7 +261,7 @@ export class ComplaintService {
           `SELECT id, complaint_id, notes, notes_ar, admin_notes, admin_notes_ar, created_at FROM complaint_follow_ups
            WHERE complaint_id = ANY($1::uuid[])
            ORDER BY complaint_id, created_at`,
-          [ids]
+          [ids],
         );
       } catch {
         // complaint_follow_ups may not exist if migration not run
@@ -263,7 +276,7 @@ export class ComplaintService {
           `SELECT follow_up_id, image_url, sort_order FROM complaint_follow_up_images
            WHERE follow_up_id = ANY($1::uuid[])
            ORDER BY follow_up_id, sort_order`,
-          [followUpIds]
+          [followUpIds],
         );
       } catch {
         // complaint_follow_up_images may not exist
@@ -284,7 +297,18 @@ export class ComplaintService {
       imagesByComplaint.set(row.complaint_id, arr);
     }
 
-    const followUpsByComplaint = new Map<string, { notes: string | null; notes_ar: string | null; admin_notes: string | null; admin_notes_ar: string | null; previous_response_ar?: string | null; created_at: Date; image_urls: string[] }[]>();
+    const followUpsByComplaint = new Map<
+      string,
+      {
+        notes: string | null;
+        notes_ar: string | null;
+        admin_notes: string | null;
+        admin_notes_ar: string | null;
+        previous_response_ar?: string | null;
+        created_at: Date;
+        image_urls: string[];
+      }[]
+    >();
     for (const row of followUpsResult.rows) {
       const arr = followUpsByComplaint.get(row.complaint_id) ?? [];
       const fuImages = imagesByFollowUp.get(row.id) ?? [];
@@ -309,6 +333,26 @@ export class ComplaintService {
         follow_ups: followUps && followUps.length > 0 ? followUps : undefined,
       };
     });
+  }
+
+  /**
+   * Get complaints for a tenant (with image_urls and follow_ups including follow_up images)
+   */
+  static async getTenantComplaints(tenantId: string): Promise<(Complaint & {
+    image_urls?: string[];
+    follow_ups?: { notes: string | null; notes_ar: string | null; admin_notes: string | null; admin_notes_ar: string | null; created_at: Date; image_urls: string[] }[];
+  })[]> {
+    const query = `
+      SELECT *
+      FROM complaints
+      WHERE tenant_id = $1
+      ORDER BY created_at DESC
+    `;
+
+    const result = await DatabaseService.query<Complaint>(query, [tenantId]);
+    const complaints = result.rows;
+
+    return this.enrichComplaintsWithImagesAndFollowUps(complaints);
   }
 
   /**
@@ -570,7 +614,13 @@ export class ComplaintService {
     query += ` ORDER BY c.created_at DESC`;
 
     const result = await DatabaseService.query(query, params);
-    return result.rows;
+    const rows = result.rows as (Complaint & {
+      tenant_name?: string;
+      building_name?: string;
+      unit_number?: string;
+      unit_display_name?: string;
+    })[];
+    return this.enrichComplaintsWithImagesAndFollowUps(rows);
   }
 
   /**

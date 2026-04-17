@@ -262,7 +262,7 @@ export default function ReceiptPrint({
             <div className="text-xs text-black space-y-1">
               {/* Pro-rata payment details */}
               {isProrataPayment && receipt.receipt_data?.prorata_days && (
-                <div className="mb-2 p-2 bg-transparent  space-y-1">
+                <div className="mb-2 p-2 bg-transparent space-y-1">
                   <div className="flex justify-between mb-1">
                     <span className="font-bold text-purple-700">نوع الدفع:</span>
                     <span className="font-medium text-purple-700">

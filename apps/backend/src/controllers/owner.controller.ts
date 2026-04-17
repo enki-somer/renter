@@ -742,6 +742,50 @@ export class OwnerController {
   }
 
   /**
+   * Get all-time lease cancellation refunds for current owner's buildings
+   * GET /api/owners/me/lease-cancellation-refunds
+   */
+  static async getMyLeaseCancellationRefunds(req: Request, res: Response) {
+    try {
+      if (!req.user || req.user.role !== 'owner') {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated as owner',
+          message_ar: 'غير مصادق عليه كمالك',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const buildingId = req.query.buildingId as string | undefined;
+
+      const refunds = await OwnerService.getLeaseCancellationRefundsForOwner(req.user.id, buildingId);
+
+      const response: ApiResponse = {
+        success: true,
+        data: refunds,
+        message: 'Lease cancellation refunds retrieved successfully',
+        message_ar: 'تم استرجاع استردادات فسخ العقود بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error getting lease cancellation refunds:', error);
+
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: 'Failed to retrieve lease cancellation refunds',
+        message_ar: 'فشل في استرجاع استردادات فسخ العقود',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  }
+
+  /**
    * Get current owner's renters
    * GET /api/owners/me/renters
    */

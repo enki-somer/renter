@@ -8,6 +8,8 @@ interface FinancialSummary {
   total_expenses_share: number;
   net_amount: number;
   total_area_owned: number;
+  /** Owner share of lease cancellation refunds in the period (deducted from net; not operating expenses). */
+  cancellation_refunds_share?: number;
 }
 
 interface OwnerFinancialSummaryProps {
@@ -40,6 +42,7 @@ export default function OwnerFinancialSummary({ summary, isLoading }: OwnerFinan
   }
 
   return (
+    <>
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
       {/* Collections Share */}
       <Card className="bg-gradient-to-br from-emerald-50 to-emerald-100 border-2 border-emerald-300">
@@ -111,6 +114,23 @@ export default function OwnerFinancialSummary({ summary, isLoading }: OwnerFinan
         </CardContent>
       </Card>
     </div>
+    {(summary.cancellation_refunds_share ?? 0) > 0 && (
+      <Card className="mb-8 bg-gradient-to-br from-amber-50 to-amber-100 border-2 border-amber-300">
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-amber-900/80 mb-1 font-medium">استرداد فسخ عقد (حصتك)</p>
+              <p className="text-xs text-amber-800/70 mb-2">ليست من المصاريف التشغيلية — تُخصم من صافي رصيدك</p>
+              <p className="text-2xl md:text-3xl font-bold text-amber-900">
+                {formatCurrency(summary.cancellation_refunds_share ?? 0)}
+              </p>
+            </div>
+            <TrendingDown className="h-12 w-12 text-amber-600 opacity-50" />
+          </div>
+        </CardContent>
+      </Card>
+    )}
+    </>
   );
 }
 

@@ -38,6 +38,7 @@ interface FloorAccordionProps {
   onDeleteUnit?: (unit: any) => void;
   onVacateUnit?: (unit: any, lease: any, renter: any) => void;
   onRenewLease?: (unit: any, lease: any, renter: any) => void;
+  onCancelLease?: (unit: any, lease: any, renter: any) => void;
 }
 
 const formatCurrency = (amount: number) =>
@@ -61,6 +62,7 @@ export default function FloorAccordion({
   onRenterDetails,
   onAddRenter,
   onDeleteUnit,
+  onCancelLease,
 }: FloorAccordionProps) {
   const occupancyPct =
     floor.units.length > 0
@@ -240,6 +242,7 @@ export default function FloorAccordion({
                     onRenterDetails={onRenterDetails}
                     onAddRenter={onAddRenter}
                     onDeleteUnit={onDeleteUnit}
+                    onCancelLease={onCancelLease}
                   />
                 ))}
               </div>

@@ -275,7 +275,11 @@ export default function UnitCard({ unit, onUnitUpdate }: UnitCardProps) {
                   <div className="space-y-1 text-sm text-gray-600">
                     <div><strong>الإيجار:</strong> {formatCurrency(finalActiveLease.rent_amount)} {finalActiveLease.rent_type_ar}</div>
                     <div><strong>التأمين:</strong> {finalActiveLease.security_deposit ? formatCurrency(finalActiveLease.security_deposit) : 'غير محدد'}</div>
-                    <div><strong>تاريخ البداية:</strong> {new Date(finalActiveLease.lease_start_date).toLocaleDateString('ar-EG')}</div>
+                    <div><strong>تاريخ البداية:</strong>{' '}
+                      {finalActiveLease.lease_start_date
+                        ? new Date(finalActiveLease.lease_start_date).toLocaleDateString('ar-EG')
+                        : '—'}
+                    </div>
                     {finalActiveLease.lease_end_date && (
                       <div><strong>تاريخ النهاية:</strong> {new Date(finalActiveLease.lease_end_date).toLocaleDateString('ar-EG')}</div>
                     )}

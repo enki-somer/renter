@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi, notificationsApi } from '../lib/api';
-import { Unit } from '../types';
+import { OccupiedUnit, Unit } from '../types';
 
 const COLLECTION_NOTIFICATION_TYPES = [
   'payment_collected',
@@ -21,7 +21,7 @@ function isWithin72h(dateStr: string): boolean {
 export interface UseBuildingUnreadCountsParams {
   buildings: { id: string }[];
   units: (Unit & { building_id?: string })[];
-  occupiedUnits: any[];
+  occupiedUnits: OccupiedUnit[];
   /** Map floor_id -> building_id when units lack building_id */
   floorToBuilding?: Map<string, string>;
 }
@@ -61,8 +61,11 @@ export function useBuildingUnreadCounts({
       for (const unit of buildingUnits) {
         const leaseFromUnit = unit.lease as any;
         const leaseFromApi = occupiedUnits.find(
-          (l: any) =>
-            l.unit_id === unit.id || l.id === unit.id || l.unit_number === unit.unit_number
+          (l) =>
+            l.unit_id === unit.id ||
+            l.id === unit.id ||
+            (l.unit_number === unit.unit_number &&
+              l.building_id === unit.building_id)
         );
         const lease = leaseFromUnit
           ? { ...leaseFromUnit, lease_end_date: leaseFromUnit.lease_end_date }

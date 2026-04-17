@@ -141,6 +141,13 @@ router.get(
 );
 
 router.get(
+  '/owners/me/lease-cancellation-refunds',
+  authenticate,
+  requireRole('owner'),
+  OwnerController.getMyLeaseCancellationRefunds
+);
+
+router.get(
   '/owners/me/renters',
   authenticate,
   requireRole('owner'),
