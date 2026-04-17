@@ -14,3 +14,6 @@ coverage
 *.log
 .DS_Store
 
+# Not part of the Node Docker image (npm workspaces); keeps build context small on Coolify
+apps/unified-flutter
+
