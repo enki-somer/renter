@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:ui' as ui show TextDirection;
@@ -103,8 +104,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
 
             return RefreshIndicator(
               onRefresh: () async {
-                final future = ref.refresh(billsProvider);
-                await future;
+                await ref.refresh(billsProvider.future);
               },
               child: CustomScrollView(
                 controller: _scrollController,
@@ -421,9 +421,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
             );
           },
           error: (error, stack) {
-            // Log error for debugging
-            print('Bills loading error: $error');
-            print('Stack trace: $stack');
+            if (kDebugMode) {
+              debugPrint('Bills loading error: $error');
+              debugPrint('Stack trace: $stack');
+            }
             final safeArea = MobileUIUtils.getSafeAreaPadding(
               context,
               bottom: true,

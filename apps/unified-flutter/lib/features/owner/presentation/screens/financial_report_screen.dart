@@ -404,7 +404,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'إيرادات حصتك',
+                            'الإيرادات',
                             style: _tajawal(
                               size: 10,
                               weight: FontWeight.w600,
@@ -437,7 +437,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'المصاريف على حصتك',
+                            'المصاريف',
                             style: _tajawal(
                               size: 10,
                               weight: FontWeight.w600,
@@ -747,7 +747,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
                 child: _StatCard(
                   icon: Icons.payments_rounded,
                   iconColor: _DC.success,
-                  label: 'إيرادات حصتك',
+                  label: 'الإيرادات',
                   value: formatIqdValue(col),
                   unit: 'IQD',
                 ),
@@ -757,7 +757,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
                 child: _StatCard(
                   icon: Icons.output_rounded,
                   iconColor: _DC.error,
-                  label: 'المصاريف على حصتك',
+                  label: 'المصاريف',
                   value: formatIqdValue(exp),
                   unit: 'IQD',
                 ),
@@ -771,7 +771,7 @@ class _FinancialReportScreenState extends ConsumerState<FinancialReportScreen> {
               child: _StatCard(
                 icon: Icons.undo_rounded,
                 iconColor: _DC.accent,
-                label: 'استرداد فسخ عقد (حصتك)',
+                label: 'استرداد فسخ عقد',
                 value: formatIqdValue(cancelRef),
                 unit: 'IQD',
                 subtitle: refundSubtitle,

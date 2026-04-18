@@ -6,11 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import LegalDocumentModal, { type LegalDocKind } from '@/components/login/LegalDocumentModal';
 
 export default function LoginPage() {
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ emailOrPhone?: string; password?: string }>({});
+  const [legalOpen, setLegalOpen] = useState<LegalDocKind | null>(null);
   const { login, isLoading } = useAuth();
 
   const validate = () => {
@@ -129,6 +131,30 @@ export default function LoginPage() {
             </Button>
           </form>
 
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <p className="text-xs text-gray-500 text-center leading-relaxed mb-3">
+              بالمتابعة، تؤكد أنك اطلعت على{' '}
+              <button
+                type="button"
+                onClick={() => setLegalOpen('privacy')}
+                className="text-primary font-semibold underline-offset-2 hover:underline"
+              >
+                سياسة الخصوصية
+              </button>{' '}
+              و
+              <button
+                type="button"
+                onClick={() => setLegalOpen('terms')}
+                className="text-primary font-semibold underline-offset-2 hover:underline mr-1"
+              >
+                شروط الاستخدام
+              </button>
+              <span className="block mt-1 text-[11px] text-gray-400" dir="ltr">
+                Privacy Policy · Terms of Use
+              </span>
+            </p>
+          </div>
+
           {/*<div className="mt-6 pt-6 border-t border-gray-200">
             <div className="text-sm text-gray-600 text-center space-y-2">
               <p className="font-semibold">حسابات تجريبية:</p>
@@ -141,6 +167,14 @@ export default function LoginPage() {
           */}
         </CardContent>
       </Card>
+
+      {legalOpen ? (
+        <LegalDocumentModal
+          open
+          document={legalOpen}
+          onClose={() => setLegalOpen(null)}
+        />
+      ) : null}
     </div>
   );
 }

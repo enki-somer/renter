@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:almalakya_mobile/core/design_system/design_system.dart';
 import 'package:almalakya_mobile/core/errors/api_exception.dart';
 import 'package:almalakya_mobile/core/utils/amount_formatter.dart';
+import 'package:almalakya_mobile/core/utils/permission_utils.dart';
 import 'package:almalakya_mobile/features/collector/presentation/providers/collector_providers.dart';
 
 class BillUploadSheet extends ConsumerStatefulWidget {
@@ -100,12 +101,16 @@ class _BillUploadSheetState extends ConsumerState<BillUploadSheet> {
   }
 
   Future<void> _pickFromGallery() async {
+    final ok = await PermissionUtils.requestPhotosPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final picker = ImagePicker();
     final x = await picker.pickImage(source: ImageSource.gallery);
     if (x != null && mounted) setState(() => _file = File(x.path));
   }
 
   Future<void> _pickFromCamera() async {
+    final ok = await PermissionUtils.requestCameraPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final picker = ImagePicker();
     final x = await picker.pickImage(source: ImageSource.camera);
     if (x != null && mounted) setState(() => _file = File(x.path));

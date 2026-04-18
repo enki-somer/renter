@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
@@ -282,10 +283,6 @@ class MobileBillDetail extends StatelessWidget {
 
                                       final headers =
                                           headersSnapshot.data ?? {};
-                                      debugPrint(
-                                          'CachedNetworkImage headers: $headers');
-                                      debugPrint(
-                                          'CachedNetworkImage URL: $imageUrl');
 
                                       return CachedNetworkImage(
                                         imageUrl: imageUrl,
@@ -300,11 +297,10 @@ class MobileBillDetail extends StatelessWidget {
                                           ),
                                         ),
                                         errorWidget: (context, url, error) {
-                                          debugPrint(
-                                              'CachedNetworkImage error for URL: $url');
-                                          debugPrint(
-                                              'CachedNetworkImage headers used: $headers');
-                                          debugPrint('Error: $error');
+                                          if (kDebugMode) {
+                                            debugPrint(
+                                                'CachedNetworkImage error: $error');
+                                          }
                                           return Container(
                                             height: 200,
                                             color: Colors.grey[200],

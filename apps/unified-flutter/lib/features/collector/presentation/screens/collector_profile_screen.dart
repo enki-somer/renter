@@ -109,6 +109,21 @@ class _CollectorProfileScreenState extends ConsumerState<CollectorProfileScreen>
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     _BuildingsSection(buildingsAsync: buildingsAsync),
+                    const SizedBox(height: AppSpacing.lg),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: AppSpacing.xs,
+                      children: [
+                        TextButton(
+                          onPressed: () => context.push('/legal/privacy'),
+                          child: const Text('سياسة الخصوصية'),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/legal/terms'),
+                          child: const Text('شروط الاستخدام'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

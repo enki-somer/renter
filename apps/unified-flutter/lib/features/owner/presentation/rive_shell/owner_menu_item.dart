@@ -40,6 +40,7 @@ class OwnerMenuItemModel {
       riveIcon: OwnerRiveTabIcon(
         stateMachine: 'CHAT_Interactivity',
         artboard: 'CHAT',
+        fallbackIcon: Icons.account_balance_wallet,
       ),
     ),
   ];
@@ -50,6 +51,7 @@ class OwnerMenuItemModel {
       riveIcon: OwnerRiveTabIcon(
         stateMachine: 'TIMER_Interactivity',
         artboard: 'TIMER',
+        fallbackIcon: Icons.bar_chart,
       ),
     ),
     OwnerMenuItemModel(
@@ -64,6 +66,7 @@ class OwnerMenuItemModel {
       riveIcon: OwnerRiveTabIcon(
         stateMachine: 'USER_Interactivity',
         artboard: 'USER',
+        fallbackIcon: Icons.shield,
       ),
     ),
     OwnerMenuItemModel(
@@ -71,6 +74,7 @@ class OwnerMenuItemModel {
       riveIcon: OwnerRiveTabIcon(
         stateMachine: 'STAR_Interactivity',
         artboard: 'LIKE/STAR',
+        fallbackIcon: Icons.description,
       ),
     ),
   ];

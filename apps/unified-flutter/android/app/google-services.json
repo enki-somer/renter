@@ -9,7 +9,26 @@
       "client_info": {
         "mobilesdk_app_id": "1:476325051698:android:9f45ca2e2f70632e492b2b",
         "android_client_info": {
-          "package_name": "com.almalakya.tenant"
+          "package_name": "com.almalakya.androidfcm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVvsiTH2yCivYtVyRLdDRNyTIcx1ZjIgk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:476325051698:android:30e8fe139c8694de492b2b",
+        "android_client_info": {
+          "package_name": "com.almalakya.mobile"
         }
       },
       "oauth_client": [],

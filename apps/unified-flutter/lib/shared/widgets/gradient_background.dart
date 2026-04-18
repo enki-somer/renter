@@ -46,17 +46,13 @@ class GradientBackground extends StatelessWidget {
       child: showPattern
           ? Stack(
               children: [
-                // Subtle pattern overlay
-                Opacity(
-                  opacity: isIOS ? 0.03 : 0.05,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: const NetworkImage(
-                          'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgPGcgZmlsbD0iIzAwMCIgZmlsbC1vcGFjaXR5PSIwLjEiPgogICAgICA8cGF0aCBkPSJNMzYgMzBoLTJ2Mmgydi0yem0tMiAyaC0ydjJoMnYtMnptMi0ydjJoMnYtMmgtMnptLTIgMmgtMnYyaDJ2LTJ6bTItMmgtMnYyaDJ2LTJ6bTAtMmgtMnYyaDJ2LTJ6bTItMmgtMnYyaDJ2LTJ6Ii8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=',
-                        ),
-                        repeat: ImageRepeat.repeat,
-                        opacity: 0.5,
+                // Subtle tiled pattern (NetworkImage cannot load data: URIs on IO).
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: isIOS ? 0.03 : 0.05,
+                    child: CustomPaint(
+                      painter: _SubtleGridPatternPainter(
+                        decorationOpacity: 0.5,
                       ),
                     ),
                   ),
@@ -67,4 +63,29 @@ class GradientBackground extends StatelessWidget {
           : child,
     );
   }
+}
+
+/// Repeating light grid similar to the previous SVG tile; avoids [NetworkImage]
+/// with a `data:` URI (unsupported — “No host specified in URI”).
+class _SubtleGridPatternPainter extends CustomPainter {
+  _SubtleGridPatternPainter({this.decorationOpacity = 0.5});
+
+  final double decorationOpacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Color.fromRGBO(0, 0, 0, 0.1 * decorationOpacity);
+    const step = 10.0;
+    const dot = 2.0;
+    for (var y = 0.0; y < size.height; y += step) {
+      for (var x = 0.0; x < size.width; x += step) {
+        canvas.drawRect(Rect.fromLTWH(x, y, dot, dot), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SubtleGridPatternPainter oldDelegate) =>
+      oldDelegate.decorationOpacity != decorationOpacity;
 }

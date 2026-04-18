@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Manages onboarding completion state persistence
@@ -15,11 +16,11 @@ class OnboardingStorage {
     try {
       final prefs = await SharedPreferences.getInstance();
       final success = await prefs.setBool(_onboardingDoneKey, true);
-      if (!success) {
-        print('Warning: Failed to save onboarding completion status');
+      if (!success && kDebugMode) {
+        debugPrint('Warning: Failed to save onboarding completion status');
       }
     } catch (e) {
-      print('Error marking onboarding as completed: $e');
+      if (kDebugMode) debugPrint('Error marking onboarding as completed: $e');
       rethrow;
     }
   }

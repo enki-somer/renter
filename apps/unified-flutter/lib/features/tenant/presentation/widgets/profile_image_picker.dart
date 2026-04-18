@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:almalakya_mobile/core/utils/mobile_ui_utils.dart';
+import 'package:almalakya_mobile/core/utils/permission_utils.dart';
 import 'package:almalakya_mobile/core/utils/image_url_utils.dart';
 import 'package:almalakya_mobile/features/tenant/presentation/providers/tenant_providers.dart';
 
@@ -43,6 +44,13 @@ class _ProfileImagePickerState extends ConsumerState<ProfileImagePicker> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final ok = await PermissionUtils.requestCameraPermissionWithDialog(context);
+      if (!ok) return;
+    } else {
+      final ok = await PermissionUtils.requestPhotosPermissionWithDialog(context);
+      if (!ok) return;
+    }
     try {
       HapticFeedback.mediumImpact();
 

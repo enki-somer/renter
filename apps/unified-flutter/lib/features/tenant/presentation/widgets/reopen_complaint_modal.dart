@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:almalakya_mobile/core/utils/mobile_ui_utils.dart';
+import 'package:almalakya_mobile/core/utils/permission_utils.dart';
 import 'package:almalakya_mobile/core/utils/haptic_utils.dart';
 import 'package:almalakya_mobile/core/tenant_design_system/app_spacing.dart';
 import 'package:almalakya_mobile/core/tenant_design_system/app_radius.dart';
@@ -51,6 +52,13 @@ class _ReopenComplaintModalState extends ConsumerState<ReopenComplaintModal> {
 
   Future<void> _pickImage(ImageSource source) async {
     if (_selectedImages.length >= _maxImages) return;
+    if (source == ImageSource.camera) {
+      final ok = await PermissionUtils.requestCameraPermissionWithDialog(context);
+      if (!ok) return;
+    } else {
+      final ok = await PermissionUtils.requestPhotosPermissionWithDialog(context);
+      if (!ok) return;
+    }
     try {
       setState(() {
         _imageError = null;

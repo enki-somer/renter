@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_repository.dart';
 import '../services/fcm_service.dart';
@@ -101,8 +102,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
           try {
             await FCMService().registerToken();
           } catch (e) {
-            // Don't fail auth check if FCM registration fails
-            print('Warning: Failed to register FCM token: $e');
+            if (kDebugMode) {
+              debugPrint('Warning: Failed to register FCM token: $e');
+            }
           }
           
           return;
@@ -138,8 +140,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       try {
         await FCMService().registerToken();
       } catch (e) {
-        // Don't fail login if FCM registration fails
-        print('Warning: Failed to register FCM token: $e');
+        if (kDebugMode) {
+          debugPrint('Warning: Failed to register FCM token: $e');
+        }
       }
     } catch (e) {
       state = state.copyWith(
@@ -148,6 +151,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       rethrow;
     }
+  }
+
+  /// Clear current error without changing other auth state fields.
+  void clearError() {
+    state = AuthState(
+      user: state.user,
+      isAuthenticated: state.isAuthenticated,
+      isLoading: state.isLoading,
+    );
   }
 
   /// Refresh user from partial JSON (e.g. after profile update).
@@ -169,8 +181,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       try {
         await FCMService().unregisterToken();
       } catch (e) {
-        // Don't fail logout if FCM unregistration fails
-        print('Warning: Failed to unregister FCM token: $e');
+        if (kDebugMode) {
+          debugPrint('Warning: Failed to unregister FCM token: $e');
+        }
       }
       
       await _authRepository.logout();

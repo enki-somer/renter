@@ -108,7 +108,7 @@ class _OwnerHomeScreenState extends ConsumerState<OwnerHomeScreen>
       case OwnerTabType.overview:
         return 'لوحة التحكم';
       case OwnerTabType.buildings:
-        return 'محفظة الحصص العقارية';
+        return 'محفظتي';
       case OwnerTabType.receipts:
         return 'الإيصالات';
       case OwnerTabType.expenses:

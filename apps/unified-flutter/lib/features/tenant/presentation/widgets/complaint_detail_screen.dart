@@ -234,15 +234,14 @@ class _ComplaintDetailScreenState extends ConsumerState<ComplaintDetailScreen> {
                             await ref
                                 .read(approveComplaintProvider(complaint.id).future);
                             ref.invalidate(complaintsProvider);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: const Text('تم إغلاق الشكوى بنجاح'),
-                                  backgroundColor: AppColors.success,
-                                ),
-                              );
-                              Navigator.of(context).pop();
-                            }
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: const Text('تم إغلاق الشكوى بنجاح'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                            Navigator.of(context).pop();
                           },
                           onReopen: () {
                             showModalBottomSheet<void>(

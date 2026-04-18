@@ -70,81 +70,77 @@ class _CollectorFirstScreenState extends ConsumerState<CollectorFirstScreen> {
                       ),
                     );
                   }
-            if (buildings.length == 1) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                ref.read(selectedBuildingIdProvider.notifier).state =
-                    buildings.first.id;
-                ref.read(selectedFloorIdProvider.notifier).state = null;
-                if (mounted) context.go('/collector/payments');
-              });
-              return const Center(child: CircularProgressIndicator());
-            }
-            return ResponsiveLayout(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  // ignore: unused_result
-                  ref.refresh(collectorBuildingsProvider);
-                  // ignore: unused_result
-                  ref.refresh(collectorDashboardProvider);
-                },
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: _DatePickerCard(
-                          month: month,
-                          year: year,
-                          onMonthChanged: (m) => ref
-                              .read(collectorMonthProvider.notifier)
-                              .state = m,
-                          onYearChanged: (y) => ref
-                              .read(collectorYearProvider.notifier)
-                              .state = y,
-                        ),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(child: _IntroBlock()),
-                    SliverToBoxAdapter(
-                        child: SizedBox(height: AppSpacing.sectionGap)),
-                    const SliverToBoxAdapter(
-                        child: SectionHeader(title: 'المباني المخصصة')),
-                    const SliverToBoxAdapter(
-                        child: SizedBox(height: AppSpacing.sm)),
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final building = buildings[index];
-                          final stats = statsMap[building.id];
-                          return Padding(
-                            padding:
-                                const EdgeInsets.only(bottom: AppSpacing.sm),
-                            child: _BuildingCard(
-                              building: building,
-                              stats: stats,
-                              onTap: () {
-                                ref
-                                    .read(selectedBuildingIdProvider.notifier)
-                                    .state = building.id;
-                                ref.read(selectedFloorIdProvider.notifier).state = null;
-                                context.go('/collector/payments');
-                              },
+                  return ResponsiveLayout(
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        // ignore: unused_result
+                        ref.refresh(collectorBuildingsProvider);
+                        // ignore: unused_result
+                        ref.refresh(collectorDashboardProvider);
+                      },
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.sm,
+                              ),
+                              child: _DatePickerCard(
+                                month: month,
+                                year: year,
+                                onMonthChanged: (m) => ref
+                                    .read(collectorMonthProvider.notifier)
+                                    .state = m,
+                                onYearChanged: (y) => ref
+                                    .read(collectorYearProvider.notifier)
+                                    .state = y,
+                              ),
                             ),
-                          );
-                        },
-                        childCount: buildings.length,
+                          ),
+                          const SliverToBoxAdapter(child: _IntroBlock()),
+                          SliverToBoxAdapter(
+                              child:
+                                  SizedBox(height: AppSpacing.sectionGap)),
+                          const SliverToBoxAdapter(
+                              child: SectionHeader(title: 'المباني المخصصة')),
+                          const SliverToBoxAdapter(
+                              child: SizedBox(height: AppSpacing.sm)),
+                          SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final building = buildings[index];
+                                final stats = statsMap[building.id];
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.sm),
+                                  child: _BuildingCard(
+                                    building: building,
+                                    stats: stats,
+                                    onTap: () {
+                                      ref
+                                          .read(selectedBuildingIdProvider
+                                              .notifier)
+                                          .state = building.id;
+                                      ref
+                                          .read(selectedFloorIdProvider
+                                              .notifier)
+                                          .state = null;
+                                      context.go('/collector/payments');
+                                    },
+                                  ),
+                                );
+                              },
+                              childCount: buildings.length,
+                            ),
+                          ),
+                          const SliverToBoxAdapter(
+                              child: SizedBox(height: AppSpacing.lg)),
+                        ],
                       ),
                     ),
-                    const SliverToBoxAdapter(
-                        child: SizedBox(height: AppSpacing.lg)),
-                  ],
-                ),
-              ),
-            );
+                  );
                 },
                 loading: () => CustomScrollView(
                   slivers: skeletonFirstScreenSlivers(context),

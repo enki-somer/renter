@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 
 import 'package:almalakya_mobile/core/network/api_client.dart';
 import 'package:almalakya_mobile/core/auth/auth_provider.dart';
@@ -43,8 +44,32 @@ import 'package:almalakya_mobile/features/collector/presentation/screens/collect
 import 'package:almalakya_mobile/features/collector/presentation/screens/collector_advances_screen.dart';
 import 'package:almalakya_mobile/features/collector/presentation/providers/collector_providers.dart';
 import 'package:almalakya_mobile/features/common/presentation/screens/notifications_screen.dart';
+import 'package:almalakya_mobile/features/common/presentation/screens/legal_document_screen.dart';
+import 'package:almalakya_mobile/core/content/legal_malakya.dart';
 import 'package:almalakya_mobile/features/common/presentation/providers/notification_provider.dart';
 import 'package:almalakya_mobile/router_holder.dart' as router_holder;
+
+/// go_router keeps [GoRouterState.uri] on the shell route when using [GoRouter.push];
+/// imperative matches (e.g. /legal/terms on top of /login) are not reflected in [uri.path].
+bool _pathIsUnderLegal(String path) {
+  if (path.isEmpty) return false;
+  final normalized = path.startsWith('/') ? path : '/$path';
+  return normalized.startsWith('/legal/');
+}
+
+bool _legalImperativeOnStack(BuildContext context) {
+  try {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return false;
+    final cfg = router.routerDelegate.currentConfiguration;
+    for (final m in cfg.matches) {
+      if (m is ImperativeRouteMatch) {
+        if (_pathIsUnderLegal(m.matches.uri.path)) return true;
+      }
+    }
+  } catch (_) {}
+  return false;
+}
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -61,10 +86,16 @@ void main() async {
     await FCMService().initialize();
   } catch (e) {
     if (kDebugMode) {
-      print('FCM init warning: $e');
+      debugPrint('FCM init warning: $e');
     }
   }
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
 
   runApp(
     const ProviderScope(
@@ -150,6 +181,8 @@ class _AlmalakyaAppState extends ConsumerState<AlmalakyaApp> {
         final loc = state.matchedLocation;
         final isOnboarding = loc == '/onboarding';
         final isLoggingIn = loc == '/login';
+        final hasLegalImperative = _legalImperativeOnStack(context);
+        final isLegalRoute = _pathIsUnderLegal(loc) || hasLegalImperative;
         final userRole = authState.user?.role;
 
         final onboardingDone = await OnboardingStorage.isOnboardingCompleted();
@@ -163,11 +196,11 @@ class _AlmalakyaAppState extends ConsumerState<AlmalakyaApp> {
 
         if (isLoading) return null;
 
-        if (!isLoggedIn && !isLoggingIn && !isOnboarding) {
+        if (!isLoggedIn && !isLoggingIn && !isOnboarding && !isLegalRoute) {
           return '/login';
         }
 
-        if (isLoggedIn && isLoggingIn) {
+        if (isLoggedIn && isLoggingIn && !hasLegalImperative) {
           if (userRole == 'owner') return '/owner';
           if (userRole == 'tenant') return '/tenant';
           if (userRole == 'collector') return '/collector/home';
@@ -213,6 +246,20 @@ class _AlmalakyaAppState extends ConsumerState<AlmalakyaApp> {
           builder: (context, state) => Theme(
             data: AppTheme.lightTheme,
             child: const LoginScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/legal/privacy',
+          builder: (context, state) => Theme(
+            data: AppTheme.lightTheme,
+            child: const LegalDocumentScreen(kind: LegalDocKind.privacy),
+          ),
+        ),
+        GoRoute(
+          path: '/legal/terms',
+          builder: (context, state) => Theme(
+            data: AppTheme.lightTheme,
+            child: const LegalDocumentScreen(kind: LegalDocKind.terms),
           ),
         ),
         ShellRoute(

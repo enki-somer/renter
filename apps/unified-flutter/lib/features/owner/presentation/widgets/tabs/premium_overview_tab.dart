@@ -161,7 +161,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
                 Padding(
                   padding: const EdgeInsets.all(_DC.lg),
                   child: Text(
-                    'تعذر تحميل لوحة المالك',
+                    'تعذر تحميل لوحة البنايات',
                     textAlign: TextAlign.center,
                     style: _cairo(
                         size: 16, weight: FontWeight.w600, color: _DC.error),
@@ -195,7 +195,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'لوحة المالك',
+                  ' الرئيسية',
                   textAlign: TextAlign.center,
                   style: _cairo(
                       size: 22,
@@ -294,7 +294,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
                   const SizedBox(height: _DC.sm),
                 ],
                 Text(
-                  'الرصيد النهائي',
+                  '  الرصيد الصافي',
                   style: _cairo(
                     size: 17,
                     weight: FontWeight.w600,
@@ -442,7 +442,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
                 child: _StatCard(
                   icon: Icons.payments_rounded,
                   iconColor: _DC.success,
-                  label: 'إيرادات حصتك',
+                  label: 'الإيرادات',
                   value: formatIqdValue(col),
                   unit: 'IQD',
                 ),
@@ -452,7 +452,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
                 child: _StatCard(
                   icon: Icons.output_rounded,
                   iconColor: _DC.error,
-                  label: 'المصاريف على حصتك',
+                  label: 'المصاريف',
                   value: formatIqdValue(exp),
                   unit: 'IQD',
                 ),
@@ -466,7 +466,7 @@ class _PremiumOverviewTabState extends ConsumerState<PremiumOverviewTab> {
               child: _StatCard(
                 icon: Icons.undo_rounded,
                 iconColor: _DC.accent,
-                label: 'استرداد فسخ عقد (حصتك)',
+                label: 'استرداد فسخ عقد',
                 value: formatIqdValue(cancelRef),
                 unit: 'IQD',
                 subtitle: refundSubtitle,

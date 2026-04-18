@@ -52,6 +52,13 @@ class WarmRipplePalette {
     color2: Color(0xFF3D0A1A), // very dark maroon
   );
 
+  /// Portfolio buildings tab — cool sea-glass → teal → midnight navy (visually distinct from [maroonBeige] on expense tracking).
+  static const WarmRipplePalette portfolioSeaGlass = WarmRipplePalette._colors(
+    color0: Color(0xFFB8E8F2),
+    color1: Color(0xFF2A8FAB),
+    color2: Color(0xFF0B2A3D),
+  );
+
   // ── Internal fields ─────────────────────────────────────────────────────────
   final Color color0;
   final Color color1;

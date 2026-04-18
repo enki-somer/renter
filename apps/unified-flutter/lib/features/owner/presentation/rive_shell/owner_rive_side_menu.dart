@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:rive/rive.dart';
+import 'package:rive/rive.dart' hide Image;
 
 import 'owner_menu_item.dart';
 import 'owner_menu_row.dart';
@@ -46,8 +46,7 @@ class _OwnerRiveSideMenuState extends State<OwnerRiveSideMenu> {
       _theme[0].riveIcon.stateMachine,
     );
     artboard.addController(controller!);
-    _theme[0].riveIcon.status =
-        controller.findInput<bool>('active') as SMIBool;
+    _theme[0].riveIcon.status = controller.findInput<bool>('active') as SMIBool;
   }
 
   void _onThemeToggle(bool value) {
@@ -169,7 +168,8 @@ class _OwnerRiveSideMenuState extends State<OwnerRiveSideMenu> {
                           _onMenu(menu, OwnerSideMenuAction.insurances);
                           break;
                         case 3:
-                          _onMenu(menu, OwnerSideMenuAction.leaseRefundDeduction);
+                          _onMenu(
+                              menu, OwnerSideMenuAction.leaseRefundDeduction);
                           break;
                       }
                     },
@@ -220,20 +220,50 @@ class _OwnerRiveSideMenuState extends State<OwnerRiveSideMenu> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: widget.onLogout,
-                icon: const Icon(Icons.logout, color: Colors.white70),
-                label: const Text(
-                  'تسجيل الخروج',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.w600,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/images/logo/LOGO.png',
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'شعار التطبيق',
+                    ),
                   ),
                 ),
-              ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'جميع الحقوق محفوظة © 2026 الملكية',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: widget.onLogout,
+                    icon: const Icon(Icons.logout, color: Colors.white70),
+                    label: const Text(
+                      'تسجيل الخروج',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

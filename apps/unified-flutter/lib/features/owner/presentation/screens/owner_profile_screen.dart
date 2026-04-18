@@ -273,6 +273,31 @@ class _OwnerProfileScreenState extends ConsumerState<OwnerProfileScreen> {
                         style: OwnerTextStyles.labelSmall(color: t.onSurface),
                         textAlign: TextAlign.center,
                       ),
+                      const SizedBox(height: OwnerSpacing.sm),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: OwnerSpacing.xs,
+                        children: [
+                          TextButton(
+                            onPressed: () => context.push('/legal/privacy'),
+                            child: Text(
+                              'سياسة الخصوصية',
+                              style: OwnerTextStyles.labelSmall(
+                                color: t.primary,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/legal/terms'),
+                            child: Text(
+                              'شروط الاستخدام',
+                              style: OwnerTextStyles.labelSmall(
+                                color: t.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

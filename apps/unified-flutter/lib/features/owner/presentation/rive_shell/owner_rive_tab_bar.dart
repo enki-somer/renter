@@ -134,14 +134,20 @@ class _OwnerRiveTabBarState extends State<OwnerRiveTabBar> {
                         SizedBox(
                           height: 36,
                           width: 36,
-                          child: RiveAnimation.asset(
-                            icon.rivAssetPath ?? OwnerRiveAssets.iconsRiv,
-                            artboard: icon.artboard,
-                            stateMachines: const [],
-                            onInit: (Artboard artboard) {
-                              _onRiveIconInit(artboard, index);
-                            },
-                          ),
+                          child: icon.fallbackIcon != null
+                              ? Icon(
+                                  icon.fallbackIcon!,
+                                  color: Colors.white,
+                                  size: 24,
+                                )
+                              : RiveAnimation.asset(
+                                  icon.rivAssetPath ?? OwnerRiveAssets.iconsRiv,
+                                  artboard: icon.artboard,
+                                  stateMachines: const [],
+                                  onInit: (Artboard artboard) {
+                                    _onRiveIconInit(artboard, index);
+                                  },
+                                ),
                         ),
                       ],
                     ),

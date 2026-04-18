@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../network/api_client.dart';
 import '../network/endpoints.dart';
 
@@ -98,7 +99,7 @@ class NotificationService {
       }
       return [];
     } catch (e) {
-      print('Error fetching notifications: $e');
+      if (kDebugMode) debugPrint('Error fetching notifications: $e');
       return [];
     }
   }
@@ -113,7 +114,7 @@ class NotificationService {
       }
       return 0;
     } catch (e) {
-      print('Error fetching unread count: $e');
+      if (kDebugMode) debugPrint('Error fetching unread count: $e');
       return 0;
     }
   }
@@ -127,7 +128,7 @@ class NotificationService {
       );
       return true;
     } catch (e) {
-      print('Error marking notification as read: $e');
+      if (kDebugMode) debugPrint('Error marking notification as read: $e');
       return false;
     }
   }
@@ -141,7 +142,7 @@ class NotificationService {
       );
       return true;
     } catch (e) {
-      print('Error marking all notifications as read: $e');
+      if (kDebugMode) debugPrint('Error marking all notifications as read: $e');
       return false;
     }
   }

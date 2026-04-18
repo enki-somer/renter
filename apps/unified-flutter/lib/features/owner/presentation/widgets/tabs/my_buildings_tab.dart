@@ -24,7 +24,6 @@ class _DC {
   static const error = Color(0xFFEF4444);
   static const success = Color(0xFF10B981);
   static const divider = Color(0xFFE2E8F0);
-  static const tealAccent = Color(0xFF059669);
 
   static const sm = 8.0;
   static const md = 16.0;
@@ -61,6 +60,24 @@ TextStyle _tajawal({
       height: height,
     );
 
+String _portfolioMonthNameAr(int m) {
+  const names = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ];
+  return names[m - 1];
+}
+
 /// Portfolio / buildings share screen — layout matches [PremiumOverviewTab].
 class MyBuildingsTab extends ConsumerStatefulWidget {
   const MyBuildingsTab({super.key});
@@ -73,7 +90,9 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
   final ScrollController _scroll = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
-  static final _dashboardKey = DashboardParams();
+  /// `null` = full calendar year for [_periodYear].
+  int? _periodMonth;
+  int _periodYear = DateTime.now().year;
 
   @override
   void dispose() {
@@ -84,7 +103,8 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final dashboardAsync = ref.watch(ownerDashboardProvider(_dashboardKey));
+    final params = DashboardParams(month: _periodMonth, year: _periodYear);
+    final dashboardAsync = ref.watch(ownerDashboardProvider(params));
     final unreadCountAsync = ref.watch(unreadCountProvider);
     final unreadCount = unreadCountAsync.valueOrNull ?? 0;
 
@@ -101,8 +121,8 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
             return RefreshIndicator(
               color: _DC.primary,
               onRefresh: () async {
-                ref.invalidate(ownerDashboardProvider(_dashboardKey));
-                await ref.read(ownerDashboardProvider(_dashboardKey).future);
+                ref.invalidate(ownerDashboardProvider(params));
+                await ref.read(ownerDashboardProvider(params).future);
               },
               child: CustomScrollView(
                 controller: _scroll,
@@ -112,8 +132,10 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
                     child: _buildTopBar(context, unreadCount),
                   ),
                   SliverToBoxAdapter(child: _buildSearchField()),
+                  SliverToBoxAdapter(child: _buildPeriodRow()),
                   SliverToBoxAdapter(
-                    child: _buildHeroCard(dashboard.financialSummary, dashboard.buildings),
+                    child: _buildHeroCard(
+                        dashboard.financialSummary, dashboard.buildings),
                   ),
                   SliverToBoxAdapter(
                     child: _buildBuildingSectionHeader(buildings.length),
@@ -154,7 +176,8 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
               padding: const EdgeInsets.all(_DC.lg),
               child: Text(
                 'تعذر تحميل البيانات',
-                style: _cairo(size: 16, weight: FontWeight.w600, color: _DC.error),
+                style:
+                    _cairo(size: 16, weight: FontWeight.w600, color: _DC.error),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -186,17 +209,21 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(_DC.lg, _DC.md, _DC.lg, _DC.md),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(width: 44),
-          Text(
-            'محفظة الحصص العقارية',
-            style: _cairo(
-              size: 22,
-              weight: FontWeight.w700,
-              color: _DC.primaryText,
-              height: 1.3,
+          Expanded(
+            child: Text(
+              'المباني ',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _cairo(
+                size: 22,
+                weight: FontWeight.w700,
+                color: _DC.primaryText,
+                height: 1.3,
+              ),
             ),
           ),
           _BorderedIconButton(
@@ -213,6 +240,271 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPeriodRow() {
+    final label = _periodMonth == null
+        ? 'سنة $_periodYear'
+        : '${_portfolioMonthNameAr(_periodMonth!)} $_periodYear';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_DC.lg, 0, _DC.lg, _DC.md),
+      child: Material(
+        color: _DC.surface,
+        borderRadius: BorderRadius.circular(_DC.rMd),
+        elevation: 0,
+        child: InkWell(
+          onTap: () => _showPortfolioPeriodSheet(context),
+          borderRadius: BorderRadius.circular(_DC.rMd),
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: _DC.md, vertical: 10),
+            child: Row(
+              children: [
+                Icon(Icons.filter_alt_outlined, size: 20, color: _DC.primary),
+                const SizedBox(width: _DC.sm),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: _cairo(
+                      size: 14,
+                      weight: FontWeight.w600,
+                      color: _DC.primaryText,
+                    ),
+                  ),
+                ),
+                Icon(Icons.calendar_month_rounded,
+                    size: 20, color: _DC.secondText),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPortfolioPeriodSheet(BuildContext context) {
+    final now = DateTime.now();
+    var tempMonth = _periodMonth;
+    var tempYear = _periodYear;
+    final minYear = now.year - 10;
+    final maxYear = now.year + 1;
+    final years = List.generate(maxYear - minYear + 1, (i) => minYear + i);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _DC.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(_DC.rLg)),
+      ),
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(
+            builder: (context, setModalState) {
+              final canReset = tempMonth != null || tempYear != now.year;
+
+              return SafeArea(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    left: _DC.lg,
+                    right: _DC.lg,
+                    top: _DC.md,
+                    bottom: MediaQuery.paddingOf(ctx).bottom + _DC.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _DC.divider,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: _DC.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'الفترة',
+                              style: _cairo(
+                                size: 18,
+                                weight: FontWeight.w700,
+                                color: _DC.primaryText,
+                              ),
+                              textAlign: TextAlign.right,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: canReset
+                                ? () {
+                                    setModalState(() {
+                                      tempMonth = null;
+                                      tempYear = now.year;
+                                    });
+                                    setState(() {
+                                      _periodMonth = null;
+                                      _periodYear = now.year;
+                                    });
+                                    Navigator.pop(ctx);
+                                  }
+                                : null,
+                            child: Text(
+                              'إعادة تعيين',
+                              style: _cairo(
+                                size: 14,
+                                weight: FontWeight.w600,
+                                color: canReset
+                                    ? _DC.primary
+                                    : _DC.secondText.withOpacity(0.45),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: _DC.sm),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: DropdownButton<int>(
+                          value: tempYear,
+                          underline: const SizedBox.shrink(),
+                          items: years
+                              .map(
+                                (y) => DropdownMenuItem(
+                                  value: y,
+                                  child: Text(
+                                    '$y',
+                                    style: _cairo(
+                                      size: 15,
+                                      weight: FontWeight.w600,
+                                      color: _DC.primaryText,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (y) {
+                            if (y == null) return;
+                            setModalState(() => tempYear = y);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: _DC.sm),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'السنة كاملة',
+                          style: _cairo(
+                            size: 15,
+                            weight: FontWeight.w600,
+                            color: _DC.primaryText,
+                          ),
+                        ),
+                        trailing: tempMonth == null
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: _DC.primary,
+                                size: 22,
+                              )
+                            : null,
+                        onTap: () {
+                          setModalState(() => tempMonth = null);
+                          setState(() {
+                            _periodMonth = null;
+                            _periodYear = tempYear;
+                          });
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                      const Divider(height: 24),
+                      Text(
+                        'شهر محدد',
+                        style: _tajawal(
+                          size: 12,
+                          weight: FontWeight.w600,
+                          color: _DC.secondText,
+                        ),
+                      ),
+                      const SizedBox(height: _DC.sm),
+                      GridView.count(
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: _DC.sm,
+                        crossAxisSpacing: _DC.sm,
+                        childAspectRatio: 2.4,
+                        children: List.generate(12, (i) {
+                          final m = i + 1;
+                          final selected = tempMonth == m;
+                          return FilterChip(
+                            label: Text(
+                              _portfolioMonthNameAr(m),
+                              style: _tajawal(
+                                size: 11,
+                                weight: FontWeight.w600,
+                                color:
+                                    selected ? Colors.white : _DC.primaryText,
+                              ),
+                            ),
+                            selected: selected,
+                            onSelected: (_) {
+                              setModalState(() => tempMonth = m);
+                              setState(() {
+                                _periodMonth = m;
+                                _periodYear = tempYear;
+                              });
+                              Navigator.pop(ctx);
+                            },
+                            selectedColor: _DC.primary,
+                            checkmarkColor: Colors.white,
+                            backgroundColor: _DC.background,
+                            side: BorderSide(color: _DC.divider),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: _DC.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _DC.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(_DC.rMd),
+                            ),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _periodMonth = tempMonth;
+                              _periodYear = tempYear;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          child: Text(
+                            'تم',
+                            style: _cairo(
+                              size: 15,
+                              weight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -250,7 +542,8 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
     );
   }
 
-  Widget _buildHeroCard(OwnerFinancialSummary summary, List<OwnerBuilding> allBuildings) {
+  Widget _buildHeroCard(
+      OwnerFinancialSummary summary, List<OwnerBuilding> allBuildings) {
     // TODO: bind all values from summary + buildings when API is final
     final totalArea = summary.totalAreaOwned;
     final n = allBuildings.length;
@@ -277,24 +570,38 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
       padding: const EdgeInsets.symmetric(horizontal: _DC.lg),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(_DC.rLg),
+          borderRadius: BorderRadius.circular(_DC.rLg + 2),
+          border: Border.all(
+            color: const Color(0xFF7DD3FC).withValues(alpha: 0.55),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
-              color: _DC.tealAccent.withOpacity(0.15),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF0B2A3D).withValues(alpha: 0.22),
+              blurRadius: 26,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
         child: WarmRippleCard(
-          height: 200,
-          borderRadius: BorderRadius.circular(_DC.rLg),
-          palette: WarmRipplePalette.emeraldTeal,
+          height: 224,
+          borderRadius: BorderRadius.circular(_DC.rLg + 2),
+          palette: WarmRipplePalette.portfolioSeaGlass,
           child: Padding(
             padding: const EdgeInsets.all(_DC.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.center,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: _DC.md,
+                      vertical: 5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -331,7 +638,7 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
                   children: [
                     Expanded(
                       child: _FrostChip(
-                        label: 'إيرادات حصتك',
+                        label: 'الإيرادات',
                         value: rentStr,
                         valueColor: Colors.white,
                       ),
@@ -339,7 +646,7 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
                     const SizedBox(width: _DC.sm),
                     Expanded(
                       child: _FrostChip(
-                        label: 'المصاريف على حصتك',
+                        label: 'المصاريف',
                         value: expStr,
                         valueColor: const Color(0xFFFF8A80),
                       ),
@@ -369,7 +676,8 @@ class _MyBuildingsTabState extends ConsumerState<MyBuildingsTab> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           'عقاراتي ($count عقار)',
-          style: _cairo(size: 17, weight: FontWeight.w600, color: _DC.primaryText),
+          style:
+              _cairo(size: 17, weight: FontWeight.w600, color: _DC.primaryText),
         ),
       ),
     );
@@ -429,7 +737,8 @@ class _BorderedIconButton extends StatelessWidget {
                 ),
                 child: Text(
                   '$badgeCount',
-                  style: _tajawal(size: 9, weight: FontWeight.w700, color: Colors.white),
+                  style: _tajawal(
+                      size: 9, weight: FontWeight.w700, color: Colors.white),
                 ),
               ),
             ),
@@ -526,12 +835,23 @@ class _FrostChip extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            style: _cairo(size: 11, weight: FontWeight.w700, color: valueColor, height: 1.2),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: Text(
+                value,
+                style: _cairo(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: valueColor,
+                    height: 1.2),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
           ),
         ],
       ),
@@ -562,11 +882,13 @@ class _BuildingShareCard extends StatelessWidget {
     // TODO: per-building expense from API; proportional estimate by owned area
     double expenseAlloc = 0;
     if (portfolioAreaOwned > 0) {
-      expenseAlloc = portfolioExpenseShare * (data.ownerAreaSqm / portfolioAreaOwned);
+      expenseAlloc =
+          portfolioExpenseShare * (data.ownerAreaSqm / portfolioAreaOwned);
     }
     final netEst = income - expenseAlloc;
 
-    final occ = data.totalUnits > 0 ? data.occupiedUnits / data.totalUnits : 0.0;
+    final occ =
+        data.totalUnits > 0 ? data.occupiedUnits / data.totalUnits : 0.0;
 
     const glassBorder = Color(0xFF94A3B8);
     const borderW = 0.5;
@@ -601,133 +923,141 @@ class _BuildingShareCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                    Text(
-                      b.nameAr,
-                      style: _cairo(size: 16, weight: FontWeight.w700, color: _DC.primaryText),
-                      textAlign: TextAlign.end,
-                    ),
-                    if (b.addressAr != null && b.addressAr!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: _DC.sm, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _DC.background,
-                          borderRadius: BorderRadius.circular(_DC.rSm),
-                        ),
-                        child: Text(
-                          b.addressAr!,
-                          style: _tajawal(size: 11, color: _DC.secondText),
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: _DC.sm),
-                    Text(
-                      'حصة: ${_fmtArea(data.ownerAreaSqm)}م² من ${_fmtArea(totalArea)}م² (${sharePct.toStringAsFixed(0)}%)',
-                      style: _tajawal(size: 12, weight: FontWeight.w600, color: _DC.primary),
-                      textAlign: TextAlign.end,
-                    ),
-                    const SizedBox(height: _DC.sm),
-                    Row(
-                      children: [
-                        Text(
-                          '${data.occupiedUnits}/${data.totalUnits} وحدة',
-                          style: _tajawal(size: 10, color: _DC.secondText),
-                        ),
-                        const Spacer(),
-                        Text(
-                          'الإشغال',
-                          style: _tajawal(size: 10, weight: FontWeight.w600, color: _DC.secondText),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    b.nameAr,
+                    style: _cairo(
+                        size: 16,
+                        weight: FontWeight.w700,
+                        color: _DC.primaryText),
+                    textAlign: TextAlign.end,
+                  ),
+                  if (b.addressAr != null && b.addressAr!.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: occ.clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: _DC.divider,
-                        color: const Color(0xFF14B8A6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: _DC.sm, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _DC.background,
+                        borderRadius: BorderRadius.circular(_DC.rSm),
                       ),
-                    ),
-                    const SizedBox(height: _DC.md),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MiniMetric(
-                            label: 'صافي تقديري',
-                            value: _money(netEst),
-                            accent: _DC.primary,
-                          ),
-                        ),
-                        const SizedBox(width: _DC.sm),
-                        Expanded(
-                          child: _MiniMetric(
-                            label: 'المصاريف على حصتك',
-                            value: _money(expenseAlloc),
-                            accent: _DC.error,
-                          ),
-                        ),
-                        const SizedBox(width: _DC.sm),
-                        Expanded(
-                          child: _MiniMetric(
-                            label: 'إيرادات حصتك',
-                            value: _money(income),
-                            accent: _DC.success,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: _DC.md),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BuildingPaymentsScreen(
-                                buildingId: b.id,
-                                buildingName: b.nameAr,
-                              ),
-                            ),
-                          );
-                        },
-                        icon: Icon(
-                          Icons.payments_outlined,
-                          size: 18,
-                          color: _DC.primary,
-                        ),
-                        label: Text(
-                          'مدفوعات المستأجرين',
-                          style: _cairo(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: _DC.primary,
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _DC.primary,
-                          side: BorderSide(
-                            color: _DC.primary.withOpacity(0.45),
-                            width: 1,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: _DC.md,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(_DC.rSm),
-                          ),
-                        ),
+                      child: Text(
+                        b.addressAr!,
+                        style: _tajawal(size: 11, color: _DC.secondText),
+                        textAlign: TextAlign.end,
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: _DC.sm),
+                  Text(
+                    'حصة: ${_fmtArea(data.ownerAreaSqm)}م² من ${_fmtArea(totalArea)}م² (${sharePct.toStringAsFixed(0)}%)',
+                    style: _tajawal(
+                        size: 12, weight: FontWeight.w600, color: _DC.primary),
+                    textAlign: TextAlign.end,
+                  ),
+                  const SizedBox(height: _DC.sm),
+                  Row(
+                    children: [
+                      Text(
+                        '${data.occupiedUnits}/${data.totalUnits} وحدة',
+                        style: _tajawal(size: 10, color: _DC.secondText),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'الإشغال',
+                        style: _tajawal(
+                            size: 10,
+                            weight: FontWeight.w600,
+                            color: _DC.secondText),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: occ.clamp(0.0, 1.0),
+                      minHeight: 6,
+                      backgroundColor: _DC.divider,
+                      color: const Color(0xFF14B8A6),
+                    ),
+                  ),
+                  const SizedBox(height: _DC.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MiniMetric(
+                          label: 'صافي تقديري',
+                          value: _money(netEst),
+                          accent: _DC.primary,
+                        ),
+                      ),
+                      const SizedBox(width: _DC.sm),
+                      Expanded(
+                        child: _MiniMetric(
+                          label: 'المصاريف',
+                          value: _money(expenseAlloc),
+                          accent: _DC.error,
+                        ),
+                      ),
+                      const SizedBox(width: _DC.sm),
+                      Expanded(
+                        child: _MiniMetric(
+                          label: 'الإيرادات',
+                          value: _money(income),
+                          accent: _DC.success,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: _DC.md),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => BuildingPaymentsScreen(
+                              buildingId: b.id,
+                              buildingName: b.nameAr,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        Icons.payments_outlined,
+                        size: 18,
+                        color: _DC.primary,
+                      ),
+                      label: Text(
+                        'مدفوعات المستأجرين',
+                        style: _cairo(
+                          size: 13,
+                          weight: FontWeight.w600,
+                          color: _DC.primary,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _DC.primary,
+                        side: BorderSide(
+                          color: _DC.primary.withOpacity(0.45),
+                          width: 1,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _DC.md,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(_DC.rSm),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -762,16 +1092,25 @@ class _MiniMetric extends StatelessWidget {
         children: [
           Text(
             label,
-            style: _tajawal(size: 9, weight: FontWeight.w600, color: _DC.secondText),
+            style: _tajawal(
+                size: 9, weight: FontWeight.w600, color: _DC.secondText),
             textAlign: TextAlign.end,
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            style: _cairo(size: 11, weight: FontWeight.w700, color: _DC.primaryText),
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                value,
+                style: _cairo(
+                    size: 11, weight: FontWeight.w700, color: _DC.primaryText),
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
           ),
         ],
       ),

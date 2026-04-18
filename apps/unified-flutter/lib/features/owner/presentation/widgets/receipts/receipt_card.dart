@@ -59,9 +59,18 @@ class ReceiptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rentAmount = receipt.receiptData?.rentAmount ?? receipt.amount;
-    final servicesFee = receipt.receiptData?.servicesFee ?? 0.0;
-    final totalAmount = rentAmount + servicesFee;
+    final data = receipt.receiptData;
+    final rentAmount = data?.rentAmount ?? 0.0;
+    final servicesFee = data?.servicesFee ?? 0.0;
+    final computedBillTotal = rentAmount + servicesFee;
+    final expectedTotal = data?.totalAmount ?? computedBillTotal;
+    final collectedAmount = receipt.amount;
+    final remainingBalance =
+        (expectedTotal - collectedAmount).clamp(0.0, double.infinity);
+    final isPartialPayment = data?.paymentType != 'prorata' &&
+        data?.paymentType != 'insurance' &&
+        collectedAmount < expectedTotal &&
+        expectedTotal > 0;
     final percentage = _calculatePercentage();
 
     return Padding(
@@ -84,117 +93,103 @@ class ReceiptCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(OwnerTabDesign.md),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              _formatCurrency(totalAmount),
-                              style: ownerTabCairo(
-                                size: 18,
-                                weight: FontWeight.w700,
-                                color: accentColor,
-                              ),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _formatCurrency(collectedAmount),
+                                  style: ownerTabCairo(
+                                    size: 18,
+                                    weight: FontWeight.w700,
+                                    color: accentColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'د.ع',
+                                  style: ownerTabCairo(
+                                    size: 12,
+                                    weight: FontWeight.w600,
+                                    color: accentColor,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'د.ع',
-                              style: ownerTabCairo(
-                                size: 12,
-                                weight: FontWeight.w600,
-                                color: accentColor,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                        if (receipt.isWaiver == true) ...[
-                          const SizedBox(height: OwnerTabDesign.xs),
-                          Text(
-                            'إعفاء — لا تحصيل لحصتك',
-                            style: ownerTabTajawal(
-                              size: 11,
-                              color: OwnerTabDesign.secondText,
-                            ),
+                      ],
+                    ),
+                    if (receipt.isWaiver == true) ...[
+                      const SizedBox(height: OwnerTabDesign.xs),
+                      Text(
+                        'إعفاء — لا تحصيل لحصتك',
+                        style: ownerTabTajawal(
+                          size: 11,
+                          color: OwnerTabDesign.secondText,
+                        ),
+                      ),
+                    ] else if (receipt.isDocumentationOnly == true) ...[
+                      const SizedBox(height: OwnerTabDesign.xs),
+                      Text(
+                        'توثيق إيصال (مرجعي)',
+                        style: ownerTabTajawal(
+                          size: 11,
+                          color: OwnerTabDesign.secondText,
+                        ),
+                      ),
+                    ] else ...[
+                      if (isPartialPayment) ...[
+                        const SizedBox(height: OwnerTabDesign.xs),
+                        Text(
+                          'دفع جزئي — المتبقي ${_formatCurrency(remainingBalance)} د.ع',
+                          style: ownerTabTajawal(
+                            size: 11,
+                            color: OwnerTabDesign.secondText,
                           ),
-                        ] else if (receipt.isDocumentationOnly == true) ...[
-                          const SizedBox(height: OwnerTabDesign.xs),
-                          Text(
-                            'توثيق إيصال (مرجعي)',
-                            style: ownerTabTajawal(
-                              size: 11,
-                              color: OwnerTabDesign.secondText,
-                            ),
-                          ),
-                        ] else if (receipt.ownerShare != null) ...[
-                          const SizedBox(height: OwnerTabDesign.xs),
-                          Row(
-                            children: [
-                              Text(
+                        ),
+                      ],
+                      if (receipt.ownerShare != null) ...[
+                        const SizedBox(height: OwnerTabDesign.xs),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
                                 'حصتي: ${_formatCurrency(receipt.ownerShare!)} د.ع',
                                 style: ownerTabTajawal(
                                   size: 11,
                                   color: OwnerTabDesign.secondText,
                                 ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              if (percentage != null) ...[
-                                const SizedBox(width: OwnerTabDesign.xs),
-                                Text(
-                                  '(${percentage.toStringAsFixed(1)}%)',
-                                  style: ownerTabTajawal(
-                                    size: 11,
-                                    color: OwnerTabDesign.secondText,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: OwnerTabDesign.sm,
-                        vertical: OwnerTabDesign.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(OwnerTabDesign.rMd),
-                        border: Border.all(color: accentColor.withOpacity(0.25)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 13,
-                            color: accentColor,
-                          ),
-                          const SizedBox(width: 4),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Text(
-                              'إيصال ${receipt.receiptNumber}',
-                              style: ownerTabTajawal(
-                                size: 11,
-                                weight: FontWeight.w600,
-                                color: accentColor,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                            if (percentage != null) ...[
+                              const SizedBox(width: OwnerTabDesign.xs),
+                              Text(
+                                '(${percentage.toStringAsFixed(1)}%)',
+                                style: ownerTabTajawal(
+                                  size: 11,
+                                  color: OwnerTabDesign.secondText,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
                   ],
                 ),
                 const SizedBox(height: OwnerTabDesign.sm),
@@ -209,7 +204,9 @@ class ReceiptCard extends StatelessWidget {
                     receipt.unitNumber != null ||
                     receipt.renterName != null ||
                     receipt.collectorNameAr != null ||
-                    receipt.collectorName != null) ...[
+                    receipt.collectorName != null ||
+                    rentAmount > 0 ||
+                    servicesFee > 0) ...[
                   const SizedBox(height: OwnerTabDesign.md),
                   Container(
                     width: double.infinity,

@@ -10,6 +10,7 @@ class OwnerRiveTabIcon {
     this.artboard = '',
     this.rivAssetPath,
     this.status,
+    this.fallbackIcon,
   });
 
   UniqueKey? id = UniqueKey();
@@ -21,12 +22,15 @@ class OwnerRiveTabIcon {
 
   SMIBool? status;
 
-  /// HOME→نظرة عامة, SEARCH→المباني, TIMER→الإيصالات, BELL→تقارير المالية, USER→الملف الشخصي
+  /// When set, render a Flutter [Icon] instead of a Rive animation.
+  IconData? fallbackIcon;
+
+  /// HOME→نظرة عامة, BUILDINGS→المباني, TIMER→الإيصالات, CHART→تقارير المالية, USER→الملف الشخصي
   static List<OwnerRiveTabIcon> bottomBarIcons = [
     OwnerRiveTabIcon(
-      stateMachine: 'State Machine 1',
-      artboard: 'DASHBOARD 3',
-      rivAssetPath: OwnerRiveAssets.icons2Riv,
+      stateMachine: 'HOME_interactivity',
+      artboard: 'HOME',
+      fallbackIcon: Icons.dashboard_rounded,
     ),
     OwnerRiveTabIcon(
       stateMachine: 'HOME_interactivity',
@@ -40,6 +44,7 @@ class OwnerRiveTabIcon {
     OwnerRiveTabIcon(
       stateMachine: 'BELL_Interactivity',
       artboard: 'BELL',
+      fallbackIcon: Icons.bar_chart,
     ),
     OwnerRiveTabIcon(
       stateMachine: 'USER_Interactivity',

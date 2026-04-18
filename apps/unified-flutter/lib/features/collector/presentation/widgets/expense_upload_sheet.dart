@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:almalakya_mobile/core/design_system/design_system.dart';
 import 'package:almalakya_mobile/core/errors/api_exception.dart';
 import 'package:almalakya_mobile/core/utils/amount_formatter.dart';
+import 'package:almalakya_mobile/core/utils/permission_utils.dart';
 import 'package:almalakya_mobile/features/collector/presentation/providers/collector_providers.dart';
 import 'package:almalakya_mobile/features/common/data/models/building.dart';
 
@@ -123,6 +124,8 @@ class _ExpenseUploadSheetState extends ConsumerState<ExpenseUploadSheet> {
   }
 
   Future<void> _pickFromCamera() async {
+    final ok = await PermissionUtils.requestCameraPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final x = await ImagePicker().pickImage(source: ImageSource.camera);
     if (x != null && mounted) {
       final f = File(x.path);
@@ -140,6 +143,8 @@ class _ExpenseUploadSheetState extends ConsumerState<ExpenseUploadSheet> {
   }
 
   Future<void> _pickFromGallery() async {
+    final ok = await PermissionUtils.requestPhotosPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x != null && mounted) {
       final f = File(x.path);

@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:almalakya_mobile/core/design_system/design_system.dart';
 import 'package:almalakya_mobile/core/errors/api_exception.dart';
 import 'package:almalakya_mobile/core/network/api_client.dart';
 import 'package:almalakya_mobile/core/network/endpoints.dart';
 import 'package:almalakya_mobile/core/utils/amount_formatter.dart';
+import 'package:almalakya_mobile/core/utils/permission_utils.dart';
 import 'package:almalakya_mobile/features/collector/presentation/providers/collector_providers.dart';
 
 const int _maxFileSizeBytes = 35 * 1024 * 1024;
@@ -113,35 +113,7 @@ class _AdvanceCreateSheetState extends ConsumerState<AdvanceCreateSheet> {
     });
   }
 
-  Future<bool> _requestPermissions() async {
-    final camera = await Permission.camera.status;
-    final photos = await Permission.photos.status;
-    final storage = await Permission.storage.status;
-    if (!camera.isGranted) {
-      final r = await Permission.camera.request();
-      if (!r.isGranted && !r.isPermanentlyDenied) return false;
-    }
-    if (!photos.isGranted && !storage.isGranted) {
-      final pr = await Permission.photos.request();
-      if (!pr.isGranted) {
-        final sr = await Permission.storage.request();
-        if (!sr.isGranted && !sr.isPermanentlyDenied) return false;
-      }
-    }
-    return true;
-  }
-
-  void _showSourcePicker() async {
-    final hasPermission = await _requestPermissions();
-    if (!hasPermission && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content:
-                Text('يجب منح صلاحية الكاميرا والمعرض للمتابعة')),
-      );
-      return;
-    }
-    if (!mounted) return;
+  void _showSourcePicker() {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -194,6 +166,8 @@ class _AdvanceCreateSheetState extends ConsumerState<AdvanceCreateSheet> {
   }
 
   Future<void> _pickFromCamera() async {
+    final ok = await PermissionUtils.requestCameraPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final x = await ImagePicker().pickImage(source: ImageSource.camera);
     if (x != null && mounted) {
       final f = File(x.path);
@@ -211,6 +185,8 @@ class _AdvanceCreateSheetState extends ConsumerState<AdvanceCreateSheet> {
   }
 
   Future<void> _pickFromGallery() async {
+    final ok = await PermissionUtils.requestPhotosPermissionWithDialog(context);
+    if (!ok || !mounted) return;
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x != null && mounted) {
       final f = File(x.path);

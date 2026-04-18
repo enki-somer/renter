@@ -1,12 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'dart:io';
-import 'package:almalakya_mobile/core/tenant_design_system/app_spacing.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_radius.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_colors.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_shadows.dart';
-import 'package:almalakya_mobile/shared/widgets/glass_container.dart';
 
-/// Form container with glassmorphism styling using design system
 class LoginFormCard extends StatelessWidget {
   final Widget child;
 
@@ -17,16 +11,31 @@ class LoginFormCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isIOS = Platform.isIOS;
-    final theme = Theme.of(context);
-    final primaryColor = theme.primaryColor;
-
-    return GlassContainer(
-      padding: AppSpacing.cardPadding(isIOS),
-      borderRadius: AppRadius.cardRadiusLarge(isIOS),
-      blur: 20,
-      opacity: 0.15,
-      child: child,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 80, sigmaY: 80),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: const Color(0x330F172A), // primary_text / 20%
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF4F46E5).withOpacity(0.10),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }

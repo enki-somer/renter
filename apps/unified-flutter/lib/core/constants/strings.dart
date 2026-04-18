@@ -7,7 +7,7 @@ class LoginStrings {
 
   // Input labels
   static const String emailOrPhoneLabel = 'البريد الإلكتروني أو الهاتف';
-  static const String emailOrPhoneHint = 'أدخل بيانات الدخول';
+  static const String emailOrPhoneHint = 'البريد الالكتروني';
   static const String passwordLabel = 'كلمة المرور';
   static const String passwordHint = 'أدخل كلمة المرور';
 
@@ -36,4 +36,11 @@ class LoginStrings {
   static const String showPasswordLabel = 'إظهار كلمة المرور';
   static const String hidePasswordLabel = 'إخفاء كلمة المرور';
   static const String dismissErrorLabel = 'إغلاق رسالة الخطأ';
+
+  // Legal consent (login footer)
+  static const String legalConsentLead = 'بالمتابعة، تؤكد أنك اطلعت على ';
+  static const String privacyPolicyLink = 'سياسة الخصوصية';
+  static const String legalConsentAnd = ' و ';
+  static const String termsOfUseLink = 'شروط الاستخدام';
+  static const String legalConsentEnSub = 'Privacy Policy · Terms of Use';
 }

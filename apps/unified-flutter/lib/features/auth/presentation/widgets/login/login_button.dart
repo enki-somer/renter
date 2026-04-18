@@ -1,16 +1,10 @@
-import 'package:flutter/material.dart';
 import 'dart:io';
-import 'package:almalakya_mobile/core/tenant_design_system/app_spacing.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_radius.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_colors.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_typography.dart';
+import 'package:flutter/material.dart';
 import 'package:almalakya_mobile/core/tenant_design_system/app_animations.dart';
-import 'package:almalakya_mobile/core/tenant_design_system/app_shadows.dart';
 import 'package:almalakya_mobile/core/utils/haptic_utils.dart';
 import 'package:almalakya_mobile/core/constants/strings.dart';
 import 'package:almalakya_mobile/shared/animations/spring_animation.dart';
 
-/// Primary login button with loading state and platform-adaptive behavior
 class LoginButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
@@ -28,7 +22,6 @@ class LoginButton extends StatefulWidget {
 class _LoginButtonState extends State<LoginButton> {
   Future<void> _handleTap() async {
     if (widget.isLoading || widget.onPressed == null) return;
-
     await HapticUtils.buttonPress();
     widget.onPressed!();
   }
@@ -36,7 +29,6 @@ class _LoginButtonState extends State<LoginButton> {
   @override
   Widget build(BuildContext context) {
     final isIOS = Platform.isIOS;
-    final primaryColor = Theme.of(context).primaryColor;
     final isEnabled = !widget.isLoading && widget.onPressed != null;
 
     return SpringAnimation(
@@ -48,18 +40,19 @@ class _LoginButtonState extends State<LoginButton> {
         curve: AppAnimations.smoothOut,
         height: 56,
         decoration: BoxDecoration(
-          gradient: isEnabled
-              ? AppColors.primaryGradient(primaryColor)
-              : LinearGradient(
-                  colors: [
-                    AppColors.gray.withOpacity(0.3),
-                    AppColors.gray.withOpacity(0.2),
-                  ],
-                ),
-          borderRadius: AppRadius.buttonRadius(isIOS),
+          color: isEnabled
+              ? const Color(0xFF1E293B) // on_surface dark
+              : const Color(0xFF1E293B).withOpacity(0.45),
+          borderRadius: BorderRadius.circular(isIOS ? 20 : 24),
           boxShadow: isEnabled
-              ? AppShadows.colored(primaryColor, opacity: 0.3)
-              : AppShadows.none,
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF000000).withOpacity(0.30),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [],
         ),
         child: Material(
           color: Colors.transparent,
@@ -67,32 +60,30 @@ class _LoginButtonState extends State<LoginButton> {
             child: AnimatedSwitcher(
               duration: AppAnimations.fast,
               transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: child,
-                );
+                return FadeTransition(opacity: animation, child: child);
               },
               child: widget.isLoading
                   ? Row(
                       key: const ValueKey('loading'),
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        SizedBox(
+                        const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         ),
-                        AppSpacing.hSm,
+                        const SizedBox(width: 10),
                         Text(
                           LoginStrings.loggingIn,
-                          style: AppTypography.bodyStyle(
+                          style: const TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
                             color: Colors.white,
-                            weight: AppTypography.medium,
                           ),
                         ),
                       ],
@@ -103,16 +94,19 @@ class _LoginButtonState extends State<LoginButton> {
                       children: [
                         Text(
                           LoginStrings.loginButton,
-                          style: AppTypography.bodyStyle(
+                          style: const TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                             color: Colors.white,
-                            weight: AppTypography.semiBold,
+                            letterSpacing: 0.2,
                           ),
                         ),
-                        AppSpacing.hSm,
-                        Icon(
-                          Icons.arrow_back_rounded,
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.login_rounded,
                           size: 20,
-                          color: Colors.white,
+                          color: Color(0xFFE2E8F0), // divider colour
                         ),
                       ],
                     ),

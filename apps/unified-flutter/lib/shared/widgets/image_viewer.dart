@@ -1,13 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:almalakya_mobile/core/storage/secure_storage.dart';
 
 class ImageViewer extends StatelessWidget {
   final String imageUrl;
   final String? alt;
   final VoidCallback onClose;
-  final SecureStorage _storage = SecureStorage();
 
   ImageViewer({
     super.key,
@@ -66,8 +65,9 @@ class ImageViewer extends StatelessWidget {
           ),
         ),
             errorBuilder: (context, error, stackTrace) {
-              debugPrint('PhotoView error: $error');
-              debugPrint('Headers used: $headers');
+              if (kDebugMode) {
+                debugPrint('PhotoView error: $error');
+              }
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:almalakya_mobile/features/tenant/presentation/providers/tenant_p
 import 'package:almalakya_mobile/features/tenant/presentation/widgets/profile_image_picker.dart';
 import 'package:almalakya_mobile/features/tenant/presentation/widgets/edit_profile_sheet.dart';
 import 'package:almalakya_mobile/features/tenant/presentation/widgets/change_password_sheet.dart';
+import 'package:almalakya_mobile/core/constants/strings.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -84,15 +86,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             final unit = dashboard.unit;
             final building = dashboard.building;
 
-            // Debug: Check building data
-            if (building != null) {
-              debugPrint('Building ID: ${building.id}');
-              debugPrint('Building nameAr: "${building.nameAr}"');
-              debugPrint('Building name: "${building.name}"');
-              debugPrint('Building nameAr isEmpty: ${building.nameAr.isEmpty}');
-            } else {
-              debugPrint('Building is NULL');
-            }
 
             return Stack(
               children: [
@@ -178,6 +171,43 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 _showPasswordSheet = true;
                               });
                             },
+                          ),
+                        ),
+                      ),
+
+                      // Legal links
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpacing.screenPadding,
+                            0,
+                            AppSpacing.screenPadding,
+                            AppSpacing.sm,
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: AppSpacing.xs,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    context.push('/legal/privacy'),
+                                child: Text(
+                                  LoginStrings.privacyPolicyLink,
+                                  style: AppTypography.subheadlineStyle(
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => context.push('/legal/terms'),
+                                child: Text(
+                                  LoginStrings.termsOfUseLink,
+                                  style: AppTypography.subheadlineStyle(
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

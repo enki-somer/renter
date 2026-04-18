@@ -218,67 +218,79 @@ class _InsuranceDepositsTabState extends ConsumerState<InsuranceDepositsTab> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(OwnerTabDesign.rSm),
-            ),
-            child: const AppIconWidget(
-              AppIcon.insurances,
-              color: Colors.white,
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: OwnerTabDesign.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'إجمالي المودع (حسب التصفية)',
-                  style: ownerTabTajawal(
-                    size: 12,
-                    color: Colors.white.withOpacity(0.9),
-                  ),
-                ),
-                if (buildingHint != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    buildingHint,
-                    style: ownerTabTajawal(
-                      size: 11,
-                      color: Colors.white.withOpacity(0.75),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _formatCurrency(totalIqd),
-                style: ownerTabCairo(
-                  size: 18,
-                  weight: FontWeight.w800,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(OwnerTabDesign.rSm),
+                ),
+                child: const AppIconWidget(
+                  AppIcon.insurances,
                   color: Colors.white,
+                  size: 26,
                 ),
               ),
-              Text(
-                '$count إيداع',
-                style: ownerTabTajawal(
-                  size: 12,
-                  color: Colors.white.withOpacity(0.85),
+              const SizedBox(width: OwnerTabDesign.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'إجمالي المودع (حسب التصفية)',
+                      style: ownerTabTajawal(
+                        size: 12,
+                        color: Colors.white.withOpacity(0.9),
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (buildingHint != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        buildingHint,
+                        style: ownerTabTajawal(
+                          size: 11,
+                          color: Colors.white.withOpacity(0.75),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: OwnerTabDesign.sm),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              _formatCurrency(totalIqd),
+              style: ownerTabCairo(
+                size: 22,
+                weight: FontWeight.w800,
+                color: Colors.white,
+                height: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$count إيداع',
+            style: ownerTabTajawal(
+              size: 12,
+              color: Colors.white.withOpacity(0.85),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -365,6 +377,8 @@ class _InsuranceDepositsTabState extends ConsumerState<InsuranceDepositsTab> {
                             weight: FontWeight.w700,
                             color: OwnerTabDesign.primaryText,
                           ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -373,16 +387,24 @@ class _InsuranceDepositsTabState extends ConsumerState<InsuranceDepositsTab> {
                             size: 13,
                             color: OwnerTabDesign.secondText,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  Text(
-                    _formatCurrency(insuranceAmount),
-                    style: ownerTabCairo(
-                      size: 16,
-                      weight: FontWeight.w800,
-                      color: _accentInsurance,
+                  const SizedBox(width: OwnerTabDesign.sm),
+                  Flexible(
+                    child: Text(
+                      _formatCurrency(insuranceAmount),
+                      style: ownerTabCairo(
+                        size: 16,
+                        weight: FontWeight.w800,
+                        color: _accentInsurance,
+                      ),
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],

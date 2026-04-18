@@ -1,9 +1,11 @@
 import 'package:almalakya_mobile/core/utils/amount_formatter.dart';
+import 'package:almalakya_mobile/core/utils/image_url_utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/owner_building.dart';
 import '../../../domain/models/owner_receipt.dart';
@@ -19,19 +21,35 @@ import '../warm_ripple_card.dart';
 // Static data — Arabic months + expense categories
 // ─────────────────────────────────────────────────────────────────────────────
 const _kArabicMonths = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
 ];
 
 const _kCategories = [
-  'الكل', 'صيانة', 'نظافة', 'كهرباء', 'ماء', 'أمن', 'إدارة', 'أخرى',
+  'الكل',
+  'صيانة',
+  'نظافة',
+  'كهرباء',
+  'ماء',
+  'أمن',
+  'إدارة',
+  'أخرى',
 ];
 
 /// Infer expense category from description text until backend adds an
 /// explicit `expense_type` field.
 String _inferCategory(OwnerReceipt r) {
-  final text =
-      '${r.descriptionAr ?? ''} ${r.description ?? ''}'.toLowerCase();
+  final text = '${r.descriptionAr ?? ''} ${r.description ?? ''}'.toLowerCase();
   if (text.contains('صيانة') ||
       text.contains('maintenance') ||
       text.contains('repair')) return 'صيانة';
@@ -39,9 +57,8 @@ String _inferCategory(OwnerReceipt r) {
       text.contains('cleaning') ||
       text.contains('تنظيف')) return 'نظافة';
   if (text.contains('كهرباء') || text.contains('electricity')) return 'كهرباء';
-  if (text.contains('ماء') ||
-      text.contains('water') ||
-      text.contains('مياه')) return 'ماء';
+  if (text.contains('ماء') || text.contains('water') || text.contains('مياه'))
+    return 'ماء';
   if (text.contains('أمن') ||
       text.contains('حراسة') ||
       text.contains('security') ||
@@ -98,7 +115,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
       context: context,
       backgroundColor: OwnerTabDesign.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(OwnerTabDesign.rLg)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(OwnerTabDesign.rLg)),
       ),
       builder: (_) => Directionality(
         textDirection: TextDirection.rtl,
@@ -117,8 +135,7 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
   @override
   Widget build(BuildContext context) {
     // Buildings (unfiltered) — used only for the filter sheet
-    final dashboardAsync =
-        ref.watch(ownerDashboardProvider(DashboardParams()));
+    final dashboardAsync = ref.watch(ownerDashboardProvider(DashboardParams()));
 
     // Expense receipts — filtered by selected month + building
     final expensesAsync = ref.watch(
@@ -195,7 +212,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: OwnerTabDesign.xl),
                     child: Center(
-                      child: CircularProgressIndicator(color: OwnerTabDesign.accentExpense),
+                      child: CircularProgressIndicator(
+                          color: OwnerTabDesign.accentExpense),
                     ),
                   ),
                 )
@@ -206,7 +224,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                     child: Center(
                       child: Text(
                         'خطأ في تحميل المصروفات',
-                        style: ownerTabTajawal(size: 14, color: OwnerTabDesign.accentExpense),
+                        style: ownerTabTajawal(
+                            size: 14, color: OwnerTabDesign.accentExpense),
                       ),
                     ),
                   ),
@@ -226,12 +245,14 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                         const SizedBox(height: OwnerTabDesign.md),
                         Text(
                           'لا توجد مصروفات معتمدة',
-                          style: ownerTabCairo(size: 15, color: OwnerTabDesign.secondText),
+                          style: ownerTabCairo(
+                              size: 15, color: OwnerTabDesign.secondText),
                         ),
                         const SizedBox(height: OwnerTabDesign.sm),
                         Text(
                           'جرّب تغيير الشهر أو العقار',
-                          style: ownerTabTajawal(size: 12, color: OwnerTabDesign.secondText),
+                          style: ownerTabTajawal(
+                              size: 12, color: OwnerTabDesign.secondText),
                         ),
                       ],
                     ),
@@ -239,12 +260,11 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                 )
               else
                 SliverPadding(
-                  padding:
-                      const EdgeInsets.fromLTRB(OwnerTabDesign.md, 0, OwnerTabDesign.md, 120),
+                  padding: const EdgeInsets.fromLTRB(
+                      OwnerTabDesign.md, 0, OwnerTabDesign.md, 120),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
-                      (context, i) =>
-                          _buildExpenseCard(displayReceipts[i]),
+                      (context, i) => _buildExpenseCard(displayReceipts[i]),
                       childCount: displayReceipts.length,
                     ),
                   ),
@@ -260,7 +280,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
   Widget _buildTopBar(List<OwnerBuilding> buildings) {
     final hasFilter = _selectedBuildingId != null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(OwnerTabDesign.lg, OwnerTabDesign.md, OwnerTabDesign.lg, OwnerTabDesign.md),
+      padding: const EdgeInsets.fromLTRB(OwnerTabDesign.lg, OwnerTabDesign.md,
+          OwnerTabDesign.lg, OwnerTabDesign.md),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -269,7 +290,7 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
 
           // Page title
           Text(
-            'تتبع المصاريف على حصتك',
+            'تتبع المصاريف',
             style: ownerTabCairo(
               size: 20,
               weight: FontWeight.w700,
@@ -291,7 +312,9 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                     : OwnerTabDesign.surface,
                 borderRadius: BorderRadius.circular(OwnerTabDesign.rSm),
                 border: Border.all(
-                  color: hasFilter ? OwnerTabDesign.accentExpense : OwnerTabDesign.divider,
+                  color: hasFilter
+                      ? OwnerTabDesign.accentExpense
+                      : OwnerTabDesign.divider,
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -306,7 +329,9 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                 children: [
                   Icon(
                     Icons.tune_rounded,
-                    color: hasFilter ? OwnerTabDesign.accentExpense : OwnerTabDesign.secondText,
+                    color: hasFilter
+                        ? OwnerTabDesign.accentExpense
+                        : OwnerTabDesign.secondText,
                     size: 20,
                   ),
                   if (hasFilter)
@@ -365,7 +390,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                 // Context badge
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: OwnerTabDesign.md, vertical: OwnerTabDesign.xs),
+                      horizontal: OwnerTabDesign.md,
+                      vertical: OwnerTabDesign.xs),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(9999),
@@ -386,7 +412,7 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
 
                 // Label
                 Text(
-                  'إجمالي المصاريف على حصتك',
+                  'إجمالي المصاريف',
                   style: ownerTabCairo(
                     size: 14,
                     weight: FontWeight.w600,
@@ -403,7 +429,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                         height: 36,
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(OwnerTabDesign.rSm),
+                          borderRadius:
+                              BorderRadius.circular(OwnerTabDesign.rSm),
                         ),
                       )
                     : Text(
@@ -438,7 +465,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                       height: 28,
                       width: 1,
                       color: Colors.white.withOpacity(0.20),
-                      margin: const EdgeInsets.symmetric(horizontal: OwnerTabDesign.lg),
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: OwnerTabDesign.lg),
                     ),
                     OwnerHeroSubStat(
                       label: 'حصة المالك',
@@ -474,7 +502,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
   // ── 4. CATEGORY CHIPS ───────────────────────────────────────────────────────
   Widget _buildCategoryChips() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(OwnerTabDesign.lg, OwnerTabDesign.md, OwnerTabDesign.lg, OwnerTabDesign.md),
+      padding: const EdgeInsets.fromLTRB(OwnerTabDesign.lg, OwnerTabDesign.md,
+          OwnerTabDesign.lg, OwnerTabDesign.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -517,8 +546,9 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                         style: ownerTabTajawal(
                           size: 12,
                           weight: FontWeight.w600,
-                          color:
-                              selected ? OwnerTabDesign.accentExpense : OwnerTabDesign.primaryText,
+                          color: selected
+                              ? OwnerTabDesign.accentExpense
+                              : OwnerTabDesign.primaryText,
                         ),
                       ),
                     ),
@@ -594,12 +624,15 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                       // Category badge (right)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: OwnerTabDesign.sm, vertical: OwnerTabDesign.xs),
+                            horizontal: OwnerTabDesign.sm,
+                            vertical: OwnerTabDesign.xs),
                         decoration: BoxDecoration(
                           color: OwnerTabDesign.accentExpense.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(OwnerTabDesign.rMd),
-                          border:
-                              Border.all(color: OwnerTabDesign.accentExpense.withOpacity(0.25)),
+                          borderRadius:
+                              BorderRadius.circular(OwnerTabDesign.rMd),
+                          border: Border.all(
+                              color: OwnerTabDesign.accentExpense
+                                  .withOpacity(0.25)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -668,7 +701,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                             const SizedBox(width: 3),
                             Text('وثيقة',
                                 style: ownerTabTajawal(
-                                    size: 11, color: OwnerTabDesign.secondText)),
+                                    size: 11,
+                                    color: OwnerTabDesign.secondText)),
                           ],
                         )
                       else
@@ -680,8 +714,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                         children: [
                           if (receipt.sharePercentage != null)
                             Padding(
-                              padding:
-                                  const EdgeInsets.only(left: OwnerTabDesign.sm),
+                              padding: const EdgeInsets.only(
+                                  left: OwnerTabDesign.sm),
                               child: Text(
                                 '${receipt.sharePercentage!.toStringAsFixed(1)}%',
                                 style: ownerTabTajawal(
@@ -690,8 +724,8 @@ class _ExpenseTrackingTabState extends ConsumerState<ExpenseTrackingTab> {
                             ),
                           Text(
                             _formatDate(receipt.issuedDate),
-                            style:
-                                ownerTabTajawal(size: 11, color: OwnerTabDesign.secondText),
+                            style: ownerTabTajawal(
+                                size: 11, color: OwnerTabDesign.secondText),
                           ),
                           const SizedBox(width: 4),
                           const Icon(Icons.calendar_today_outlined,
@@ -734,14 +768,32 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
-  bool get _hasImage =>
-      widget.receipt.receiptFileUrl != null &&
-      widget.receipt.receiptFileUrl!.isNotEmpty;
+  String? get _resolvedDocUrl =>
+      ImageUrlUtils.getImageUrl(widget.receipt.receiptFileUrl);
+
+  bool get _hasAttachment => _resolvedDocUrl != null;
+
+  bool _isRasterImage(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('.jpg') ||
+        lower.contains('.jpeg') ||
+        lower.contains('.png') ||
+        lower.contains('.gif') ||
+        lower.contains('.webp') ||
+        !lower.contains('.pdf');
+  }
+
+  Future<void> _openInBrowser(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _hasImage ? 2 : 1, vsync: this);
+    _tabController = TabController(length: _hasAttachment ? 2 : 1, vsync: this);
   }
 
   @override
@@ -770,10 +822,11 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
           ),
           centerTitle: true,
           leading: IconButton(
-            icon: const Icon(Icons.close_rounded, color: OwnerTabDesign.primaryText),
+            icon: const Icon(Icons.close_rounded,
+                color: OwnerTabDesign.primaryText),
             onPressed: () => Navigator.of(context).pop(),
           ),
-          bottom: _hasImage
+          bottom: _hasAttachment
               ? TabBar(
                   controller: _tabController,
                   labelColor: OwnerTabDesign.accentExpense,
@@ -782,8 +835,7 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
                   indicatorWeight: 2,
                   labelStyle: GoogleFonts.tajawal(
                       fontSize: 13, fontWeight: FontWeight.w600),
-                  unselectedLabelStyle:
-                      GoogleFonts.tajawal(fontSize: 13),
+                  unselectedLabelStyle: GoogleFonts.tajawal(fontSize: 13),
                   tabs: const [
                     Tab(text: 'الإيصال المنسق'),
                     Tab(text: 'وثيقة المصروف'),
@@ -791,7 +843,7 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
                 )
               : null,
         ),
-        body: _hasImage
+        body: _hasAttachment
             ? TabBarView(
                 controller: _tabController,
                 children: [
@@ -812,8 +864,42 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
   }
 
   Widget _buildImageTab() {
-    final url = widget.receipt.receiptFileUrl!;
+    final url = _resolvedDocUrl!;
     final heroTag = 'expense_doc_${widget.receipt.id}';
+
+    if (!_isRasterImage(url)) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.picture_as_pdf,
+                size: 64, color: OwnerTabDesign.divider),
+            const SizedBox(height: OwnerTabDesign.md),
+            Text('ملف PDF',
+                style: ownerTabTajawal(
+                    size: 14, color: OwnerTabDesign.primaryText)),
+            const SizedBox(height: OwnerTabDesign.sm),
+            ElevatedButton.icon(
+              onPressed: () => _openInBrowser(url),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text('فتح PDF',
+                  style: ownerTabTajawal(
+                      size: 13,
+                      weight: FontWeight.w600,
+                      color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: OwnerTabDesign.accentExpense,
+                foregroundColor: Colors.white,
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(OwnerTabDesign.rMd)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Stack(
       fit: StackFit.expand,
@@ -829,7 +915,8 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
                 imageUrl: url,
                 fit: BoxFit.contain,
                 placeholder: (_, __) => const Center(
-                  child: CircularProgressIndicator(color: OwnerTabDesign.accentExpense),
+                  child: CircularProgressIndicator(
+                      color: OwnerTabDesign.accentExpense),
                 ),
                 errorWidget: (_, __, ___) => Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -839,7 +926,8 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
                     const SizedBox(height: OwnerTabDesign.md),
                     Text(
                       'تعذّر تحميل الوثيقة',
-                      style: ownerTabTajawal(size: 13, color: OwnerTabDesign.secondText),
+                      style: ownerTabTajawal(
+                          size: 13, color: OwnerTabDesign.secondText),
                     ),
                   ],
                 ),
@@ -874,7 +962,8 @@ class _ExpenseDetailPageState extends State<_ExpenseDetailPage>
                 foregroundColor: Colors.white,
                 elevation: 2,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: OwnerTabDesign.lg, vertical: OwnerTabDesign.sm + 2),
+                    horizontal: OwnerTabDesign.lg,
+                    vertical: OwnerTabDesign.sm + 2),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(OwnerTabDesign.rMd),
                 ),
@@ -926,8 +1015,7 @@ class _FullscreenImagePage extends StatelessWidget {
               const SizedBox(height: OwnerTabDesign.md),
               Text(
                 'تعذّر تحميل الصورة',
-                style: GoogleFonts.tajawal(
-                    fontSize: 14, color: Colors.white60),
+                style: GoogleFonts.tajawal(fontSize: 14, color: Colors.white60),
               ),
             ],
           ),
@@ -960,7 +1048,8 @@ class _InfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: ownerTabTajawal(size: 13, color: OwnerTabDesign.primaryText),
+              style:
+                  ownerTabTajawal(size: 13, color: OwnerTabDesign.primaryText),
               maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.rtl,

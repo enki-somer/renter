@@ -63,12 +63,18 @@ class OwnerMenuRow extends StatelessWidget {
                 height: 32,
                 child: Opacity(
                   opacity: 0.6,
-                  child: RiveAnimation.asset(
-                    menu.riveIcon.rivAssetPath ?? OwnerRiveAssets.iconsRiv,
-                    stateMachines: [menu.riveIcon.stateMachine],
-                    artboard: menu.riveIcon.artboard,
-                    onInit: _onMenuIconInit,
-                  ),
+                  child: menu.riveIcon.fallbackIcon != null
+                      ? Icon(
+                          menu.riveIcon.fallbackIcon!,
+                          color: Colors.white,
+                          size: 22,
+                        )
+                      : RiveAnimation.asset(
+                          menu.riveIcon.rivAssetPath ?? OwnerRiveAssets.iconsRiv,
+                          stateMachines: [menu.riveIcon.stateMachine],
+                          artboard: menu.riveIcon.artboard,
+                          onInit: _onMenuIconInit,
+                        ),
                 ),
               ),
               const SizedBox(width: 14),
