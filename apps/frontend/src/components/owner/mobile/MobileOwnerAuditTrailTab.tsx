@@ -10,7 +10,8 @@ import { ownerApi, advanceReceiptApi } from '@/lib/api';
 import { OwnerAdvanceReceipt } from '@/types';
 import LoanCreationReceipt from '@/components/advances/LoanCreationReceipt';
 import DeductionReceipt from '@/components/advances/DeductionReceipt';
-import { useAuth } from '@/hooks/useAuth';
+import { ownerPremium, statCardClass } from './ownerPremiumTheme';
+import { cn } from '@/lib/utils';
 
 interface AuditTrailItem {
   id: string;
@@ -25,7 +26,6 @@ interface AuditTrailItem {
   renter_name?: string;
   created_at: string;
   metadata?: any;
-  // Advance-specific fields
   transaction_type?: 'loan' | 'debt';
   remaining_balance?: number;
   settled_amount?: number;
@@ -40,6 +40,14 @@ interface MobileOwnerAuditTrailTabProps {
 
 type FilterType = 'all' | 'collection' | 'admin_collection' | 'expense_approved' | 'expense_rejected' | 'advances';
 
+const FILTER_CHIPS: { id: FilterType; label: string }[] = [
+  { id: 'all', label: 'الكل' },
+  { id: 'collection', label: 'المجموعات' },
+  { id: 'admin_collection', label: 'الإدارة' },
+  { id: 'expense_approved', label: 'المصروفات' },
+  { id: 'advances', label: 'السلف والديون' },
+];
+
 function formatDateTime(date: string): string {
   return new Date(date).toLocaleString('ar-EG', {
     year: 'numeric',
@@ -53,19 +61,19 @@ function formatDateTime(date: string): string {
 function getTypeIcon(type: AuditTrailItem['type']) {
   switch (type) {
     case 'collection':
-      return <DollarSign className="h-5 w-5 text-green-400" />;
+      return <DollarSign className="h-5 w-5 text-emerald-600" />;
     case 'admin_collection':
-      return <DollarSign className="h-5 w-5 text-blue-400" />;
+      return <DollarSign className="h-5 w-5 text-sky-600" />;
     case 'expense_approved':
-      return <CheckCircle className="h-5 w-5 text-red-400" />;
+      return <CheckCircle className="h-5 w-5 text-red-600" />;
     case 'expense_rejected':
-      return <XCircle className="h-5 w-5 text-gray-400" />;
+      return <XCircle className="h-5 w-5 text-slate-500" />;
     case 'advance_loan':
-      return <DollarSign className="h-5 w-5 text-purple-400" />;
+      return <DollarSign className="h-5 w-5 text-violet-600" />;
     case 'advance_debt':
-      return <DollarSign className="h-5 w-5 text-orange-400" />;
+      return <DollarSign className="h-5 w-5 text-amber-600" />;
     case 'advance_settled':
-      return <CheckCircle className="h-5 w-5 text-cyan-400" />;
+      return <CheckCircle className="h-5 w-5 text-cyan-700" />;
   }
 }
 
@@ -88,22 +96,42 @@ function getTypeLabel(type: AuditTrailItem['type']): string {
   }
 }
 
-function getTypeColor(type: AuditTrailItem['type']): string {
+/** Light-surface card accent (border-l + tint) for list rows */
+function getTypeListAccent(type: AuditTrailItem['type']): string {
   switch (type) {
     case 'collection':
-      return 'bg-green-500/20 border-green-500/30';
+      return 'border-l-emerald-500 bg-emerald-50/45';
     case 'admin_collection':
-      return 'bg-blue-500/20 border-blue-500/30';
+      return 'border-l-sky-500 bg-sky-50/45';
     case 'expense_approved':
-      return 'bg-red-500/20 border-red-500/30';
+      return 'border-l-red-500 bg-red-50/40';
     case 'expense_rejected':
-      return 'bg-gray-500/20 border-gray-500/30';
+      return 'border-l-slate-400 bg-slate-50/80';
     case 'advance_loan':
-      return 'bg-purple-500/20 border-purple-500/30';
+      return 'border-l-violet-500 bg-violet-50/45';
     case 'advance_debt':
-      return 'bg-orange-500/20 border-orange-500/30';
+      return 'border-l-amber-500 bg-amber-50/45';
     case 'advance_settled':
-      return 'bg-cyan-500/20 border-cyan-500/30';
+      return 'border-l-cyan-600 bg-cyan-50/45';
+  }
+}
+
+function iconWrapClass(type: AuditTrailItem['type']): string {
+  switch (type) {
+    case 'collection':
+      return 'bg-emerald-100';
+    case 'admin_collection':
+      return 'bg-sky-100';
+    case 'expense_approved':
+      return 'bg-red-100';
+    case 'expense_rejected':
+      return 'bg-slate-100';
+    case 'advance_loan':
+      return 'bg-violet-100';
+    case 'advance_debt':
+      return 'bg-amber-100';
+    case 'advance_settled':
+      return 'bg-cyan-100';
   }
 }
 
@@ -111,47 +139,37 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
   const [filter, setFilter] = useState<FilterType>('all');
   const [newItems, setNewItems] = useState<Set<string>>(new Set());
   const [selectedReceipt, setSelectedReceipt] = useState<OwnerAdvanceReceipt | null>(null);
-  const { user } = useAuth();
 
   const { data: auditTrail = [], isLoading } = useQuery<AuditTrailItem[]>({
-    queryKey: ['owner-audit-trail', month, year, selectedBuildingId],
+    queryKey: ['owner-audit-trail', month, year, selectedBuildingId ?? 'all'],
     queryFn: () => ownerApi.getAuditTrail(month, year, selectedBuildingId || undefined),
-    enabled: !!selectedBuildingId,
   });
 
-  // Mark new items for animation
   useEffect(() => {
     if (auditTrail.length > 0) {
-      const latestIds = new Set(auditTrail.slice(0, 3).map(item => item.id));
+      const latestIds = new Set(auditTrail.slice(0, 3).map((item) => item.id));
       setNewItems(latestIds);
-      // Remove animation class after animation completes
       setTimeout(() => setNewItems(new Set()), 1000);
     }
   }, [auditTrail]);
 
-  if (!selectedBuildingId) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 px-4">
-        <p className="text-lg text-gray-400 mb-2 font-medium">اختر مبنى لعرض سجل النشاط</p>
-      </div>
-    );
-  }
-
-  const filteredItems = filter === 'all' 
-    ? auditTrail 
-    : filter === 'advances'
-    ? auditTrail.filter(item => item.type === 'advance_loan' || item.type === 'advance_debt' || item.type === 'advance_settled')
-    : auditTrail.filter(item => item.type === filter);
+  const filteredItems =
+    filter === 'all'
+      ? auditTrail
+      : filter === 'advances'
+        ? auditTrail.filter(
+            (item) =>
+              item.type === 'advance_loan' || item.type === 'advance_debt' || item.type === 'advance_settled',
+          )
+        : auditTrail.filter((item) => item.type === filter);
 
   if (isLoading) {
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <Card key={i} className="bg-gray-800/60 border-gray-700/50 animate-pulse">
-            <CardContent className="p-4">
-              <div className="h-24"></div>
-            </CardContent>
-          </Card>
+          <div key={i} className={cn(statCardClass, 'animate-pulse')}>
+            <div className="h-24 rounded-xl bg-slate-100" />
+          </div>
         ))}
       </div>
     );
@@ -159,171 +177,132 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
 
   if (auditTrail.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4">
-        <DollarSign className="w-20 h-20 text-gray-600 mb-4" />
-        <p className="text-lg text-gray-400 mb-2 font-medium">لا توجد سجلات في هذا الشهر</p>
-        <p className="text-sm text-gray-500 text-center">
-          سيتم عرض الأنشطة هنا عند حدوثها
-        </p>
+      <div className="flex flex-col items-center justify-center px-4 py-16">
+        <DollarSign className="mb-4 h-20 w-20 text-slate-300" />
+        <p className="mb-2 text-lg font-medium text-slate-600">لا توجد سجلات في هذا الشهر</p>
+        <p className="text-center text-sm text-slate-500">سيتم عرض الأنشطة هنا عند حدوثها</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4 pb-4">
-      {/* Filter Buttons */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
-        <Button
-          variant={filter === 'all' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFilter('all')}
-          className={`whitespace-nowrap touch-target ${
-            filter === 'all'
-              ? 'bg-primary text-white'
-              : 'bg-gray-800 text-gray-300 border-gray-600'
-          }`}
-        >
-          الكل
-        </Button>
-        <Button
-          variant={filter === 'collection' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFilter('collection')}
-          className={`whitespace-nowrap touch-target ${
-            filter === 'collection'
-              ? 'bg-green-500 text-white'
-              : 'bg-gray-800 text-gray-300 border-gray-600'
-          }`}
-        >
-          المجموعات
-        </Button>
-        <Button
-          variant={filter === 'admin_collection' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFilter('admin_collection')}
-          className={`whitespace-nowrap touch-target ${
-            filter === 'admin_collection'
-              ? 'bg-blue-500 text-white'
-              : 'bg-gray-800 text-gray-300 border-gray-600'
-          }`}
-        >
-          الإدارة
-        </Button>
-        <Button
-          variant={filter === 'expense_approved' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFilter('expense_approved')}
-          className={`whitespace-nowrap touch-target ${
-            filter === 'expense_approved'
-              ? 'bg-red-500 text-white'
-              : 'bg-gray-800 text-gray-300 border-gray-600'
-          }`}
-        >
-          المصروفات
-        </Button>
-        <Button
-          variant={filter === 'advances' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setFilter('advances')}
-          className={`whitespace-nowrap touch-target ${
-            filter === 'advances'
-              ? 'bg-purple-500 text-white'
-              : 'bg-gray-800 text-gray-300 border-gray-600'
-          }`}
-        >
-          السلف والديون
-        </Button>
+        {FILTER_CHIPS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setFilter(id)}
+            className={cn(
+              ownerPremium.chipBase,
+              ownerPremium.ringFocus,
+              filter === id ? ownerPremium.chipSelected : ownerPremium.chipIdle,
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Activity List */}
       {filteredItems.length === 0 ? (
-        <div className="text-center py-12">
-          <Filter className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-          <p className="text-gray-400">لا توجد سجلات تطابق الفلتر المحدد</p>
+        <div className="py-12 text-center">
+          <Filter className="mx-auto mb-4 h-16 w-16 text-slate-300" />
+          <p className="text-slate-500">لا توجد سجلات تطابق الفلتر المحدد</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredItems.map((item, index) => {
+          {filteredItems.map((item) => {
             const isNew = newItems.has(item.id);
             return (
               <Card
                 key={item.id}
-                className={`bg-gray-800/60 border-2 ${getTypeColor(item.type)} transition-all ${
-                  isNew ? 'animate-pulse' : ''
-                }`}
-                style={{
-                  animationDelay: isNew ? '0ms' : undefined,
-                }}
+                className={cn(
+                  statCardClass,
+                  'border-l-4 transition-all',
+                  getTypeListAccent(item.type),
+                  isNew && 'animate-pulse',
+                )}
               >
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
-                    {/* Icon */}
-                    <div className="p-2 bg-gray-700/50 rounded-lg flex-shrink-0">
+                    <div
+                      className={cn(
+                        'flex shrink-0 rounded-lg p-2',
+                        iconWrapClass(item.type),
+                      )}
+                    >
                       {getTypeIcon(item.type)}
                     </div>
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-white mb-1">{getTypeLabel(item.type)}</p>
-                          <p className="text-xs text-gray-400">{formatDateTime(item.created_at)}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex items-start justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="mb-1 font-semibold text-slate-900">{getTypeLabel(item.type)}</p>
+                          <p className="text-xs text-slate-500">{formatDateTime(item.created_at)}</p>
                         </div>
-                        <div className="text-left ml-2">
-                          <p className={`text-lg font-bold ${
-                            item.type.includes('expense') ? 'text-red-400' : 'text-green-400'
-                          }`}>
+                        <div className="ml-2 shrink-0 text-left">
+                          <p
+                            className={cn(
+                              'text-lg font-bold',
+                              item.type.includes('expense') ? 'text-red-600' : 'text-emerald-600',
+                            )}
+                          >
                             {item.type.includes('expense') ? '-' : '+'} {formatCurrency(item.amount)} د.ع
                           </p>
                         </div>
                       </div>
 
-                      {/* Details */}
-                      <div className="space-y-1.5 mt-3">
+                      <div className="mt-3 space-y-1.5">
                         {item.building_name_ar && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <Building2 className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                            <span className="text-gray-300 truncate">{item.building_name_ar}</span>
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span className="truncate">{item.building_name_ar}</span>
                           </div>
                         )}
                         {item.unit_number && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <Home className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                            <span className="text-gray-300">الوحدة {item.unit_number}</span>
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <Home className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span>الوحدة {item.unit_number}</span>
                           </div>
                         )}
                         {item.renter_name && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                            <span className="text-gray-300">المستأجر: {item.renter_name}</span>
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span>المستأجر: {item.renter_name}</span>
                           </div>
                         )}
                         {item.collector_name && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                            <span className="text-gray-300">المحصل: {item.collector_name}</span>
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span>المحصل: {item.collector_name}</span>
                           </div>
                         )}
-                        {/* Advance-specific details */}
-                        {(item.type === 'advance_loan' || item.type === 'advance_debt') && item.metadata?.remaining_balance !== undefined && (
-                          <div className="mt-2 p-2 bg-gray-700/30 rounded">
-                            <p className="text-xs text-gray-400">المبلغ المتبقي: {formatCurrency(item.metadata.remaining_balance)} د.ع</p>
-                          </div>
-                        )}
-                        {item.type === 'advance_settled' && item.metadata?.settled_amount !== undefined && (
-                          <div className="mt-2 p-2 bg-gray-700/30 rounded">
-                            <p className="text-xs text-gray-400">
-                              مبلغ التسوية: {formatCurrency(item.metadata.settled_amount)} د.ع
-                              {item.metadata?.settlement_type && (
-                                <span className="mr-2">
-                                  ({item.metadata.settlement_type === 'auto' ? 'خصم تلقائي' : 'تسوية يدوية'})
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        
-                        {/* Receipt button for advance items */}
+                        {(item.type === 'advance_loan' || item.type === 'advance_debt') &&
+                          item.metadata?.remaining_balance !== undefined && (
+                            <div className="mt-2 rounded-lg bg-slate-100/90 p-2">
+                              <p className="text-xs text-slate-600">
+                                المبلغ المتبقي: {formatCurrency(item.metadata.remaining_balance)} د.ع
+                              </p>
+                            </div>
+                          )}
+                        {item.type === 'advance_settled' &&
+                          item.metadata?.settled_amount !== undefined && (
+                            <div className="mt-2 rounded-lg bg-slate-100/90 p-2">
+                              <p className="text-xs text-slate-600">
+                                مبلغ التسوية: {formatCurrency(item.metadata.settled_amount)} د.ع
+                                {item.metadata?.settlement_type && (
+                                  <span className="mr-2">
+                                    (
+                                    {item.metadata.settlement_type === 'auto'
+                                      ? 'خصم تلقائي'
+                                      : 'تسوية يدوية'}
+                                    )
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                          )}
+
                         {(item.type === 'advance_loan' || item.type === 'advance_settled') && (
                           <div className="mt-2">
                             <Button
@@ -334,10 +313,15 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
                                   let receipt: OwnerAdvanceReceipt | null = null;
                                   if (item.type === 'advance_loan' && item.metadata?.advance_id) {
                                     const receipts = await advanceReceiptApi.getByAdvance(item.metadata.advance_id);
-                                    receipt = receipts.find(r => r.receipt_type === 'loan_creation') || null;
-                                  } else if (item.type === 'advance_settled' && item.metadata?.advance_id && item.metadata?.settlement_id) {
+                                    receipt = receipts.find((r) => r.receipt_type === 'loan_creation') || null;
+                                  } else if (
+                                    item.type === 'advance_settled' &&
+                                    item.metadata?.advance_id &&
+                                    item.metadata?.settlement_id
+                                  ) {
                                     const receipts = await advanceReceiptApi.getByAdvance(item.metadata.advance_id);
-                                    receipt = receipts.find(r => r.settlement_id === item.metadata.settlement_id) || null;
+                                    receipt =
+                                      receipts.find((r) => r.settlement_id === item.metadata.settlement_id) || null;
                                   }
                                   if (receipt) {
                                     setSelectedReceipt(receipt);
@@ -346,15 +330,18 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
                                   console.error('Error fetching receipt:', error);
                                 }
                               }}
-                              className="w-full bg-gray-700/50 text-gray-300 border-gray-600 hover:bg-gray-700"
+                              className={cn(
+                                'w-full min-h-[44px] rounded-xl border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50',
+                                ownerPremium.ringFocus,
+                              )}
                             >
-                              <Receipt className="h-4 w-4 ml-2" />
+                              <Receipt className="ml-2 h-4 w-4" />
                               {item.type === 'advance_loan' ? 'عرض إيصال السلفة' : 'عرض إيصال الخصم'}
                             </Button>
                           </div>
                         )}
                         {item.description_ar && (
-                          <p className="mt-2 text-sm text-gray-400">{item.description_ar}</p>
+                          <p className="mt-2 text-sm text-slate-600">{item.description_ar}</p>
                         )}
                       </div>
                     </div>
@@ -366,20 +353,12 @@ export default function MobileOwnerAuditTrailTab({ month, year, selectedBuilding
         </div>
       )}
 
-      {/* Receipt Modals */}
       {selectedReceipt && selectedReceipt.receipt_type === 'loan_creation' && (
-        <LoanCreationReceipt
-          receipt={selectedReceipt}
-          onClose={() => setSelectedReceipt(null)}
-        />
+        <LoanCreationReceipt receipt={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
       )}
       {selectedReceipt && selectedReceipt.receipt_type === 'deduction' && (
-        <DeductionReceipt
-          receipt={selectedReceipt}
-          onClose={() => setSelectedReceipt(null)}
-        />
+        <DeductionReceipt receipt={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
       )}
     </div>
   );
 }
-

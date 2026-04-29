@@ -992,6 +992,37 @@ export const ownerApi = {
     const response = await api.get<ApiResponse<any[]>>(url);
     return response.data.data || [];
   },
+
+  getMyProfile: async (): Promise<Record<string, unknown>> => {
+    const response = await api.get<ApiResponse<Record<string, unknown>>>('/owners/me/profile');
+    if (!response.data.data) {
+      throw new Error('Failed to get profile');
+    }
+    return response.data.data as Record<string, unknown>;
+  },
+
+  updateMyProfile: async (formData: FormData): Promise<Record<string, unknown>> => {
+    const response = await api.put<ApiResponse<Record<string, unknown>>>(
+      '/owners/me/profile',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    if (!response.data.data) {
+      throw new Error('Failed to update profile');
+    }
+    return response.data.data as Record<string, unknown>;
+  },
+
+  changeMyPassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    await api.put('/owners/me/password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
 };
 
 // Auth API

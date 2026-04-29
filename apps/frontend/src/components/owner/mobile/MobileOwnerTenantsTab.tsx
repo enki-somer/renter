@@ -54,18 +54,9 @@ interface Tenant {
 
 export default function MobileOwnerTenantsTab({ month, year, selectedBuildingId }: MobileOwnerTenantsTabProps) {
   const { data: tenants = [], isLoading } = useQuery<Tenant[]>({
-    queryKey: ['owner-renters', selectedBuildingId],
+    queryKey: ['owner-renters', selectedBuildingId ?? 'all'],
     queryFn: () => ownerApi.getRenters(selectedBuildingId || undefined),
-    enabled: !!selectedBuildingId,
   });
-
-  if (!selectedBuildingId) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 px-4">
-        <p className="text-lg text-gray-400 mb-2 font-medium">اختر مبنى لعرض المستأجرين</p>
-      </div>
-    );
-  }
 
   if (isLoading) {
     return (

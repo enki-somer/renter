@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ArrowRight, LogOut, Menu, X } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Menu, X, ChevronRight } from 'lucide-react';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import { ownerApi, insuranceApi } from '@/lib/api';
-import Image from 'next/image';
 import MobileOwnerOverviewTab from './MobileOwnerOverviewTab';
 import MobileOwnerBuildingsTab from './MobileOwnerBuildingsTab';
 import MobileOwnerReceiptsTab from './MobileOwnerReceiptsTab';
@@ -15,13 +14,17 @@ import MobileOwnerExpensesTab from './MobileOwnerExpensesTab';
 import MobileOwnerAuditTrailTab from './MobileOwnerAuditTrailTab';
 import MobileOwnerTenantsTab from './MobileOwnerTenantsTab';
 import MobileOwnerInsuranceDepositsTab from './MobileOwnerInsuranceDepositsTab';
+import MobileOwnerFinancialReportTab from './MobileOwnerFinancialReportTab';
 import MobileOwnerUnitDetails from './MobileOwnerUnitDetails';
+import MobileOwnerProfileTab from './MobileOwnerProfileTab';
 import OwnerBottomNav from './OwnerBottomNav';
-import OwnerBuildingSelector from './OwnerBuildingSelector';
+import OwnerPropertyFilterRow from './OwnerPropertyFilterRow';
+import type { OwnerMobileTabType } from './ownerMobileTabTypes';
 import { Unit } from '@/types';
 import NotificationPanel from '@/components/fcm/NotificationPanel';
-
-type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
+import { monthNameAr } from './ownerMonthNames';
+import { ownerPremium } from './ownerPremiumTheme';
+import { cn } from '@/lib/utils';
 
 interface MobileOwnerDashboardProps {
   month: number;
@@ -41,17 +44,16 @@ export default function MobileOwnerDashboard({
   onBuildingChange,
 }: MobileOwnerDashboardProps) {
   const { logout, user } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [activeTab, setActiveTab] = useState<OwnerMobileTabType>('overview');
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  
-  // Fetch dashboard data to get buildings list
+  const tabBeforeProfileRef = useRef<OwnerMobileTabType>('overview');
+
   const { data: dashboardData } = useQuery({
     queryKey: ['owner-dashboard', month, year],
     queryFn: () => ownerApi.getMyDashboard(month, year),
   });
 
-  // Check if owner has insurance deposits
   const { data: insuranceDeposits = [] } = useQuery({
     queryKey: ['owner-insurance-deposits', user?.id],
     queryFn: () => {
@@ -63,26 +65,33 @@ export default function MobileOwnerDashboard({
 
   const hasInsuranceDeposits = insuranceDeposits.length > 0;
 
-  // Redirect to overview if user is on insurance tab but has no deposits
   useEffect(() => {
     if (activeTab === 'insurances' && !hasInsuranceDeposits) {
       setActiveTab('overview');
     }
   }, [activeTab, hasInsuranceDeposits]);
 
-  const buildings = dashboardData?.buildings?.map((b: any) => ({
-    id: b.building.id,
-    name_ar: b.building.name_ar,
-  })) || [];
+  const handleTabChange = useCallback(
+    (t: OwnerMobileTabType) => {
+      if (t === 'profile' && activeTab !== 'profile') {
+        tabBeforeProfileRef.current = activeTab;
+      }
+      setActiveTab(t);
+    },
+    [activeTab],
+  );
 
-  // Auto-select if only one building
-  useEffect(() => {
-    if (buildings.length === 1 && !selectedBuildingId) {
-      onBuildingChange(buildings[0].id);
-    }
-  }, [buildings, selectedBuildingId, onBuildingChange]);
-  
-  const ownerName = user?.name || 'المالك';
+  const exitProfile = useCallback(() => {
+    setActiveTab(tabBeforeProfileRef.current);
+  }, []);
+
+  const buildings =
+    dashboardData?.buildings?.map((b: { building: { id: string; name_ar: string } }) => ({
+      id: b.building.id,
+      name_ar: b.building.name_ar,
+    })) || [];
+
+  const periodLabel = `${monthNameAr(month)} ${year}`;
 
   const handleViewUnit = (unit: Unit) => {
     setSelectedUnit(unit);
@@ -92,129 +101,113 @@ export default function MobileOwnerDashboard({
     setSelectedUnit(null);
   };
 
+  const isProfile = activeTab === 'profile';
+
   return (
-    <div className="flex-1 flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 overflow-hidden">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-gradient-to-br from-gray-900/98 via-gray-900/95 to-gray-800/98 backdrop-blur-xl border-b border-white/10 shadow-lg ios-safe-area">
-        <div className="px-4 py-4">
-          {/* Top Row: Actions and Logo */}
-          <div className="flex items-center justify-between mb-4">
-            {/* Left: Menu Button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="h-10 w-10 p-0 text-gray-300 hover:text-white hover:bg-white/10 touch-target rounded-xl transition-all duration-200"
-              aria-label="Toggle menu"
-            >
-              <AnimatePresence mode="wait">
-                {isSidebarOpen ? (
-                  <motion.div
-                    key="close"
-                    initial={{ rotate: -90, opacity: 0 }}
-                    animate={{ rotate: 0, opacity: 1 }}
-                    exit={{ rotate: 90, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <X className="h-5 w-5" />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="menu"
-                    initial={{ rotate: 90, opacity: 0 }}
-                    animate={{ rotate: 0, opacity: 1 }}
-                    exit={{ rotate: -90, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Menu className="h-5 w-5" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </Button>
+    <div
+      className={cn(
+        ownerPremium.bg,
+        'flex flex-1 flex-col overflow-hidden text-slate-900',
+      )}
+    >
+      <div className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-md ios-safe-area">
+        <div className="px-4 py-3">
+          <div className="mb-1 flex items-center gap-2 overflow-visible">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center">
+              {isProfile ? (
+                <button
+                  type="button"
+                  onClick={exitProfile}
+                  className={ownerPremium.iconButton}
+                  aria-label="رجوع"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className={ownerPremium.iconButton}
+                  aria-label="القائمة"
+                >
+                  <AnimatePresence mode="wait">
+                    {isSidebarOpen ? (
+                      <motion.div
+                        key="close"
+                        initial={{ rotate: -90, opacity: 0 }}
+                        animate={{ rotate: 0, opacity: 1 }}
+                        exit={{ rotate: 90, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <X className="h-5 w-5" />
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="menu"
+                        initial={{ rotate: 90, opacity: 0 }}
+                        animate={{ rotate: 0, opacity: 1 }}
+                        exit={{ rotate: -90, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <Menu className="h-5 w-5" />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </button>
+              )}
+            </div>
 
-            {/* Center: Logo */}
-            <div className="flex-1 flex justify-center">
-              <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.3 }}
-                className="flex items-center justify-center"
-              >
-                <Image
-                  src="/logo/queen.svg"
-                  alt="الملكية"
-                  width={48}
-                  height={48}
-                  className="h-12 w-12 object-contain"
-                  priority
+            <div className="min-w-0 flex-1 text-center">
+              <h1 className="text-[22px] font-bold leading-tight text-slate-900">
+                {isProfile
+                  ? 'الملف الشخصي'
+                  : activeTab === 'buildings'
+                    ? 'المباني'
+                    : activeTab === 'financialReport'
+                      ? 'التقارير المالية'
+                      : 'الرئيسية'}
+              </h1>
+              {!isProfile ? (
+                <p className="mt-0.5 text-xs font-semibold text-slate-500">{periodLabel}</p>
+              ) : null}
+            </div>
+
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-visible">
+              {isProfile ? (
+                <span className="h-11 w-11" aria-hidden />
+              ) : (
+                <NotificationPanel
+                  user={user}
+                  triggerButtonClassName="h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 rounded-full border-0 bg-transparent p-0 text-slate-900 shadow-none hover:bg-slate-100/90"
+                  triggerIconClassName="h-[22px] w-[22px] text-slate-900"
+                  triggerClassName="flex h-full w-full items-center justify-center"
                 />
-              </motion.div>
-            </div>
-
-            {/* Right: Notifications and Logout */}
-            <div className="flex items-center gap-2">
-              <NotificationPanel user={user} />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => logout()}
-                className="h-10 w-10 p-0 text-gray-300 hover:text-red-400 hover:bg-red-500/10 touch-target rounded-xl transition-all duration-200"
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
+              )}
             </div>
           </div>
 
-          {/* Greeting */}
-          <div className="text-center mb-3 space-y-1">
-            <h1 className="text-sm font-medium text-gray-300 leading-tight">
-              أهلاً بك في نظام الملكية - قسم إدارة العقود
-            </h1>
-            <h2 className="text-base font-semibold text-white leading-tight">
-              السيد <span className="text-amber-400 font-bold drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]">{ownerName}</span> المحترم
-            </h2>
-          </div>
-
-          {/* Building Selector */}
-          <OwnerBuildingSelector
-            buildings={buildings}
-            selectedBuildingId={selectedBuildingId}
-            onBuildingChange={onBuildingChange}
-          />
-
-          {/* Month/Year Selector */}
-          <div className="flex items-center justify-end gap-1">
-            <select
-              value={month}
-              onChange={(e) => onMonthChange(Number(e.target.value))}
-              className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-            <span className="text-gray-400 text-xs">/</span>
-            <select
-              value={year}
-              onChange={(e) => onYearChange(Number(e.target.value))}
-              className="text-xs bg-gray-800 text-white border border-gray-600 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary touch-action-manipulation min-h-[44px]"
-            >
-              {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i).map(y => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-          </div>
+          {!isProfile ? (
+            <OwnerPropertyFilterRow
+              buildings={buildings}
+              selectedBuildingId={selectedBuildingId}
+              onBuildingChange={onBuildingChange}
+              month={month}
+              year={year}
+              onMonthChange={onMonthChange}
+              onYearChange={onYearChange}
+            />
+          ) : null}
         </div>
       </div>
 
-      {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto mobile-scroll ios-content-padding">
+      <div className="mobile-scroll ios-content-padding flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
         <div className="p-4">
           {activeTab === 'overview' && (
-            <MobileOwnerOverviewTab 
-              month={month} 
-              year={year} 
+            <MobileOwnerOverviewTab
+              month={month}
+              year={year}
               selectedBuildingId={selectedBuildingId}
+              onNavigateToBuildings={() => setActiveTab('buildings')}
             />
           )}
           {activeTab === 'buildings' && (
@@ -223,55 +216,53 @@ export default function MobileOwnerDashboard({
               year={year}
               onViewUnit={handleViewUnit}
               selectedBuildingId={selectedBuildingId}
+              onViewTenantPayments={(buildingId) => {
+                onBuildingChange(buildingId);
+                setActiveTab('receipts');
+                toast.info('الإيصالات', { description: 'يعرض تبويب الإيصالات دفعات المستأجرين لهذا المبنى.' });
+              }}
             />
           )}
           {activeTab === 'receipts' && (
-            <MobileOwnerReceiptsTab 
-              month={month} 
-              year={year} 
-              selectedBuildingId={selectedBuildingId}
-            />
+            <MobileOwnerReceiptsTab month={month} year={year} selectedBuildingId={selectedBuildingId} />
           )}
           {activeTab === 'expenses' && (
-            <MobileOwnerExpensesTab 
-              month={month} 
-              year={year} 
+            <MobileOwnerExpensesTab month={month} year={year} selectedBuildingId={selectedBuildingId} />
+          )}
+          {activeTab === 'financialReport' && (
+            <MobileOwnerFinancialReportTab
+              month={month}
+              year={year}
               selectedBuildingId={selectedBuildingId}
+              onMonthChange={onMonthChange}
+              onBuildingChange={onBuildingChange}
+              buildings={buildings}
+              insuranceDeposits={insuranceDeposits}
+              onNavigateToInsurances={() => setActiveTab('insurances')}
             />
           )}
-          {activeTab === 'activity' && (
-            <MobileOwnerAuditTrailTab 
-              month={month} 
-              year={year} 
-              selectedBuildingId={selectedBuildingId}
-            />
+          {activeTab === 'auditTrail' && (
+            <MobileOwnerAuditTrailTab month={month} year={year} selectedBuildingId={selectedBuildingId} />
           )}
           {activeTab === 'tenants' && (
-            <MobileOwnerTenantsTab 
-              month={month} 
-              year={year} 
-              selectedBuildingId={selectedBuildingId}
-            />
+            <MobileOwnerTenantsTab month={month} year={year} selectedBuildingId={selectedBuildingId} />
           )}
           {activeTab === 'insurances' && (
-            <MobileOwnerInsuranceDepositsTab 
-              month={month} 
-              year={year} 
-            />
+            <MobileOwnerInsuranceDepositsTab month={month} year={year} />
           )}
+          {activeTab === 'profile' && <MobileOwnerProfileTab onLogout={() => logout()} />}
         </div>
       </div>
 
-      {/* Sidebar Navigation */}
-      <OwnerBottomNav 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab}
+      <OwnerBottomNav
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
         showInsuranceTab={hasInsuranceDeposits}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        onLogout={() => logout()}
       />
 
-      {/* Unit Details Modal */}
       {selectedUnit && (
         <MobileOwnerUnitDetails
           unit={selectedUnit}
@@ -282,4 +273,3 @@ export default function MobileOwnerDashboard({
     </div>
   );
 }
-

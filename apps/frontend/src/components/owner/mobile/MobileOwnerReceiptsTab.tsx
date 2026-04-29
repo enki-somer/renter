@@ -1,12 +1,14 @@
 'use client';
 
-import { Receipt, Calendar, Building2, Home, User, Printer } from 'lucide-react';
+import { Receipt, Calendar, Printer } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { formatCurrency, formatDateTime } from '@/utils/formatters';
+import { formatCurrency } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import { ownerApi } from '@/lib/api';
 import { useState } from 'react';
 import OwnerCollectionReceiptPrint from './OwnerCollectionReceiptPrint';
+import { ownerPremium, statCardClass } from './ownerPremiumTheme';
+import { cn } from '@/lib/utils';
 
 interface MobileOwnerReceiptsTabProps {
   month: number;
@@ -34,35 +36,73 @@ interface Receipt {
     total_amount?: number;
     rent_amount_for_period?: number;
     total_due_for_period?: number;
+    payment_type?: string;
   };
+}
+
+function parseAmount(v: unknown): number {
+  if (v === undefined || v === null) return 0;
+  const n = typeof v === 'string' ? parseFloat(v) : Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function isPartialRent(receipt: Receipt): boolean {
+  if (receipt.is_insurance || receipt.payment_type === 'prorata') return false;
+  const rd = receipt.receipt_data;
+  if (!rd) return false;
+  const pt = rd.payment_type ?? receipt.payment_type;
+  if (pt === 'prorata' || pt === 'insurance') return false;
+  const rent = parseAmount(rd.rent_amount);
+  const svc = parseAmount(rd.services_fee ?? 0);
+  const total = rent + svc;
+  if (total <= 0) return false;
+  return parseAmount(receipt.amount) < total;
+}
+
+function buildContextLine(receipt: Receipt): string | null {
+  const parts: string[] = [];
+  if (receipt.building_name_ar) parts.push(receipt.building_name_ar);
+  if (receipt.unit_number) parts.push(`وحدة ${receipt.unit_number}`);
+  if (receipt.renter_name) parts.push(receipt.renter_name);
+  if (parts.length === 0) return null;
+  return parts.join(' · ');
+}
+
+function listBadge(receipt: Receipt): { className: string; label: string } | null {
+  if (receipt.is_insurance) {
+    return {
+      className: 'bg-amber-100 text-amber-800',
+      label: 'تأمين · للمتابعة فقط',
+    };
+  }
+  if (receipt.payment_type === 'prorata') {
+    return { className: 'bg-violet-100 text-violet-700', label: 'دخول مبكر' };
+  }
+  if (isPartialRent(receipt)) {
+    return { className: 'bg-orange-100 text-orange-800', label: 'دفعة جزئية' };
+  }
+  return null;
+}
+
+function formatTimeOnly(iso: string): string {
+  return new Date(iso).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
 }
 
 export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId }: MobileOwnerReceiptsTabProps) {
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
 
   const { data: receipts = [], isLoading } = useQuery<Receipt[]>({
-    queryKey: ['owner-receipts', month, year, selectedBuildingId],
+    queryKey: ['owner-receipts', month, year, selectedBuildingId ?? 'all'],
     queryFn: () => ownerApi.getReceipts(month, year, selectedBuildingId || undefined),
-    enabled: !!selectedBuildingId,
   });
-
-  if (!selectedBuildingId) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 px-4">
-        <p className="text-lg text-gray-400 mb-2 font-medium">اختر مبنى لعرض الإيصالات</p>
-      </div>
-    );
-  }
 
   if (isLoading) {
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <Card key={i} className="bg-gray-800/60 border-gray-700/50 animate-pulse">
-            <CardContent className="p-4">
-              <div className="h-20"></div>
-            </CardContent>
-          </Card>
+          <div key={i} className={cn(statCardClass, 'animate-pulse')}>
+            <div className="h-20 rounded-xl bg-slate-100" />
+          </div>
         ))}
       </div>
     );
@@ -70,17 +110,14 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
 
   if (receipts.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4">
-        <Receipt className="w-20 h-20 text-gray-600 mb-4" />
-        <p className="text-lg text-gray-400 mb-2 font-medium">لا توجد إيصالات في هذا الشهر</p>
-        <p className="text-sm text-gray-500 text-center">
-          سيتم عرض الإيصالات هنا عند تسجيل الدفعات
-        </p>
+      <div className="flex flex-col items-center justify-center px-4 py-16">
+        <Receipt className="mb-4 h-20 w-20 text-slate-300" />
+        <p className="mb-2 text-lg font-medium text-slate-600">لا توجد إيصالات في هذا الشهر</p>
+        <p className="text-center text-sm text-slate-500">سيتم عرض الإيصالات هنا عند تسجيل الدفعات</p>
       </div>
     );
   }
 
-  // Group receipts by date
   const groupedReceipts = receipts.reduce((acc, receipt) => {
     const date = new Date(receipt.issued_date).toLocaleDateString('ar-EG', {
       year: 'numeric',
@@ -94,201 +131,160 @@ export default function MobileOwnerReceiptsTab({ month, year, selectedBuildingId
     return acc;
   }, {} as Record<string, Receipt[]>);
 
-  // Calculate totals excluding insurance (insurance is for tracking only, not profit)
   const totalAmount = receipts.reduce((sum, r) => {
-    if (r.is_insurance) return sum; // Exclude insurance from totals
-    const amount = typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0);
-    return sum + (isNaN(amount) ? 0 : amount);
+    if (r.is_insurance) return sum;
+    return sum + parseAmount(r.amount);
   }, 0);
   const totalOwnerShare = receipts.reduce((sum, r) => {
-    if (r.is_insurance) return sum; // Exclude insurance from totals
-    const share = typeof r.owner_share === 'string' ? parseFloat(r.owner_share) : (r.owner_share || 0);
-    return sum + (isNaN(share) ? 0 : share);
+    if (r.is_insurance) return sum;
+    return sum + parseAmount(r.owner_share);
   }, 0);
-  
-  const rentReceiptsCount = receipts.filter(r => !r.is_insurance).length;
-  const insuranceReceiptsCount = receipts.filter(r => r.is_insurance).length;
+
+  const rentReceiptsCount = receipts.filter((r) => !r.is_insurance).length;
+  const insuranceReceiptsCount = receipts.filter((r) => r.is_insurance).length;
 
   return (
     <div className="space-y-4 pb-4">
-      {/* Summary Card */}
-      <Card className="bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border-emerald-500/30">
-        <CardContent className="p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex-1">
-              <p className="text-sm text-gray-300 mb-1">إجمالي الإيصالات</p>
-              <p className="text-3xl font-bold text-emerald-400">
-                {formatCurrency(totalAmount)} د.ع
+      <div className={cn(statCardClass, 'border-indigo-100 bg-indigo-50/50')}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="mb-1 text-sm font-medium text-slate-500">إجمالي الإيصالات</p>
+            <p className="text-2xl font-bold text-emerald-600 md:text-3xl" dir="ltr">
+              {formatCurrency(totalAmount)} <span className="text-base font-normal text-slate-500">د.ع</span>
+            </p>
+            {totalOwnerShare > 0 && (
+              <p className="mt-2 text-base font-semibold text-indigo-600" dir="ltr">
+                حصتي: {formatCurrency(totalOwnerShare)} د.ع
               </p>
-              {totalOwnerShare > 0 && (
-                <p className="text-lg font-semibold text-emerald-300 mt-2">
-                  حصتي: {formatCurrency(totalOwnerShare)} د.ع
-                </p>
-              )}
-              <p className="text-xs text-gray-400 mt-1">
-                {rentReceiptsCount} إيصال إيجار
-                {insuranceReceiptsCount > 0 && ` + ${insuranceReceiptsCount} تأمين (للمتابعة فقط)`}
-              </p>
-            </div>
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center">
-              <Receipt className="h-8 w-8 text-emerald-400" />
-            </div>
+            )}
+            <p className="mt-1 text-xs text-slate-500">
+              {rentReceiptsCount} إيصال إيجار
+              {insuranceReceiptsCount > 0 && ` + ${insuranceReceiptsCount} تأمين (للمتابعة فقط)`}
+            </p>
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-500/10">
+            <Receipt className="h-7 w-7 text-indigo-600" />
+          </div>
+        </div>
+      </div>
 
-      {/* Receipts List */}
       <div className="space-y-4">
         {Object.entries(groupedReceipts).map(([date, dateReceipts]) => (
           <div key={date}>
-            <div className="flex items-center gap-2 mb-3 px-2">
-              <Calendar className="h-4 w-4 text-gray-400" />
-              <p className="text-sm font-semibold text-gray-300">{date}</p>
-              <span className="text-xs text-gray-500">({dateReceipts.length})</span>
+            <div className="mb-3 flex items-center gap-2 px-1">
+              <Calendar className="h-4 w-4 text-slate-400" />
+              <p className="text-sm font-semibold text-slate-800">{date}</p>
+              <span className="text-xs text-slate-500">({dateReceipts.length})</span>
             </div>
             <div className="space-y-2">
-              {dateReceipts.map((receipt) => (
-                <Card
-                  key={receipt.id}
-                  className={`${
-                    receipt.is_insurance 
-                      ? 'bg-amber-900/20 border-amber-500/30 hover:bg-amber-900/30' 
-                      : 'bg-gray-800/60 border-gray-700/50 hover:bg-gray-800/80'
-                  } transition-colors`}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setSelectedReceipt(receipt)}>
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className={`w-10 h-10 rounded-lg ${
-                            receipt.is_insurance 
-                              ? 'bg-amber-500/20' 
-                              : 'bg-emerald-500/20'
-                          } flex items-center justify-center flex-shrink-0`}>
-                            <Receipt className={`h-5 w-5 ${
-                              receipt.is_insurance 
-                                ? 'text-amber-400' 
-                                : 'text-emerald-400'
-                            }`} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-white mb-1">
-                              إيصال رقم: {receipt.receipt_number}
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              {formatDateTime(receipt.issued_date)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="space-y-1.5 mt-3">
-                          {receipt.building_name_ar && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Building2 className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="text-gray-300 truncate">{receipt.building_name_ar}</span>
-                            </div>
+              {dateReceipts.map((receipt) => {
+                const badge = listBadge(receipt);
+                const context = buildContextLine(receipt);
+                const amount = parseAmount(receipt.amount);
+                const ownerShare = parseAmount(receipt.owner_share);
+                return (
+                  <Card
+                    key={receipt.id}
+                    className={cn(
+                      statCardClass,
+                      'transition-colors',
+                      receipt.is_insurance
+                        ? 'border-amber-200 bg-amber-50/40 hover:bg-amber-50/70'
+                        : 'hover:bg-slate-50/90',
+                    )}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          type="button"
+                          className={cn(
+                            'min-w-0 flex-1 rounded-xl text-right outline-none',
+                            ownerPremium.ringFocus,
                           )}
-                          {receipt.unit_number && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Home className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="text-gray-300">الوحدة {receipt.unit_number}</span>
+                          onClick={() => setSelectedReceipt(receipt)}
+                        >
+                          <div className="flex gap-2">
+                            <div
+                              className={cn(
+                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+                                receipt.is_insurance
+                                  ? 'bg-amber-500/10 text-amber-600'
+                                  : 'bg-emerald-500/10 text-emerald-600',
+                              )}
+                            >
+                              <Receipt className="h-5 w-5" />
                             </div>
-                          )}
-                          {receipt.renter_name && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="text-gray-300">المستأجر: {receipt.renter_name}</span>
-                            </div>
-                          )}
-                          {receipt.collector_name && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                              <span className="text-gray-300">المحصل: {receipt.collector_name}</span>
-                            </div>
-                          )}
-                          {receipt.is_insurance && (
-                            <div className="mt-2">
-                              <span className="text-xs px-2 py-1 bg-amber-500/20 text-amber-400 rounded font-semibold">
-                                {receipt.payment_type_ar || 'تأمين'} - للمتابعة فقط (لا يُحسب كربح)
-                              </span>
-                            </div>
-                          )}
-                          {receipt.payment_type === 'prorata' && (
-                            <div className="mt-2">
-                              <span className="text-xs px-2 py-1 bg-purple-500/20 text-purple-400 rounded font-semibold">
-                                دخول مبكر
-                              </span>
-                            </div>
-                          )}
-                          {!receipt.is_insurance && receipt.payment_type !== 'prorata' && receipt.receipt_data?.rent_amount !== undefined && (
-                            <div className="flex items-center gap-2 text-sm mt-1">
-                              <span className="text-gray-400">الإيجار:</span>
-                              <span className="text-gray-300">{formatCurrency(receipt.receipt_data.rent_amount)} د.ع</span>
-                            </div>
-                          )}
-                          {!receipt.is_insurance && receipt.payment_type !== 'prorata' && receipt.receipt_data?.services_fee !== undefined && receipt.receipt_data.services_fee > 0 && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <span className="text-gray-400">رسوم الخدمات:</span>
-                              <span className="text-gray-300">{formatCurrency(receipt.receipt_data.services_fee)} د.ع</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                        <div className="text-right">
-                          <p className={`text-2xl font-bold ${
-                            receipt.is_insurance 
-                              ? 'text-amber-400' 
-                              : 'text-emerald-400'
-                          }`}>
-                            {formatCurrency(typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0))} د.ع
-                          </p>
-                          {receipt.owner_share !== undefined && receipt.owner_share !== null && !receipt.is_insurance && (
-                            <div className="mt-1">
-                              <p className="text-sm text-emerald-300 font-semibold">
-                                حصتي: {formatCurrency(receipt.owner_share)} د.ع
-                              </p>
-                              {receipt.share_percentage !== undefined && (
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                  ({receipt.share_percentage.toFixed(2)}%)
-                                </p>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span className="font-bold text-slate-900">إيصال {receipt.receipt_number}</span>
+                                <span className="text-xs text-slate-500">{formatTimeOnly(receipt.issued_date)}</span>
+                              </div>
+                              {context && (
+                                <p className="mt-2 line-clamp-2 text-sm text-slate-600">{context}</p>
+                              )}
+                              {badge && (
+                                <span
+                                  className={cn(
+                                    'mt-2 inline-block rounded-md px-2 py-1 text-[11px] font-semibold',
+                                    badge.className,
+                                  )}
+                                >
+                                  {badge.label}
+                                </span>
                               )}
                             </div>
-                          )}
-                          {receipt.is_insurance && (
-                            <p className="text-xs text-amber-400 mt-1 font-medium">
-                              (وديعة تأمين)
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => setSelectedReceipt(receipt)}
-                          className={`flex items-center gap-1 px-3 py-1.5 ${
-                            receipt.is_insurance 
-                              ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-400' 
-                              : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400'
-                          } rounded-lg text-xs font-medium touch-target`}
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>طباعة</span>
+                          </div>
                         </button>
+                        <div className="flex shrink-0 flex-col items-end gap-2">
+                          <div className="text-left" dir="ltr">
+                            <p
+                              className={cn(
+                                'text-xl font-bold md:text-2xl',
+                                receipt.is_insurance ? 'text-amber-700' : 'text-emerald-600',
+                              )}
+                            >
+                              {formatCurrency(amount)} <span className="text-xs font-normal text-slate-500">د.ع</span>
+                            </p>
+                            {!receipt.is_insurance && ownerShare > 0 && (
+                              <p className="mt-1 text-sm font-semibold text-indigo-600">
+                                حصتي: {formatCurrency(ownerShare)} د.ع
+                                {receipt.share_percentage !== undefined && (
+                                  <span className="ms-1 text-xs font-normal text-slate-500">
+                                    ({receipt.share_percentage.toFixed(2)}%)
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                            {receipt.is_insurance && (
+                              <p className="mt-1 text-xs font-medium text-amber-700">وديعة تأمين</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedReceipt(receipt)}
+                            className={cn(
+                              ownerPremium.chipBase,
+                              ownerPremium.chipIdle,
+                              'touch-target inline-flex min-h-[44px] items-center gap-1.5 border-indigo-200 text-indigo-600 hover:bg-indigo-50',
+                            )}
+                          >
+                            <Printer className="h-3.5 w-3.5 shrink-0" />
+                            <span>طباعة</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </div>
         ))}
       </div>
 
-      {/* Receipt Print View */}
       {selectedReceipt && (
-        <OwnerCollectionReceiptPrint
-          receipt={selectedReceipt}
-          onClose={() => setSelectedReceipt(null)}
-        />
+        <OwnerCollectionReceiptPrint receipt={selectedReceipt} onClose={() => setSelectedReceipt(null)} />
       )}
     </div>
   );
 }
-

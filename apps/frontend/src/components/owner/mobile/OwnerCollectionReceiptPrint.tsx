@@ -1,5 +1,7 @@
 'use client';
 
+import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import ReceiptWatermark from '@/components/receipt/ReceiptWatermark';
@@ -123,49 +125,62 @@ export default function OwnerCollectionReceiptPrint({
   receipt,
   onClose,
 }: OwnerCollectionReceiptPrintProps) {
-  // Calculate remaining balance for partial payments (including service fee)
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const receiptData = receipt.receipt_data || {};
-  // Parse as number to handle string values from JSON
   const rentAmount = parseFloat(String(receiptData.rent_amount || 0)) || 0;
-  // Always get service fee, ensure it's a number
   const servicesFee = parseFloat(String(receiptData.services_fee ?? 0)) || 0;
   const totalAmount = rentAmount + servicesFee;
-  const remainingBalance = Math.max(0, totalAmount - receipt.amount);
-  // Check if this is a partial payment (not insurance, not pro-rata, and amount < total)
-  const isPartialPayment = receiptData.payment_type !== 'prorata' 
-    && receiptData.payment_type !== 'insurance' 
-    && receipt.amount < totalAmount 
-    && totalAmount > 0;
+  const paidAmount = parseFloat(String(receipt.amount)) || 0;
+  const remainingBalance = Math.max(0, totalAmount - paidAmount);
+  const isPartialPayment =
+    receiptData.payment_type !== 'prorata' &&
+    receiptData.payment_type !== 'insurance' &&
+    paidAmount < totalAmount &&
+    totalAmount > 0;
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 ios-safe-area p-4">
-      <Card className="relative w-full max-w-2xl bg-white receipt-print thermal-receipt md:rounded-lg ios-modal-enter max-h-[90vh] flex flex-col">
-        <ReceiptWatermark />
-        {/* Print Header - Hidden in print */}
-        <div className="no-print p-3 md:p-4 border-b flex items-center justify-between sticky top-0 bg-white z-10">
-          <h2 className="text-lg md:text-xl font-semibold">إيصال التحصيل</h2>
-          <div className="flex gap-2">
-            <Button
-              onClick={() => window.print()}
-              variant="outline"
-              size="sm"
-              className="mobile-button touch-target min-h-[44px]"
-            >
-              <Printer className="w-4 h-4 mr-2" />
-              <span className="hidden md:inline">طباعة</span>
-            </Button>
-            <Button
-              onClick={onClose}
-              variant="outline"
-              size="sm"
-              className="touch-target min-w-[44px] min-h-[44px]"
-            >
-              <X className="w-5 h-5" />
-            </Button>
-          </div>
+  const panel = (
+    <>
+      <ReceiptWatermark />
+      <div className="no-print relative z-20 flex shrink-0 items-center justify-between border-b border-slate-200 bg-white p-3 md:p-4">
+        <h2 className="text-lg font-semibold text-slate-900 md:text-xl">إيصال التحصيل</h2>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            onClick={() => window.print()}
+            variant="outline"
+            size="sm"
+            className="mobile-button touch-target min-h-[44px]"
+          >
+            <Printer className="mr-2 h-4 w-4 shrink-0" />
+            طباعة
+          </Button>
+          <Button
+            type="button"
+            onClick={onClose}
+            variant="outline"
+            size="sm"
+            className="touch-target min-h-[44px] min-w-[44px]"
+            aria-label="إغلاق"
+          >
+            <X className="h-5 w-5" />
+          </Button>
         </div>
+      </div>
 
-        <CardContent className="relative z-10 p-3 md:p-4 receipt-content mobile-scroll flex-1 overflow-y-auto">
+      <CardContent className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 receipt-content mobile-scroll md:p-4">
           {/* Receipt Header */}
           <div className="text-center mb-2 border-b-2 border-black pb-3 receipt-header">
             <h1 className="text-lg md:text-xl lg:text-2xl font-bold text-black mb-1">إيصال استلام</h1>
@@ -262,7 +277,7 @@ export default function OwnerCollectionReceiptPrint({
               {receipt.receipt_data?.payment_type === 'insurance' && (
                 <div className="flex justify-between">
                   <span className="font-bold">مبلغ التأمين:</span>
-                  <span className="font-medium">{formatCurrency(receipt.amount)} د.ع</span>
+                  <span className="font-medium">{formatCurrency(paidAmount)} د.ع</span>
                 </div>
               )}
               {/* Rent amount and services_fee breakdown - only show for rent payments (not pro-rata, not insurance) */}
@@ -297,11 +312,11 @@ export default function OwnerCollectionReceiptPrint({
                   <span className="font-bold">
                     {receipt.receipt_data?.payment_type === 'insurance' ? 'المبلغ المحصل (تأمين):' : receipt.receipt_data?.payment_type === 'prorata' ? 'المبلغ المحصل (دخول مبكر):' : 'المبلغ المحصل:'}
                   </span>
-                  <span className="text-base font-bold text-black">{formatCurrency(receipt.amount)} د.ع</span>
+                  <span className="text-base font-bold text-black">{formatCurrency(paidAmount)} د.ع</span>
                 </div>
                 <div className="text-xs text-black mt-1">
                   <span className="font-medium">
-                    فقط {numberToArabicWords(Math.floor(receipt.amount))} دينار عراقي لا غير
+                    فقط {numberToArabicWords(Math.floor(paidAmount))} دينار عراقي لا غير
                     {receipt.receipt_data?.payment_type === 'insurance' && ' (تأمين)'}
                     {receipt.receipt_data?.payment_type === 'prorata' && ' (دخول مبكر)'}
                   </span>
@@ -338,10 +353,37 @@ export default function OwnerCollectionReceiptPrint({
               {receipt.receipt_number} | {formatDate(receipt.issued_date)}
             </p>
           </div>
-        </CardContent>
+      </CardContent>
+    </>
+  );
+
+  const overlay = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      style={{
+        paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
+      }}
+    >
+      <div
+        role="presentation"
+        className="absolute inset-0 min-h-[100dvh] bg-slate-900/60 backdrop-blur-sm"
+        onClick={onClose}
+      />
+      <Card
+        className="ios-modal-enter relative z-10 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden bg-white receipt-print thermal-receipt md:rounded-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {panel}
       </Card>
     </div>
   );
+
+  if (!mounted || typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(overlay, document.body);
 }
 
 

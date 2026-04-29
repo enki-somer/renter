@@ -71,7 +71,7 @@ export default function ConfirmationDialog({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={handleBackdropClick}
       style={{
         background: 'rgba(0, 0, 0, 0.6)',

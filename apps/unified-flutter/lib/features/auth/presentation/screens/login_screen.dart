@@ -624,15 +624,16 @@ class _LogoContainer extends StatelessWidget {
                     ),
                   ),
                   child: Center(
-                    child: Image.asset(
-                      'assets/images/logo/LOGO.png',
-                      width: 70,
-                      height: 70,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.apartment_rounded,
-                        size: 42,
-                        color: Colors.white70,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Image.asset(
+                        'assets/images/logo/LOGO.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.apartment_rounded,
+                          size: 42,
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
                   ),

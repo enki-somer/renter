@@ -1,7 +1,7 @@
 name: almalakya_mobile
 description: Almalakya unified mobile app (owner, tenant, collector)
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+4
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -21,6 +21,8 @@ dependencies:
   shared_preferences: ^2.2.2
 
   image_picker: ^1.0.7
+  image_picker_android: ^0.8.12
+  image_picker_platform_interface: ^2.10.0
   permission_handler: ^11.3.1
   file_picker: ^8.0.0
 

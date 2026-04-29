@@ -661,11 +661,13 @@ export default function NotificationPanelDesktop({ user }: NotificationPanelDesk
       <button
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-200"
+        className="relative p-2 rounded-lg transition-colors duration-200 hover:bg-slate-100 dark:hover:bg-slate-800"
         aria-label="الإشعارات"
       >
-        <Bell className="h-5 w-5 text-slate-700 dark:text-slate-300" />
-        <NotificationBadge count={unreadCount} platform={platform} />
+        <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
+          <Bell className="h-5 w-5 text-slate-700 dark:text-slate-300" />
+          <NotificationBadge count={unreadCount} platform={platform} />
+        </span>
       </button>
 
       {/* Dropdown Panel - Desktop Only */}

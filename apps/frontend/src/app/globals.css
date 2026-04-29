@@ -1464,3 +1464,116 @@ body {
     bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Owner mobile — fixed bottom tab bar: PWA + notch / home indicator (viewport-fit: cover) */
+.owner-bottom-nav-safe {
+  /* iOS 11.0–11.2 */
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: constant(safe-area-inset-left);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: constant(safe-area-inset-right);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.owner-bottom-nav-safe::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  /* Opaque bed under the gesture / home area so bg-white/95 doesn’t show page through */
+  height: constant(safe-area-inset-bottom);
+  height: env(safe-area-inset-bottom, 0px);
+  background: #ffffff;
+  pointer-events: none;
+}
+
+/* Owner net hero — aurora / mesh: large blurred blobs, stronger multi-stop drift + subtle rotate */
+.owner-aurora-blob {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes owner-aurora-1 {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    }
+    25% {
+      transform: translate3d(14%, 10%, 0) scale(1.12) rotate(2.5deg);
+    }
+    50% {
+      transform: translate3d(-6%, 16%, 0) scale(0.93) rotate(-1.5deg);
+    }
+    75% {
+      transform: translate3d(-12%, -8%, 0) scale(1.08) rotate(2deg);
+    }
+  }
+  @keyframes owner-aurora-2 {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1.03) rotate(0deg);
+    }
+    30% {
+      transform: translate3d(-16%, 6%, 0) scale(1.1) rotate(-2.5deg);
+    }
+    55% {
+      transform: translate3d(8%, -12%, 0) scale(0.92) rotate(2deg);
+    }
+    80% {
+      transform: translate3d(10%, 4%, 0) scale(1.06) rotate(-1deg);
+    }
+  }
+  @keyframes owner-aurora-3 {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    }
+    20% {
+      transform: translate3d(8%, -14%, 0) scale(1.11) rotate(2deg);
+    }
+    50% {
+      transform: translate3d(-10%, 8%, 0) scale(0.9) rotate(-2deg);
+    }
+    70% {
+      transform: translate3d(6%, 12%, 0) scale(1.07) rotate(1.5deg);
+    }
+  }
+  @keyframes owner-aurora-4 {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1.02) rotate(0deg);
+    }
+    35% {
+      transform: translate3d(-12%, 14%, 0) scale(1.14) rotate(-2deg);
+    }
+    65% {
+      transform: translate3d(14%, -6%, 0) scale(0.88) rotate(2.5deg);
+    }
+  }
+  .owner-aurora-blob-1 {
+    animation: owner-aurora-1 12s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+  .owner-aurora-blob-2 {
+    animation: owner-aurora-2 14.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+    animation-delay: -2.5s;
+  }
+  .owner-aurora-blob-3 {
+    animation: owner-aurora-3 11s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+    animation-delay: -4s;
+  }
+  .owner-aurora-blob-4 {
+    animation: owner-aurora-4 13s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+    animation-delay: -6.5s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-aurora-blob-1,
+  .owner-aurora-blob-2,
+  .owner-aurora-blob-3,
+  .owner-aurora-blob-4 {
+    animation: none;
+  }
+}

@@ -49,6 +49,10 @@
 		<array>
 			<string>remote-notification</string>
 		</array>
+		<key>NSCameraUsageDescription</key>
+		<string>نستخدم الكاميرا لالتقاط صورة الملف الشخصية أو مرفقات الشكاوى والإيصالات عندما تختار ذلك.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>نسمح لك باختيار صورة من معرض الصور للملف الشخصي أو المرفقات عندما تطلب ذلك.</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>

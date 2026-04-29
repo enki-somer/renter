@@ -47,7 +47,7 @@ export default function LegalDocumentModal({ open, onClose, document: docKind }:
   const title = lang === 'ar' ? titles.ar : titles.en;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" dir={dir}>
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" dir={dir}>
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden bg-white border-gray-200 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 border-b border-gray-100 shrink-0">
           <h2 className={`text-lg font-bold text-gray-900 flex-1 min-w-0 ${lang === 'ar' ? 'text-right' : 'text-left'}`}>

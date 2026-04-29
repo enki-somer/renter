@@ -2,16 +2,35 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DollarSign, Building2, Clock, Receipt, TrendingDown, Users, Shield } from 'lucide-react';
+import {
+  BarChart3,
+  Building2,
+  DollarSign,
+  History,
+  LogOut,
+  Receipt,
+  Shield,
+  TrendingDown,
+  User,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { OwnerMobileTabType } from './ownerMobileTabTypes';
 
-type TabType = 'overview' | 'buildings' | 'receipts' | 'expenses' | 'activity' | 'tenants' | 'insurances';
+/** Main bottom items — matches Android `OwnerRiveTabBar` indices 0–3 (+ profile on 4). */
+const BOTTOM_TABS: { id: OwnerMobileTabType; label: string; icon: React.ReactNode }[] = [
+  { id: 'overview', label: 'نظرة عامة', icon: <DollarSign className="w-5 h-5" /> },
+  { id: 'buildings', label: 'المباني', icon: <Building2 className="w-5 h-5" /> },
+  { id: 'receipts', label: 'الإيصالات', icon: <Receipt className="w-5 h-5" /> },
+  { id: 'financialReport', label: 'تقارير مالية', icon: <BarChart3 className="w-5 h-5" /> },
+];
 
 interface OwnerBottomNavProps {
-  activeTab: TabType;
-  onTabChange: (tab: TabType) => void;
+  activeTab: OwnerMobileTabType;
+  onTabChange: (tab: OwnerMobileTabType) => void;
   showInsuranceTab?: boolean;
   isOpen?: boolean;
   onClose?: () => void;
+  onLogout?: () => void;
 }
 
 export default function OwnerBottomNav({
@@ -20,24 +39,27 @@ export default function OwnerBottomNav({
   showInsuranceTab = false,
   isOpen: externalIsOpen,
   onClose: externalOnClose,
+  onLogout,
 }: OwnerBottomNavProps) {
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
 
-  const allTabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'نظرة عامة', icon: <DollarSign className="w-5 h-5" /> },
-    { id: 'buildings', label: 'المباني', icon: <Building2 className="w-5 h-5" /> },
-    { id: 'receipts', label: 'الإيصالات', icon: <Receipt className="w-5 h-5" /> },
+  const sidebarOnlyTabs: { id: OwnerMobileTabType; label: string; icon: React.ReactNode }[] = [
+    { id: 'auditTrail', label: 'سجل العمليات', icon: <History className="w-5 h-5" /> },
     { id: 'expenses', label: 'المصروفات', icon: <TrendingDown className="w-5 h-5" /> },
-    { id: 'insurances', label: 'التأمينات', icon: <Shield className="w-5 h-5" /> },
-    { id: 'tenants', label: 'المستأجرين', icon: <Users className="w-5 h-5" /> },
-    { id: 'activity', label: 'الأنشطة', icon: <Clock className="w-5 h-5" /> },
+    ...(showInsuranceTab
+      ? [{ id: 'insurances' as const, label: 'التأمينات', icon: <Shield className="w-5 h-5" /> }]
+      : []),
   ];
 
-  // Filter out insurance tab if owner has no deposits
-  const tabs = allTabs.filter(tab => tab.id !== 'insurances' || showInsuranceTab);
+  const isBottomBarActive = (id: OwnerMobileTabType) => activeTab === id;
+  const bottomSelectionActive =
+    activeTab === 'overview' ||
+    activeTab === 'buildings' ||
+    activeTab === 'receipts' ||
+    activeTab === 'financialReport';
 
-  const handleTabClick = (tabId: TabType) => {
+  const handleTabClick = (tabId: OwnerMobileTabType) => {
     onTabChange(tabId);
     if (externalOnClose) {
       externalOnClose();
@@ -56,6 +78,49 @@ export default function OwnerBottomNav({
 
   return (
     <>
+      {/* Fixed bottom tab bar (always visible on mobile) */}
+      <nav
+        className="owner-bottom-nav-safe fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur-md"
+        aria-label="أقسام المالك"
+      >
+        <div className="relative z-10 mx-auto grid max-w-lg grid-cols-5 gap-0.5 px-1.5 py-1.5">
+          {BOTTOM_TABS.map((tab) => {
+            const isActive = bottomSelectionActive && isBottomBarActive(tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleTabClick(tab.id)}
+                className={cn(
+                  'flex min-h-[52px] min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold transition-colors touch-target sm:text-[10px]',
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-600'
+                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800',
+                )}
+              >
+                <span className="flex [&>svg]:h-[18px] [&>svg]:w-[18px] sm:[&>svg]:h-5 sm:[&>svg]:w-5">
+                  {tab.icon}
+                </span>
+                <span className="line-clamp-2 max-h-8 w-full text-center leading-tight">{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => handleTabClick('profile')}
+            className={cn(
+              'flex min-h-[52px] min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold transition-colors touch-target sm:text-[10px]',
+              activeTab === 'profile'
+                ? 'bg-indigo-50 text-indigo-600'
+                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800',
+            )}
+          >
+            <User className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            <span className="line-clamp-2 max-h-8 w-full text-center leading-tight">الملف</span>
+          </button>
+        </div>
+      </nav>
+
       {/* Backdrop */}
       <AnimatePresence>
         {isOpen && (
@@ -65,8 +130,8 @@ export default function OwnerBottomNav({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeSidebar}
-            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-            style={{ 
+            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
+            style={{
               top: 'env(safe-area-inset-top, 0px)',
               bottom: 'env(safe-area-inset-bottom, 0px)',
             }}
@@ -81,57 +146,108 @@ export default function OwnerBottomNav({
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ 
+            transition={{
               type: 'spring',
               damping: 25,
-              stiffness: 200
+              stiffness: 200,
             }}
             className="fixed top-0 right-0 bottom-0 z-50 w-[280px] max-w-[85vw]"
-            style={{ 
+            style={{
               top: 'env(safe-area-inset-top, 0px)',
               bottom: 'env(safe-area-inset-bottom, 0px)',
             }}
           >
             {/* Glassmorphism Sidebar Background */}
-            <div className="h-full bg-gradient-to-br from-gray-900/98 via-gray-900/95 to-gray-800/98 backdrop-blur-xl border-l border-white/10 shadow-2xl">
+            <div className="relative flex h-full flex-col border-l border-slate-200 bg-white shadow-2xl">
               {/* Sidebar Header */}
-              <div className="px-4 py-6 border-b border-white/10">
-                <h2 className="text-lg font-bold text-white">القائمة</h2>
-                <p className="text-xs text-gray-400 mt-1">اختر القسم المطلوب</p>
+              <div className="border-b border-slate-200 px-4 py-6">
+                <h2 className="text-lg font-bold text-slate-900">القائمة</h2>
+                <p className="mt-1 text-xs text-slate-500">المزيد من الأقسام</p>
               </div>
 
-              {/* Navigation Items */}
-              <div className="px-2 py-4 overflow-y-auto h-[calc(100%-120px)]">
-                {tabs.map((tab, index) => {
+              <div className="h-[calc(100%-140px)] overflow-y-auto px-2 py-4">
+                <p className="mb-2 px-2 text-xs font-semibold text-slate-400">سريع</p>
+                {BOTTOM_TABS.map((tab, index) => {
                   const isActive = activeTab === tab.id;
                   return (
                     <motion.button
                       key={tab.id}
                       initial={{ opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.05 }}
+                      transition={{ delay: index * 0.04 }}
                       onClick={() => handleTabClick(tab.id)}
-                      className={`w-full flex items-center gap-3 px-4 py-3.5 mb-2 rounded-xl transition-all duration-200 touch-target min-h-[44px] ${
+                      className={cn(
+                        'mb-2 flex min-h-[44px] w-full touch-target items-center gap-3 rounded-xl border px-4 py-3.5 transition-all duration-200 touch-manipulation',
                         isActive
-                          ? 'bg-primary/20 text-primary border border-primary/30 shadow-lg shadow-primary/10'
-                          : 'text-gray-300 hover:text-white hover:bg-gray-800/50 border border-transparent'
-                      }`}
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-600 shadow-sm shadow-indigo-500/10'
+                          : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50',
+                      )}
                     >
-                      <div className={`flex-shrink-0 transition-transform duration-200 ${
-                        isActive ? 'scale-110' : 'scale-100'
-                      }`}>
+                      <div
+                        className={cn(
+                          'flex-shrink-0 transition-transform duration-200',
+                          isActive ? 'scale-110 text-indigo-600' : 'scale-100 text-slate-500',
+                        )}
+                      >
                         {tab.icon}
                       </div>
-                      <span className={`text-sm font-medium flex-1 text-right ${
-                        isActive ? 'font-semibold' : 'font-medium'
-                      }`}>
+                      <span
+                        className={cn(
+                          'flex-1 text-right text-sm',
+                          isActive ? 'font-semibold' : 'font-medium',
+                        )}
+                      >
                         {tab.label}
                       </span>
                       {isActive && (
                         <motion.div
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
-                          className="w-2 h-2 rounded-full bg-primary shadow-lg shadow-primary/50"
+                          className="h-2 w-2 rounded-full bg-indigo-600 shadow-md shadow-indigo-500/50"
+                        />
+                      )}
+                    </motion.button>
+                  );
+                })}
+
+                <p className="mb-2 mt-3 px-2 text-xs font-semibold text-slate-400">أخرى</p>
+                {sidebarOnlyTabs.map((tab, index) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <motion.button
+                      key={tab.id}
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: (BOTTOM_TABS.length + index) * 0.04 }}
+                      onClick={() => handleTabClick(tab.id)}
+                      className={cn(
+                        'mb-2 flex min-h-[44px] w-full touch-target items-center gap-3 rounded-xl border px-4 py-3.5 transition-all duration-200 touch-manipulation',
+                        isActive
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-600 shadow-sm shadow-indigo-500/10'
+                          : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50',
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          'flex-shrink-0 transition-transform duration-200',
+                          isActive ? 'scale-110 text-indigo-600' : 'scale-100 text-slate-500',
+                        )}
+                      >
+                        {tab.icon}
+                      </div>
+                      <span
+                        className={cn(
+                          'flex-1 text-right text-sm',
+                          isActive ? 'font-semibold' : 'font-medium',
+                        )}
+                      >
+                        {tab.label}
+                      </span>
+                      {isActive && (
+                        <motion.div
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          className="h-2 w-2 rounded-full bg-indigo-600 shadow-md shadow-indigo-500/50"
                         />
                       )}
                     </motion.button>
@@ -139,9 +255,21 @@ export default function OwnerBottomNav({
                 })}
               </div>
 
-              {/* Sidebar Footer */}
-              <div className="absolute bottom-0 left-0 right-0 px-4 py-4 border-t border-white/10 bg-gray-900/50">
-                <p className="text-xs text-gray-500 text-center">إدارة الممتلكات</p>
+              <div className="absolute bottom-0 left-0 right-0 border-t border-slate-200 bg-slate-50/90 px-4 py-3">
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLogout();
+                      closeSidebar();
+                    }}
+                    className="mb-2 flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-red-200 bg-white py-2.5 text-sm font-semibold text-red-600 touch-target"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    تسجيل الخروج
+                  </button>
+                )}
+                <p className="text-center text-xs text-slate-500">إدارة الممتلكات</p>
               </div>
             </div>
           </motion.div>
@@ -150,4 +278,3 @@ export default function OwnerBottomNav({
     </>
   );
 }
-

@@ -1,18 +1,23 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { DollarSign, TrendingUp, TrendingDown, Ruler, Building2, Home, Users, Banknote } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { TrendingUp, TrendingDown, Wallet, ArrowDownToLine, Hourglass, Undo2, Home, Users, Building2, Banknote } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueries } from '@tanstack/react-query';
 import { ownerApi, advanceApi } from '@/lib/api';
 import { useOwnerAnimation } from '@/contexts/OwnerAnimationContext';
 import { useAuth } from '@/hooks/useAuth';
+import { cn } from '@/lib/utils';
+import OwnerNetTrendChart from './OwnerNetTrendChart';
+import { statCardClass } from './ownerPremiumTheme';
+import { OwnerWarmRippleNetHero } from './OwnerWarmRippleNetHero';
+import { Button } from '@/components/ui/button';
 
 interface MobileOwnerOverviewTabProps {
   month: number;
   year: number;
   selectedBuildingId?: string | null;
+  onNavigateToBuildings?: () => void;
 }
 
 interface FinancialSummary {
@@ -20,22 +25,60 @@ interface FinancialSummary {
   total_expenses_share: number;
   net_amount: number;
   total_area_owned: number;
+  settlements_this_period?: number;
   cancellation_refunds_share?: number;
+  cancellation_refunds_rent_services_share?: number;
+  cancellation_refunds_insurance_share?: number;
+}
+
+interface DashboardBuildingRow {
+  building: { id: string; name_ar: string };
+  share_percentage?: number | string;
+  total_units: number;
+  occupied_units: number;
+  total_income?: number;
+  period_rent_expected?: number;
+  period_rent_collected?: number;
+  period_rent_outstanding?: number;
 }
 
 interface DashboardData {
-  buildings?: Array<{
-    building: {
-      id: string;
-      name_ar: string;
-    };
-    total_units: number;
-    occupied_units: number;
-    total_income?: number;
-  }>;
+  buildings?: DashboardBuildingRow[];
 }
 
-export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId }: MobileOwnerOverviewTabProps) {
+function getSixMonthEndpoints(year: number, month: number) {
+  const end = new Date(year, month - 1, 1);
+  const out: { month: number; year: number }[] = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(end);
+    d.setMonth(d.getMonth() - i);
+    out.push({ month: d.getMonth() + 1, year: d.getFullYear() });
+  }
+  return out;
+}
+
+function StatIconBox({
+  children,
+  colorClass,
+}: {
+  children: React.ReactNode;
+  colorClass: string;
+}) {
+  return (
+    <div
+      className={cn('flex h-10 w-10 items-center justify-center rounded-lg', colorClass)}
+    >
+      {children}
+    </div>
+  );
+}
+
+export default function MobileOwnerOverviewTab({
+  month,
+  year,
+  selectedBuildingId,
+  onNavigateToBuildings,
+}: MobileOwnerOverviewTabProps) {
   const { user } = useAuth();
   const [displayNetAmount, setDisplayNetAmount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -43,7 +86,6 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
   const animationRef = useRef<number | null>(null);
   const { netAmountIncrease, clearAnimation } = useOwnerAnimation();
 
-  // Reset initialization when month/year changes
   useEffect(() => {
     setHasInitialized(false);
     setIsAnimating(false);
@@ -53,54 +95,73 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     clearAnimation();
   }, [month, year, clearAnimation]);
 
-  // Get total financial summary (all buildings)
   const { data: totalFinancialSummary, isLoading: isLoadingTotalSummary } = useQuery<FinancialSummary>({
     queryKey: ['owner-total-financial-summary', month, year],
     queryFn: () => ownerApi.getTotalFinancialSummary(month, year),
-    staleTime: 0, // Always consider data stale
-    gcTime: 0, // Don't cache in memory (was cacheTime in older versions)
+    staleTime: 0,
+    gcTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });
 
-  // Get building-specific financial summary
   const { data: buildingFinancialSummary, isLoading: isLoadingBuildingSummary } = useQuery<FinancialSummary>({
     queryKey: ['owner-financial-summary', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getFinancialSummary(month, year, selectedBuildingId || undefined),
     enabled: !!selectedBuildingId,
-    staleTime: 0, // Always consider data stale
-    gcTime: 0, // Don't cache in memory
+    staleTime: 0,
+    gcTime: 0,
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });
 
-  // Get dashboard data (filtered by building if selected)
   const { data: dashboardData, isLoading: isLoadingDashboard } = useQuery<DashboardData>({
     queryKey: ['owner-dashboard', month, year, selectedBuildingId],
     queryFn: () => ownerApi.getMyDashboard(month, year, selectedBuildingId || undefined),
-    staleTime: 0, // Always consider data stale
-    gcTime: 0, // Don't cache in memory
+    staleTime: 0,
+    gcTime: 0,
   });
 
-  // Get advances summary
   const { data: advancesSummary } = useQuery({
     queryKey: ['owner-advances-summary', user?.id],
     queryFn: () => advanceApi.getSummary(user?.id),
     enabled: !!user?.id,
   });
 
-  // Use building-specific summary if building selected, otherwise use total
+  const monthEndpoints = useMemo(() => getSixMonthEndpoints(year, month), [year, month]);
+
+  const trendQueries = useQueries({
+    queries: monthEndpoints.map((d) => ({
+      queryKey: ['owner-financial-summary-trend', d.month, d.year, selectedBuildingId ?? 'all'],
+      queryFn: () => ownerApi.getFinancialSummary(d.month, d.year, selectedBuildingId || undefined),
+      staleTime: 0,
+      gcTime: 0,
+    })),
+  });
+
+  const trendLoading = trendQueries.some((q) => q.isLoading);
+  const trendPoints = monthEndpoints.map((d, i) => ({
+    month: d.month,
+    year: d.year,
+    netAmount: trendQueries[i]?.data?.net_amount ?? 0,
+  }));
+
   const financialSummary = selectedBuildingId ? buildingFinancialSummary : totalFinancialSummary;
   const isLoadingSummary = selectedBuildingId ? isLoadingBuildingSummary : isLoadingTotalSummary;
 
-  const summary = financialSummary || {
+  const summary: FinancialSummary = financialSummary || {
     total_collections_share: 0,
     total_expenses_share: 0,
     net_amount: 0,
     total_area_owned: 0,
   };
 
-  // Initialize display amount on first load (no animation)
+  const selectedSharePct = (() => {
+    if (!selectedBuildingId || !dashboardData?.buildings?.length) return null;
+    const row = dashboardData.buildings.find((b) => b.building.id === selectedBuildingId);
+    if (!row) return null;
+    return Number(row.share_percentage ?? 0);
+  })();
+
   useEffect(() => {
     if (!hasInitialized && financialSummary && !isLoadingSummary) {
       setDisplayNetAmount(financialSummary.net_amount || 0);
@@ -108,94 +169,71 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     }
   }, [financialSummary, isLoadingSummary, hasInitialized]);
 
-  // Update display amount when summary changes (without animation unless triggered by socket)
   useEffect(() => {
     if (!hasInitialized) return;
-    
-    console.log('💰 Summary net_amount changed:', summary.net_amount, 'Display:', displayNetAmount, 'Animating:', isAnimating);
-    
     if (!isAnimating) {
-      // Not animating - sync display with summary
       setDisplayNetAmount(summary.net_amount || 0);
-      console.log('✅ Updated displayNetAmount to:', summary.net_amount);
     } else {
-      // If animating, check if summary changed significantly (more than expected increase)
       const expectedEnd = displayNetAmount + (netAmountIncrease || 0);
       const actualSummary = summary.net_amount || 0;
       const diff = Math.abs(actualSummary - expectedEnd);
-      
-      // If difference is significant (more than 10% of increase), something else changed
       if (diff > (netAmountIncrease || 0) * 0.1 && netAmountIncrease) {
-        // Update immediately and cancel animation
         setDisplayNetAmount(actualSummary);
         setIsAnimating(false);
         if (animationRef.current) {
           cancelAnimationFrame(animationRef.current);
         }
         clearAnimation();
-        console.log('⚠️ Animation interrupted, updated to:', actualSummary);
       }
     }
   }, [summary.net_amount, hasInitialized, isAnimating, displayNetAmount, netAmountIncrease, clearAnimation]);
 
-  // Animate only when triggered by socket event (real-time collection)
   useEffect(() => {
     if (!netAmountIncrease || netAmountIncrease <= 0 || !hasInitialized) {
       return;
     }
 
     const startValue = displayNetAmount;
-    // Use the latest summary value, or calculate expected end value
     const currentNetAmount = summary.net_amount || 0;
     const expectedEndValue = startValue + netAmountIncrease;
-    // Use the actual summary if it's close to expected, otherwise use expected
-    const endValue = Math.abs(currentNetAmount - expectedEndValue) < netAmountIncrease * 0.5 
-      ? currentNetAmount 
-      : expectedEndValue;
-    
-    // Only animate if there's an actual increase and endValue is greater than startValue
+    const endValue =
+      Math.abs(currentNetAmount - expectedEndValue) < netAmountIncrease * 0.5
+        ? currentNetAmount
+        : expectedEndValue;
+
     if (endValue <= startValue) {
       clearAnimation();
       return;
     }
 
-    // Cancel any existing animation
     if (animationRef.current) {
       cancelAnimationFrame(animationRef.current);
     }
 
     setIsAnimating(true);
-    
-    // Animation duration: 3-5 seconds (4000ms = 4 seconds)
     const duration = 4000;
     const startTime = Date.now();
-    
+
     const animate = () => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function for smooth animation (ease-out)
-      const easeOutCubic = 1 - Math.pow(1 - progress, 3);
+      const easeOutCubic = 1 - (1 - progress) ** 3;
       const currentValue = startValue + (endValue - startValue) * easeOutCubic;
-      
       setDisplayNetAmount(Math.round(currentValue));
-      
+
       if (progress < 1) {
         animationRef.current = requestAnimationFrame(animate);
       } else {
-        // Animation complete - ensure final value is set (use latest summary)
         const finalValue = summary.net_amount || endValue;
         setDisplayNetAmount(finalValue);
-        // Clear animation state after a brief delay
         setTimeout(() => {
           setIsAnimating(false);
           clearAnimation();
         }, 500);
       }
     };
-    
+
     animationRef.current = requestAnimationFrame(animate);
-    
     return () => {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
@@ -204,12 +242,65 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     };
   }, [netAmountIncrease, hasInitialized, summary.net_amount, displayNetAmount, clearAnimation]);
 
-  // Ensure display syncs with summary after animation completes
   useEffect(() => {
     if (hasInitialized && !isAnimating && !netAmountIncrease) {
       setDisplayNetAmount(summary.net_amount || 0);
     }
   }, [summary.net_amount, hasInitialized, isAnimating, netAmountIncrease]);
+
+  const totalSummary = totalFinancialSummary || {
+    total_collections_share: 0,
+    total_expenses_share: 0,
+    net_amount: 0,
+    total_area_owned: 0,
+  };
+
+  const col = summary.total_collections_share;
+  const exp = summary.total_expenses_share;
+  const net = summary.net_amount;
+  const stl = summary.settlements_this_period ?? 0;
+  const cancelRef = summary.cancellation_refunds_share ?? 0;
+  const cancelRs = summary.cancellation_refunds_rent_services_share ?? 0;
+  const cancelIns = summary.cancellation_refunds_insurance_share ?? 0;
+
+  let refundSubtitle: string | undefined;
+  if (cancelRef > 0) {
+    if (cancelRs > 0 && cancelIns > 0) {
+      refundSubtitle = `إيجار وخدمات: ${formatCurrency(cancelRs)} · تأمين: ${formatCurrency(cancelIns)}`;
+    } else if (cancelRs > 0) {
+      refundSubtitle = 'يُخصم من حصة التحصيل (إيجار وخدمات)';
+    } else if (cancelIns > 0) {
+      refundSubtitle = 'يُخصم من حصة التأمين';
+    }
+  }
+
+  const contributionItems = useMemo(() => {
+    const rows = dashboardData?.buildings || [];
+    const ranked = [...rows].sort((a, b) => {
+      const oa = a.period_rent_outstanding ?? 0;
+      const ob = b.period_rent_outstanding ?? 0;
+      const c = ob - oa;
+      if (c !== 0) return c;
+      return (b.period_rent_expected ?? 0) - (a.period_rent_expected ?? 0);
+    });
+    return ranked.map((b, i) => {
+      const expB = b.period_rent_expected ?? 0;
+      const coll = b.period_rent_collected ?? 0;
+      const out = b.period_rent_outstanding ?? 0;
+      const share = Number(b.share_percentage ?? 0);
+      const collectionProgress = expB > 0 ? Math.min(1, Math.max(0, coll / expB)) : 0;
+      return {
+        id: b.building.id,
+        rank: i + 1,
+        name: b.building.name_ar,
+        shareLabel: `حصة ${share.toFixed(0)}%`,
+        expectedIqd: expB,
+        collectedIqd: coll,
+        outstandingIqd: out,
+        collectionProgress,
+      };
+    });
+  }, [dashboardData?.buildings]);
 
   const totalBuildings = dashboardData?.buildings?.length || 0;
   const totalUnits = dashboardData?.buildings?.reduce((sum, b) => sum + (b.total_units || 0), 0) || 0;
@@ -219,358 +310,267 @@ export default function MobileOwnerOverviewTab({ month, year, selectedBuildingId
     return (
       <div className="space-y-4">
         {[1, 2, 3, 4].map((i) => (
-          <Card key={i} className="bg-gray-800/60 border-gray-700/50 animate-pulse">
-            <CardContent className="p-6">
-              <div className="h-24"></div>
-            </CardContent>
-          </Card>
+          <div
+            key={i}
+            className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-slate-100"
+          />
         ))}
       </div>
     );
   }
 
-  const totalSummary = totalFinancialSummary || {
-    total_collections_share: 0,
-    total_expenses_share: 0,
-    net_amount: 0,
-    total_area_owned: 0,
-  };
-
   return (
     <div className="space-y-4 pb-4">
-      {/* Total Financial Summary (All Buildings) - Always Visible */}
-      {!selectedBuildingId && (
-        <>
-          <Card className={`bg-gradient-to-br from-blue-600/30 via-blue-500/20 to-blue-600/30 border-2 border-blue-500/40 shadow-lg shadow-blue-500/20 transition-all duration-500`}>
-            <CardContent className="p-6">
-              <div className="text-center mb-4 relative">
-                <p className="text-sm text-blue-200 mb-1 font-medium">إجمالي صافي المبلغ (جميع المباني)</p>
-                <p className={`text-3xl md:text-4xl font-extrabold transition-all duration-300 ${
-                  totalSummary.net_amount >= 0 ? 'text-blue-300' : 'text-orange-300'
-                }`}>
-                  {formatCurrency(Math.abs(totalSummary.net_amount))} د.ع
-                </p>
-                {totalSummary.net_amount >= 0 ? (
-                  <div className="flex items-center justify-center gap-2 mt-2">
-                    <TrendingUp className="h-5 w-5 text-blue-300" />
-                    <p className="text-sm text-blue-200">إجمالي الأرباح</p>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-2 mt-2">
-                    <TrendingDown className="h-5 w-5 text-orange-300" />
-                    <p className="text-sm text-orange-200">إجمالي الخسارة</p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Total Collections and Expenses */}
-          <div className="grid grid-cols-2 gap-3">
-            <Card className="bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border-emerald-500/30">
-              <CardContent className="p-4">
-                <p className="text-xs text-gray-300 mb-1">إجمالي المجموعات</p>
-                <p className="text-2xl font-bold text-emerald-400">
-                  {formatCurrency(totalSummary.total_collections_share)} د.ع
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="bg-gradient-to-br from-red-500/20 to-red-600/10 border-red-500/30">
-              <CardContent className="p-4">
-                <p className="text-xs text-gray-300 mb-1">إجمالي المصروفات</p>
-                <p className="text-2xl font-bold text-red-400">
-                  {formatCurrency(totalSummary.total_expenses_share)} د.ع
-                </p>
-              </CardContent>
-            </Card>
+      <OwnerWarmRippleNetHero
+        className={selectedSharePct != null ? 'min-h-[220px]' : 'min-h-[190px]'}
+      >
+        <div className="px-6 py-8 text-center">
+        {selectedSharePct != null && (
+          <div className="mb-2 flex justify-center">
+            <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold text-white">
+              حصة الملكية: {selectedSharePct.toFixed(0)}%
+            </span>
           </div>
-
-          {(totalSummary.cancellation_refunds_share ?? 0) > 0 && (
-            <Card className="bg-gradient-to-br from-amber-500/15 to-amber-600/10 border-amber-500/30">
-              <CardContent className="p-4">
-                <p className="text-xs text-amber-200/90 mb-1">استرداد فسخ عقد (حصتك)</p>
-                <p className="text-[10px] text-amber-100/70 mb-2">ليست من المصاريف التشغيلية</p>
-                <p className="text-xl font-bold text-amber-300">
-                  {formatCurrency(totalSummary.cancellation_refunds_share ?? 0)} د.ع
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="text-center py-8">
-            <p className="text-gray-400 text-sm">اختر مبنى لعرض التفاصيل</p>
+        )}
+        <p className="text-[17px] font-semibold text-white/80">الرصيد الصافي</p>
+        <p className="mt-1 text-3xl font-extrabold text-white sm:text-4xl" dir="ltr">
+          {formatCurrency(Math.abs(displayNetAmount))} <span className="text-lg font-semibold">د.ع</span>
+        </p>
+        {isAnimating && netAmountIncrease && netAmountIncrease > 0 && (
+          <div className="mt-2 text-sm font-bold text-white">
+            +{formatCurrency(netAmountIncrease)} د.ع
           </div>
-        </>
-      )}
+        )}
+        {summary.net_amount >= 0 ? (
+          <div className="mt-2 flex items-center justify-center gap-1 text-white/90">
+            <TrendingUp className={cn('h-4 w-4', isAnimating && 'animate-bounce')} />
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center justify-center gap-1 text-amber-100">
+            <TrendingDown className="h-4 w-4" />
+          </div>
+        )}
+        </div>
+      </OwnerWarmRippleNetHero>
 
-      {/* Building-Specific Financial Summary - When Building Selected */}
-      {selectedBuildingId && financialSummary && (
-        <>
-          {/* Total Summary Header */}
-          <Card className="bg-gradient-to-br from-blue-600/20 via-blue-500/10 to-blue-600/20 border border-blue-500/30">
-            <CardContent className="p-4">
-              <div className="text-center">
-                <p className="text-xs text-blue-300 mb-2 font-medium">إجمالي (جميع المباني)</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <p className="text-gray-400">المجموعات</p>
-                    <p className="text-blue-300 font-bold">{formatCurrency(totalSummary.total_collections_share)} د.ع</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">المصروفات</p>
-                    <p className="text-red-300 font-bold">{formatCurrency(totalSummary.total_expenses_share)} د.ع</p>
-                  </div>
-                </div>
-                {(totalSummary.cancellation_refunds_share ?? 0) > 0 && (
-                  <p className="text-[11px] text-amber-200/90 mt-2">
-                    استرداد فسخ عقد (حصتك): {formatCurrency(totalSummary.cancellation_refunds_share ?? 0)} د.ع
-                    <span className="text-amber-100/60"> — ليست من المصاريف</span>
-                  </p>
-                )}
-                <p className="text-sm text-blue-200 mt-2 font-bold">
-                  صافي: {formatCurrency(totalSummary.net_amount)} د.ع
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+      {/* Stat grid */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className={statCardClass}>
+          <StatIconBox colorClass="bg-emerald-500/10 text-emerald-600">
+            <Wallet className="h-5 w-5" />
+          </StatIconBox>
+          <p className="mt-2 text-[11px] font-semibold text-slate-500">الإيرادات</p>
+          <p className="text-lg font-bold text-slate-900" dir="ltr">
+            {formatCurrency(col)} <span className="text-[11px] font-normal text-slate-500">د.ع</span>
+          </p>
+        </div>
+        <div className={statCardClass}>
+          <StatIconBox colorClass="bg-red-500/10 text-red-600">
+            <ArrowDownToLine className="h-5 w-5" />
+          </StatIconBox>
+          <p className="mt-2 text-[11px] font-semibold text-slate-500">المصاريف</p>
+          <p className="text-lg font-bold text-slate-900" dir="ltr">
+            {formatCurrency(exp)} <span className="text-[11px] font-normal text-slate-500">د.ع</span>
+          </p>
+        </div>
+      </div>
 
-          {/* Main Financial Summary - Large and Attractive with Animation */}
-          <Card className={`bg-gradient-to-br from-emerald-600/30 via-emerald-500/20 to-emerald-600/30 border-2 border-emerald-500/40 shadow-lg shadow-emerald-500/20 transition-all duration-500 ${
-            isAnimating ? 'scale-105 ring-4 ring-emerald-500/50 animate-pulse' : ''
-          }`}>
-            <CardContent className="p-6">
-              <div className="text-center mb-4 relative">
-                <p className="text-sm text-emerald-200 mb-1 font-medium">صافي المبلغ الشهري (هذا المبنى)</p>
-            <div className={`relative inline-block ${isAnimating ? '' : ''}`}>
-              <p className={`text-4xl md:text-5xl font-extrabold transition-all duration-300 ${
-                summary.net_amount >= 0 ? 'text-emerald-300' : 'text-orange-300'
-              } ${isAnimating ? 'scale-110' : ''}`}>
-                {formatCurrency(Math.abs(displayNetAmount))} د.ع
+      {cancelRef > 0 && (
+        <div className={statCardClass}>
+          <div className="flex items-start gap-2">
+            <StatIconBox colorClass="bg-amber-500/10 text-amber-600">
+              <Undo2 className="h-5 w-5" />
+            </StatIconBox>
+            <div className="min-w-0 flex-1 text-right">
+              <p className="text-[11px] font-semibold text-slate-500">استرداد فسخ عقد</p>
+              <p className="text-lg font-bold text-slate-900" dir="ltr">
+                {formatCurrency(cancelRef)} <span className="text-[11px] font-normal text-slate-500">د.ع</span>
               </p>
-              {isAnimating && netAmountIncrease && netAmountIncrease > 0 && (
-                <>
-                  <div className="absolute -top-3 -right-3 animate-bounce z-10">
-                    <div className="w-8 h-8 bg-emerald-400 rounded-full flex items-center justify-center shadow-lg">
-                      <TrendingUp className="h-5 w-5 text-white" />
-                    </div>
-                  </div>
-                  <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 animate-bounce z-10">
-                    <div className="bg-emerald-500 text-white px-3 py-1.5 rounded-full text-sm font-bold shadow-lg whitespace-nowrap">
-                      +{formatCurrency(netAmountIncrease)} د.ع
-                    </div>
-                  </div>
-                </>
+              {refundSubtitle && (
+                <p className="mt-1 text-[10px] font-medium text-slate-500">{refundSubtitle}</p>
               )}
             </div>
-            {summary.net_amount >= 0 ? (
-              <div className="flex items-center justify-center gap-2 mt-2">
-                <TrendingUp className={`h-5 w-5 text-emerald-300 ${isAnimating ? 'animate-bounce' : ''}`} />
-                <p className="text-sm text-emerald-200">أرباح</p>
-                {isAnimating && netAmountIncrease && netAmountIncrease > 0 && (
-                  <span className="text-xs text-emerald-300 animate-pulse font-bold">
-                    ↑ زيادة {formatCurrency(netAmountIncrease)} د.ع!
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2 mt-2">
-                <TrendingDown className="h-5 w-5 text-orange-300" />
-                <p className="text-sm text-orange-200">خسارة</p>
-              </div>
-            )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Financial Breakdown Cards */}
-          <div className="space-y-3">
-        {/* Collections Share */}
-        <Card className="bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border-emerald-500/30 shadow-md">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex-1">
-                <p className="text-sm text-gray-300 mb-1 font-medium">حصيلة المجموعات</p>
-                <p className="text-3xl font-bold text-emerald-400">
-                  {formatCurrency(summary.total_collections_share)} د.ع
-                </p>
-              </div>
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center shadow-lg">
-                <DollarSign className="h-8 w-8 text-emerald-400" />
-              </div>
-            </div>
-            {/* Progress Bar */}
-            {(summary.total_collections_share + summary.total_expenses_share) > 0 && (
-              <div className="w-full bg-gray-700/50 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-emerald-400 h-2 rounded-full transition-all duration-500"
-                  style={{
-                    width: `${(summary.total_collections_share / (summary.total_collections_share + summary.total_expenses_share)) * 100}%`
-                  }}
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Expenses Share */}
-        <Card className="bg-gradient-to-br from-red-500/20 to-red-600/10 border-red-500/30 shadow-md">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex-1">
-                <p className="text-sm text-gray-300 mb-1 font-medium">حصيلة المصروفات</p>
-                <p className="text-3xl font-bold text-red-400">
-                  {formatCurrency(summary.total_expenses_share)} د.ع
-                </p>
-              </div>
-              <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center shadow-lg">
-                <TrendingDown className="h-8 w-8 text-red-400" />
-              </div>
-            </div>
-            {/* Progress Bar */}
-            {(summary.total_collections_share + summary.total_expenses_share) > 0 && (
-              <div className="w-full bg-gray-700/50 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-red-400 h-2 rounded-full transition-all duration-500"
-                  style={{
-                    width: `${(summary.total_expenses_share / (summary.total_collections_share + summary.total_expenses_share)) * 100}%`
-                  }}
-                />
-              </div>
-            )}
-            {(summary.cancellation_refunds_share ?? 0) > 0 && (
-              <p className="text-xs text-amber-200/90 mt-3 text-right">
-                استرداد فسخ عقد (حصتك): {formatCurrency(summary.cancellation_refunds_share ?? 0)} د.ع
-                <span className="text-amber-100/60"> — ليست من المصاريف</span>
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Owner Share Area */}
-        <Card className="bg-gradient-to-br from-purple-500/20 to-purple-600/10 border-purple-500/30 shadow-md">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-sm text-gray-300 mb-1 font-medium">المساحة المملوكة</p>
-                <p className="text-3xl font-bold text-purple-400">
-                  {Number(summary.total_area_owned || 0).toFixed(2)} م²
-                </p>
-                {summary.total_area_owned > 0 && summary.total_collections_share > 0 && (
-                  <p className="text-xs text-gray-400 mt-1">
-                    {formatCurrency(summary.total_collections_share / summary.total_area_owned)} د.ع/م²
-                  </p>
-                )}
-              </div>
-              <div className="w-16 h-16 rounded-full bg-purple-500/20 flex items-center justify-center shadow-lg">
-                <Ruler className="h-8 w-8 text-purple-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Pending Advances */}
-        {advancesSummary && (advancesSummary.total_pending_loans > 0 || advancesSummary.total_pending_debts > 0) && (
-          <Card className="bg-gradient-to-br from-orange-900/40 to-orange-800/40 border-orange-700/50 shadow-md">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Banknote className="h-5 w-5 text-orange-400" />
-                  <span className="text-sm text-orange-200 font-medium">السلف المعلقة</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                {advancesSummary.total_pending_loans > 0 && (
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs text-orange-300">سلف مستلمة:</p>
-                    <p className="text-xl font-bold text-orange-400">
-                      {formatCurrency(advancesSummary.total_pending_loans)} د.ع
-                    </p>
-                  </div>
-                )}
-                {advancesSummary.total_pending_debts > 0 && (
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs text-emerald-300">ديون مستحقة:</p>
-                    <p className="text-xl font-bold text-emerald-400">
-                      {formatCurrency(advancesSummary.total_pending_debts)} د.ع
-                    </p>
-                  </div>
-                )}
-                {advancesSummary.pending_advances_count > 0 && (
-                  <p className="text-xs text-orange-300 mt-2">
-                    {advancesSummary.pending_advances_count} معاملة معلقة
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
           </div>
-        </>
+        </div>
       )}
 
-      {/* Quick Stats Grid - Always Show (filtered by building if selected) */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className={statCardClass}>
+          <StatIconBox colorClass="bg-indigo-500/10 text-indigo-600">
+            <TrendingUp className="h-5 w-5" />
+          </StatIconBox>
+          <p className="mt-2 text-[11px] font-semibold text-slate-500">رصيدك الصافي</p>
+          <p className="text-lg font-bold text-slate-900" dir="ltr">
+            {formatCurrency(net)} <span className="text-[11px] font-normal text-slate-500">د.ع</span>
+          </p>
+        </div>
+        <div className={statCardClass}>
+          <StatIconBox colorClass="bg-amber-500/10 text-amber-600">
+            <Hourglass className="h-5 w-5" />
+          </StatIconBox>
+          <p className="mt-2 text-[11px] font-semibold text-slate-500">تسوية السلف</p>
+          <p className="text-lg font-bold text-slate-900" dir="ltr">
+            {formatCurrency(stl)} <span className="text-[11px] font-normal text-slate-500">د.ع</span>
+          </p>
+        </div>
+      </div>
+
+      <OwnerNetTrendChart points={trendPoints} isLoading={trendLoading} />
+
+      {/* Portfolio summary (all buildings) — small context when a building is selected */}
       {selectedBuildingId && (
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3 text-center text-sm text-slate-700">
+          <p className="text-xs font-medium text-slate-500">إجمالي (جميع المباني)</p>
+          <p className="mt-1 font-semibold text-slate-900" dir="ltr">
+            صافي: {formatCurrency(totalSummary.net_amount)} د.ع
+          </p>
+        </div>
+      )}
+
+      {/* Building contribution */}
+      <div className="pt-1">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-[17px] font-semibold text-slate-900">مساهمة العقارات</h3>
+          {onNavigateToBuildings && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto p-0 text-sm font-semibold text-indigo-600 hover:bg-transparent hover:text-indigo-700"
+              onClick={onNavigateToBuildings}
+            >
+              التفاصيل
+            </Button>
+          )}
+        </div>
+        {contributionItems.length === 0 ? (
+          <p className="text-sm text-slate-500">لا توجد عقارات</p>
+        ) : (
+          <div className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/5">
+            {contributionItems.map((item, i) => (
+              <div key={item.id}>
+                {i > 0 && <div className="my-2 h-px bg-slate-200" />}
+                <div className="flex gap-2 py-1">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-600">
+                    {item.rank}
+                  </div>
+                  <div className="min-w-0 flex-1 text-right">
+                    <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                    <p className="text-[11px] text-slate-500">{item.shareLabel}</p>
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-800">
+                      محصّل {formatCurrency(item.collectedIqd)} · متبقي {formatCurrency(item.outstandingIqd)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-left">
+                    <p className="text-sm font-bold text-slate-900">
+                      {item.expectedIqd > 0
+                        ? `${Math.round(item.collectionProgress * 100)}%`
+                        : '—'}
+                    </p>
+                    <div className="mt-1 h-1.5 w-20 overflow-hidden rounded bg-slate-200">
+                      <div
+                        className="h-full rounded bg-indigo-600"
+                        style={{
+                          width: `${(item.expectedIqd > 0 ? item.collectionProgress : 0) * 100}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-0.5 text-[9px] font-semibold text-slate-500">من المستحق</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Area + quick stats */}
+      <div className={statCardClass}>
+        <p className="text-sm font-semibold text-slate-500">المساحة المملوكة</p>
+        <p className="text-2xl font-bold text-slate-900">
+          {Number(summary.total_area_owned || 0).toFixed(2)} م²
+        </p>
+        {summary.total_area_owned > 0 && summary.total_collections_share > 0 && (
+          <p className="text-xs text-slate-500">
+            {formatCurrency(summary.total_collections_share / summary.total_area_owned)} د.ع/م²
+          </p>
+        )}
+      </div>
+
+      {totalBuildings > 0 && (
         <div className="grid grid-cols-2 gap-3">
-          <Card className="bg-gray-800/60 border-gray-700/50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 mb-1">المباني</p>
-                  <p className="text-xl font-bold text-white">{totalBuildings}</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
-                  <Building2 className="w-5 h-5 text-blue-400" />
-                </div>
+          <div className={statCardClass}>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500">المباني</p>
+                <p className="text-xl font-bold text-slate-900">{totalBuildings}</p>
               </div>
-            </CardContent>
-          </Card>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
+                <Building2 className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+          <div className={statCardClass}>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500">إجمالي الوحدات</p>
+                <p className="text-xl font-bold text-slate-900">{totalUnits}</p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                <Home className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+          <div className={statCardClass}>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500">وحدات مشغولة</p>
+                <p className="text-xl font-bold text-emerald-700">{occupiedUnits}</p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                <Users className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+          <div className={statCardClass}>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500">نسبة الإشغال</p>
+                <p className="text-xl font-bold text-slate-900">
+                  {totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0}%
+                </p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-100 text-violet-600">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-          <Card className="bg-gray-800/60 border-gray-700/50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 mb-1">إجمالي الوحدات</p>
-                  <p className="text-xl font-bold text-white">{totalUnits}</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-                  <Home className="w-5 h-5 text-green-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gray-800/60 border-gray-700/50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 mb-1">وحدات مشغولة</p>
-                  <p className="text-xl font-bold text-green-400">{occupiedUnits}</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-emerald-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gray-800/60 border-gray-700/50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 mb-1">نسبة الإشغال</p>
-                  <p className="text-xl font-bold text-white">
-                    {totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0}%
-                  </p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-purple-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+      {advancesSummary && (advancesSummary.total_pending_loans > 0 || advancesSummary.total_pending_debts > 0) && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
+          <div className="mb-2 flex items-center gap-2 text-amber-900">
+            <Banknote className="h-5 w-5" />
+            <span className="text-sm font-semibold">السلف المعلقة</span>
+          </div>
+          {advancesSummary.total_pending_loans > 0 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-amber-800">سلف مستلمة:</span>
+              <span className="font-bold text-amber-900" dir="ltr">
+                {formatCurrency(advancesSummary.total_pending_loans)} د.ع
+              </span>
+            </div>
+          )}
+          {advancesSummary.total_pending_debts > 0 && (
+            <div className="mt-1 flex justify-between text-sm">
+              <span className="text-slate-700">ديون مستحقة:</span>
+              <span className="font-bold text-emerald-700" dir="ltr">
+                {formatCurrency(advancesSummary.total_pending_debts)} د.ع
+              </span>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
-

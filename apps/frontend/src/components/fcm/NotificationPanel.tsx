@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import axios from 'axios';
+import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { useNotificationContext } from '@/contexts/NotificationContext';
@@ -25,9 +26,19 @@ interface Notification {
 
 interface NotificationPanelProps {
   user: { id: string; role: string } | null;
+  /** Replaces default rounded bell trigger (e.g. owner mobile 44×44 bordered icon). */
+  triggerButtonClassName?: string;
+  triggerIconClassName?: string;
+  /** Class on the outer trigger wrapper (e.g. `flex` + size for header alignment). */
+  triggerClassName?: string;
 }
 
-export default function NotificationPanel({ user }: NotificationPanelProps) {
+export default function NotificationPanel({
+  user,
+  triggerButtonClassName,
+  triggerIconClassName,
+  triggerClassName,
+}: NotificationPanelProps) {
   const { onNotificationReceived, notifications, setNotifications, unreadCount } = useNotificationContext();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -776,15 +787,25 @@ export default function NotificationPanel({ user }: NotificationPanelProps) {
 
   return (
     <>
-      <div className="relative">
+      <div className={cn('relative', triggerClassName)}>
         {/* Bell Icon with Badge */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className={cn(
+            'relative p-2 rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-gray-800',
+            triggerButtonClassName,
+          )}
           aria-label="الإشعارات"
         >
-          <Bell className="w-6 h-6 text-gray-700 dark:text-gray-300" />
-          <NotificationBadge count={unreadCount} platform={platform} />
+          <span className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center">
+            <Bell
+              className={cn(
+                'h-6 w-6 text-gray-700 dark:text-gray-300',
+                triggerIconClassName,
+              )}
+            />
+            <NotificationBadge count={unreadCount} platform={platform} />
+          </span>
         </button>
         
         {/* Render inline for desktop */}

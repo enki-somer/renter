@@ -10,32 +10,30 @@ export default function NotificationBadge({ count, platform = 'web' }: Notificat
 
   const displayCount = count > 99 ? '99+' : count.toString();
 
-  // iOS-style badge (bubble with shadow)
+  // iOS-style — pinned to top-trailing of the bell icon (24×24) box
   if (platform === 'ios') {
     return (
-      <span className="absolute -top-1 -left-1 flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-gradient-to-br from-red-500 to-red-600 text-white text-xs font-bold rounded-full shadow-lg border-2 border-white dark:border-gray-900 animate-in zoom-in-50 duration-200 animate-pulse">
+      <span className="absolute -right-px -top-px z-10 flex min-h-[17px] min-w-[17px] translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-none text-white shadow-sm animate-in zoom-in-50 duration-200 [background:linear-gradient(180deg,#ff3b30,#e02d20)]">
         {displayCount}
       </span>
     );
   }
 
-  // Android-style badge (dot for single, number for multiple)
   if (platform === 'android') {
     if (count === 1) {
       return (
-        <span className="absolute -top-0.5 -left-0.5 w-3 h-3 bg-gradient-to-br from-red-500 to-red-600 rounded-full border-2 border-white dark:border-gray-900 animate-in zoom-in-50 duration-200 animate-pulse"></span>
+        <span className="absolute -right-px -top-px z-10 h-2.5 w-2.5 translate-x-1/2 -translate-y-1/2 [background:linear-gradient(180deg,#ff3b30,#e02d20)] rounded-full shadow-sm animate-in zoom-in-50 duration-200" />
       );
     }
     return (
-      <span className="absolute -top-1 -left-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-gradient-to-br from-red-500 to-red-600 text-white text-[10px] font-bold rounded-full border-2 border-white dark:border-gray-900 animate-in zoom-in-50 duration-200 animate-pulse">
+      <span className="absolute -right-px -top-px z-10 flex h-4 min-w-[16px] translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-0.5 text-[9px] font-bold leading-none text-white [background:linear-gradient(180deg,#ff3b30,#e02d20)] shadow-sm animate-in zoom-in-50 duration-200">
         {displayCount}
       </span>
     );
   }
 
-  // Web/default style (simple badge)
   return (
-    <span className="absolute -top-1 -left-1 flex items-center justify-center min-w-[22px] h-[22px] px-1.5 bg-gradient-to-br from-[#6d1625] to-red-700 text-white text-xs font-bold rounded-full shadow-lg border-2 border-white dark:border-gray-900 animate-in zoom-in-50 duration-200 animate-pulse">
+    <span className="absolute -right-px -top-px z-10 flex h-[18px] min-w-[18px] translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums leading-none text-white [background:linear-gradient(180deg,#ff3b30,#e02d20)] shadow-sm animate-in zoom-in-50 duration-200">
       {displayCount}
     </span>
   );

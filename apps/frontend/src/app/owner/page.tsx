@@ -372,7 +372,10 @@ function OwnerDashboardContent() {
 
   return (
     <ProtectedRoute allowedRoles={['owner']}>
-      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
+      <div
+        className="flex min-h-screen flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 ios-safe-area"
+        dir="rtl"
+      >
         <MobileOwnerDashboard
           month={selectedMonth}
           year={selectedYear}
