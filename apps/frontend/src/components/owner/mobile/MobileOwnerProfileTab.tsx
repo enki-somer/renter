@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Camera, ChevronLeft, Eye, EyeOff, LogOut, Shield, User } from 'lucide-react';
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import QueenLogo from '@/components/ui/queen-logo';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
-import LegalDocumentModal, { type LegalDocKind } from '@/components/login/LegalDocumentModal';
+import { PRIVACY_POLICY_PATH, TERMS_OF_USE_PATH } from '@/lib/legalUrls';
 
 function passwordStrength(pw: string): number {
   if (pw.length === 0) return 0;
@@ -205,7 +206,6 @@ export default function MobileOwnerProfileTab({ onLogout }: MobileOwnerProfileTa
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [personalOpen, setPersonalOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
-  const [legalOpen, setLegalOpen] = useState<LegalDocKind | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const { data: profile } = useQuery({
@@ -268,20 +268,18 @@ export default function MobileOwnerProfileTab({ onLogout }: MobileOwnerProfileTa
         <p>قسم إدارة العقود</p>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
-        <button
-          type="button"
-          onClick={() => setLegalOpen('privacy')}
+        <Link
+          href={PRIVACY_POLICY_PATH}
           className={cn('text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline', ownerPremium.ringFocus)}
         >
           سياسة الخصوصية
-        </button>
-        <button
-          type="button"
-          onClick={() => setLegalOpen('terms')}
+        </Link>
+        <Link
+          href={TERMS_OF_USE_PATH}
           className={cn('text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline', ownerPremium.ringFocus)}
         >
           شروط الاستخدام
-        </button>
+        </Link>
       </div>
 
       <div className="mt-8 flex justify-center">
@@ -304,10 +302,6 @@ export default function MobileOwnerProfileTab({ onLogout }: MobileOwnerProfileTa
           onClose={() => setSecurityOpen(false)}
           onLogout={onLogout}
         />
-      ) : null}
-
-      {legalOpen ? (
-        <LegalDocumentModal open document={legalOpen} onClose={() => setLegalOpen(null)} />
       ) : null}
 
       <ConfirmationDialog

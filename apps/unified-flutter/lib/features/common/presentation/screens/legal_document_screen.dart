@@ -15,7 +15,7 @@ class LegalDocumentScreen extends StatefulWidget {
 }
 
 class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
-  bool _english = false;
+  bool _english = true;
   bool _pdfLoading = false;
 
   Future<void> _sharePdf() async {
