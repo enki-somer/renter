@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { 
   Building2, 
   Users, 
-  BarChart3, 
   Home,
   Menu,
   X,
@@ -14,6 +13,7 @@ import {
   Bell,
   ChevronRight,
   Briefcase,
+  Settings,
 } from 'lucide-react';
 import QueenLogo from '../ui/queen-logo';
 import { useState } from 'react';
@@ -91,13 +91,12 @@ const navigationItems: NavigationItem[] = [
     gradient: 'from-indigo-500 to-blue-500'
   },
   {
-    name: 'التقارير',
-    name_en: 'Analytics',
-    href: '/reports',
-    icon: BarChart3,
-    description: 'التقارير والإحصائيات',
-    gradient: 'from-rose-500 to-pink-500',
-    disabled: true
+    name: 'الإعدادات',
+    name_en: 'Settings',
+    href: '/settings',
+    icon: Settings,
+    description: 'إعدادات الحساب',
+    gradient: 'from-slate-500 to-gray-500'
   }
 ];
 

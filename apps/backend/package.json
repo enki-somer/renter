@@ -20,6 +20,8 @@
     "create-iraqi-leases": "ts-node src/scripts/create-iraqi-leases.ts",
     "create-iraqi-payments": "ts-node src/scripts/create-iraqi-payments.ts",
     "cleanup-db": "ts-node src/scripts/cleanup-database.ts",
+    "reset-db-data": "ts-node src/scripts/reset-db-data.ts",
+    "reset-db-data:prod": "node dist/scripts/reset-db-data.js",
     "cleanup-mock": "ts-node src/scripts/cleanup-database.ts --mock-only",
     "export-data": "ts-node src/scripts/export-data.ts",
     "fix-migration": "ts-node src/scripts/fix-migration.ts",

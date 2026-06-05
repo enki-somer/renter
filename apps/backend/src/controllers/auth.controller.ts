@@ -166,6 +166,50 @@ export class AuthController {
   }
 
   /**
+   * Change current user's password
+   * PUT /api/auth/me/password
+   */
+  static async changePassword(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Not authenticated',
+          message_ar: 'غير مصادق عليه',
+          timestamp: new Date().toISOString(),
+        };
+        return res.status(401).json(response);
+      }
+
+      const { current_password, new_password } = req.body;
+
+      await AuthService.changePassword(req.user.id, current_password, new_password);
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'Password changed successfully',
+        message_ar: 'تم تغيير كلمة المرور بنجاح',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.json(response);
+    } catch (error: any) {
+      console.error('Error changing password:', error);
+
+      const isWrongPassword = error.message === 'Current password is incorrect';
+      const response: ApiResponse = {
+        success: false,
+        error: error.message,
+        message: isWrongPassword ? 'Current password is incorrect' : 'Failed to change password',
+        message_ar: isWrongPassword ? 'كلمة المرور الحالية غير صحيحة' : 'فشل في تغيير كلمة المرور',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(isWrongPassword ? 400 : 500).json(response);
+    }
+  }
+
+  /**
    * Get user's assigned buildings
    * GET /api/auth/my-buildings
    */

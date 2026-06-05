@@ -174,6 +174,35 @@ export class AuthService {
   }
 
   /**
+   * Change password for the current user
+   */
+  static async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const result = await DatabaseService.query<{ password_hash: string }>(
+      `SELECT password_hash FROM users WHERE id = $1 AND status = 'active'`,
+      [userId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new Error('User not found');
+    }
+
+    const passwordMatch = await bcrypt.compare(currentPassword, result.rows[0].password_hash);
+    if (!passwordMatch) {
+      throw new Error('Current password is incorrect');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await DatabaseService.query(
+      `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
+      [passwordHash, userId]
+    );
+  }
+
+  /**
    * Verify JWT token
    */
   static verifyToken(token: string): { id: string; email_or_phone: string; role: string } {

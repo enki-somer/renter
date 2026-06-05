@@ -22,6 +22,16 @@ router.post('/auth/logout', AuthController.logout);
 // Protected routes
 router.get('/auth/me', authenticate, AuthController.getMe);
 router.get('/auth/my-buildings', authenticate, AuthController.getMyBuildings);
+router.put(
+  '/auth/me/password',
+  authenticate,
+  [
+    body('current_password').notEmpty().withMessage('Current password is required'),
+    body('new_password').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+  ],
+  validateRequest,
+  AuthController.changePassword
+);
 
 export default router;
 

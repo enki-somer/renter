@@ -1060,6 +1060,13 @@ export const authApi = {
     const response = await api.get<ApiResponse<Building[]>>('/auth/my-buildings');
     return response.data.data || [];
   },
+
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    await api.put('/auth/me/password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
 };
 
 // Insurance API
