@@ -85,6 +85,7 @@ export default function BuildingCreationWizard({ onClose, onSuccess, initialData
             updateFloors={wizard.updateFloors}
             updateFloor={wizard.updateFloor}
             addFloor={wizard.addFloor}
+            toggleSpecialFloor={wizard.toggleSpecialFloor}
             removeFloor={wizard.removeFloor}
             applyBulkAction={wizard.applyBulkAction}
             validateStep={wizard.validateStep}

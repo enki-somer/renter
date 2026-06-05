@@ -17,6 +17,7 @@ import TenantProfileModal from '../../../components/building/TenantProfileModal'
 import CancelLeaseModal from '../../../components/building/CancelLeaseModal';
 import { useAssignTenantFlow } from '../../../hooks/useAssignTenantFlow';
 import { toast } from 'sonner';
+import { sortFloors, sortUnitsByNumber } from '../../../utils/floorSequenceUtils';
 
 export default function BuildingDetailPage() {
   const params = useParams();
@@ -328,6 +329,16 @@ export default function BuildingDetailPage() {
         return;
       }
       
+      const duplicate = (floor.units || []).some(
+        (u) => u.unit_number.trim().toUpperCase() === (unitData.unit_number || '').trim().toUpperCase()
+      );
+      if (duplicate) {
+        toast.error('خطأ', {
+          description: `الوحدة ${unitData.unit_number} موجودة بالفعل في هذا الطابق`,
+        });
+        return;
+      }
+
       createUnitMutation.mutate({
         ...unitData,
         floor_id: floorId,
@@ -682,8 +693,11 @@ export default function BuildingDetailPage() {
     );
   }
 
-  const floors = building.floors || [];
-  const units = floors.flatMap(floor => floor.units || []);
+  const floors = sortFloors(building.floors || []).map((floor) => ({
+    ...floor,
+    units: sortUnitsByNumber(floor.units || []),
+  }));
+  const units = floors.flatMap((floor) => floor.units || []);
   
   // Deduplicate units by ID to prevent React key conflicts
   const uniqueUnits = units.filter((unit, index, self) => 
@@ -793,8 +807,9 @@ export default function BuildingDetailPage() {
 
         {showUnitForm && (
           <UnitFormModal
+            key={selectedUnit?.id ?? `new-${selectedFloorId ?? 'none'}`}
             unit={selectedUnit || undefined}
-            floors={building?.floors || []}
+            floors={floors}
             selectedFloorId={selectedFloorId}
             isOpen={showUnitForm}
             onClose={() => {
@@ -824,6 +839,7 @@ export default function BuildingDetailPage() {
           <FloorFormModal
             floor={selectedFloor || undefined}
             buildingId={buildingId}
+            existingFloors={building.floors || []}
             isOpen={showFloorForm}
             onClose={() => {
               setShowFloorForm(false);

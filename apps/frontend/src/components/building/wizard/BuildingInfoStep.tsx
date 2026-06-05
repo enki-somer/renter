@@ -85,6 +85,9 @@ export default function BuildingInfoStep({
               error={state.errors.total_floors}
               required
             />
+            <p className="text-xs text-gray-500 mt-1">
+              يشمل القبو والطابق الأرضي إن وُجدا. يمكن تفعيلهما لاحقاً في خطوة تكوين الطوابق.
+            </p>
           </div>
 
           <div>

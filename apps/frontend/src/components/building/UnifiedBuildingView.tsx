@@ -40,6 +40,7 @@ import { useUnitNotifications } from '../../hooks/useUnitNotifications';
 import AssignTenantModals from './AssignTenantModals';
 import UnitNotificationIndicator from './UnitNotificationIndicator';
 import UnitNotificationsModal from './UnitNotificationsModal';
+import { sortUnitsByFloorAndNumber, sortUnitsByNumber } from '../../utils/floorSequenceUtils';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -915,14 +916,20 @@ export default function UnifiedBuildingView({
       .filter((u, i, arr) => i === arr.findIndex(x => x.id === u.id));
   }, [units, searchTerm, filterStatus, activeFloorId, occupiedUnits]);
 
+  const sortedFilteredUnits = useMemo(
+    () => sortUnitsByFloorAndNumber(filteredUnits, floors),
+    [filteredUnits, floors]
+  );
+
   // ── Floor groups for Mode A ───────────────────────────────────────────────
   const floorGroups = useMemo(
     () =>
-      floors
+      [...floors]
         .filter(f => activeFloorId === 'all' || f.id === activeFloorId)
+        .sort((a, b) => a.floor_number - b.floor_number)
         .map(f => ({
           ...f,
-          units: filteredUnits.filter(u => u.floor_id === f.id),
+          units: sortUnitsByNumber(filteredUnits.filter(u => u.floor_id === f.id)),
         })),
     [floors, filteredUnits, activeFloorId]
   );
@@ -1640,9 +1647,9 @@ export default function UnifiedBuildingView({
                 <EmptyState searchTerm={searchTerm} onAddUnit={onAddUnit} />
               )
             ) : /* ── Mode B: Global Units ── */
-            filteredUnits.length > 0 ? (
+            sortedFilteredUnits.length > 0 ? (
               <div className="grid grid-cols-4 gap-3">
-                {filteredUnits.map(unit => (
+                {sortedFilteredUnits.map(unit => (
                   <UnitCard
                     key={unit.id}
                     unit={unit}

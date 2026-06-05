@@ -7,6 +7,16 @@ import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { toast } from 'sonner';
+import {
+  addUpperFloor,
+  formatUnitNumber,
+  getDefaultFloorNameAr,
+  getFloorBadgeLabel,
+  getSortedFloorIndices,
+  hasBasement,
+  hasGround,
+  toggleSpecialFloor,
+} from '../../utils/floorSequenceUtils';
 
 interface BuildingEditData {
   building: Partial<Building>;
@@ -120,31 +130,42 @@ export default function BuildingSettingsModal({
   };
 
   const addFloor = () => {
-    const maxFloorNumber = Math.max(...formData.floors.map(f => f.floor_number), 0);
-    setFormData(prev => ({
+    setFormData((prev) => {
+      const newFloors = addUpperFloor(prev.floors, (n) => ({
+        floor_number: n,
+        name_ar: getDefaultFloorNameAr(n),
+        total_units: 0,
+        units: [],
+      }));
+      return { ...prev, floors: newFloors };
+    });
+    setExpandedFloors((prev) => new Set([...prev, formData.floors.length]));
+  };
+
+  const handleToggleSpecialFloor = (type: 'basement' | 'ground', enabled: boolean) => {
+    setFormData((prev) => ({
       ...prev,
-      floors: [
-        ...prev.floors,
-        {
-          floor_number: maxFloorNumber + 1,
-          name_ar: '',
-          total_units: 0,
-          units: [],
-        },
-      ],
+      floors: toggleSpecialFloor(prev.floors, type, enabled, (n) => ({
+        floor_number: n,
+        name_ar: getDefaultFloorNameAr(n),
+        total_units: 0,
+        units: [],
+      })),
     }));
-    setExpandedFloors(prev => new Set([...prev, formData.floors.length]));
   };
 
   const removeFloor = (index: number) => {
     const floor = formData.floors[index];
     if (floor.id) {
-      // Existing floor - confirm deletion
-      if (!confirm(`هل أنت متأكد من حذف الطابق ${floor.floor_number}؟ سيتم حذف جميع الوحدات المرتبطة به.`)) {
+      if (
+        !confirm(
+          `هل أنت متأكد من حذف الطابق ${getFloorBadgeLabel(floor.floor_number)}؟ سيتم حذف جميع الوحدات المرتبطة به.`
+        )
+      ) {
         return;
       }
     }
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       floors: prev.floors.filter((_, i) => i !== index),
     }));
@@ -161,7 +182,7 @@ export default function BuildingSettingsModal({
 
   const addUnit = (floorIndex: number) => {
     const floor = formData.floors[floorIndex];
-    const unitNumber = `${floor.floor_number}${(floor.units.length + 1).toString().padStart(2, '0')}`;
+    const unitNumber = formatUnitNumber(floor.floor_number, floor.units.length + 1);
     
     setFormData(prev => ({
       ...prev,
@@ -353,22 +374,50 @@ export default function BuildingSettingsModal({
                   className="flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
-                  إضافة طابق
+                  إضافة طابق علوي
                 </Button>
               </div>
 
+              <div className="flex flex-wrap gap-3 mb-4">
+                <button
+                  type="button"
+                  onClick={() => handleToggleSpecialFloor('basement', !hasBasement(formData.floors))}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    hasBasement(formData.floors)
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-white text-gray-700 border-gray-300 hover:border-primary/50'
+                  }`}
+                >
+                  قبو (-1)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSpecialFloor('ground', !hasGround(formData.floors))}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    hasGround(formData.floors)
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-white text-gray-700 border-gray-300 hover:border-primary/50'
+                  }`}
+                >
+                  طابق أرضي (0)
+                </button>
+              </div>
+
               <div className="space-y-4">
-                {formData.floors.map((floor, floorIndex) => (
+                {getSortedFloorIndices(formData.floors).map((floorIndex) => {
+                  const floor = formData.floors[floorIndex];
+                  return (
                   <Card key={floorIndex} className="overflow-hidden">
-                    {/* Floor Header */}
-                    <div 
+                    <div
                       className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
                       onClick={() => toggleFloorExpansion(floorIndex)}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                           <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
-                            <span className="text-lg font-bold text-primary">{floor.floor_number}</span>
+                            <span className="text-sm font-bold text-primary">
+                              {getFloorBadgeLabel(floor.floor_number)}
+                            </span>
                           </div>
                           
                           <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -421,7 +470,6 @@ export default function BuildingSettingsModal({
                       </div>
                     </div>
 
-                    {/* Floor Units */}
                     {expandedFloors.has(floorIndex) && (
                       <div className="border-t p-4 bg-gray-50">
                         <div className="flex items-center justify-between mb-4">
@@ -568,7 +616,8 @@ export default function BuildingSettingsModal({
                       </div>
                     )}
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
