@@ -146,6 +146,7 @@ export interface WizardStepProps {
   updateFloors: (floors: WizardFloor[]) => void;
   updateFloor: (index: number, data: Partial<WizardFloor>) => void;
   addFloor: () => void;
+  toggleSpecialFloor: (type: 'basement' | 'ground', enabled: boolean) => void;
   removeFloor: (index: number) => void;
   addUnit: (floorIndex: number, unit: WizardUnit) => void;
   removeUnit: (floorIndex: number, unitIndex: number) => void;

@@ -16,6 +16,15 @@ import {
   WizardValidation,
 } from '../types/wizard';
 import { mapBuildingWithFloorsToWizardState } from '../utils/buildingWizardMapper';
+import {
+  addUpperFloor,
+  getDefaultFloorNameAr,
+  getNextUpperFloorNumber,
+  getUnitNumberPrefix,
+  syncFloorsToTotalCount,
+  toggleSpecialFloor,
+  validateFloorSequence,
+} from '../utils/floorSequenceUtils';
 import type { BuildingWithFloors } from '../types';
 
 const STORAGE_KEY = 'building-wizard-draft';
@@ -312,18 +321,35 @@ export const useBuildingWizard = (
     }));
   }, []);
 
-  // Add new floor
+  // Add new upper floor
   const addFloor = useCallback(() => {
     setState(prev => {
-      const newFloorNumber = Math.max(...prev.floors.map(f => f.floor_number)) + 1;
-      const newFloor: WizardFloor = {
+      const newFloors = addUpperFloor(prev.floors, (n) => ({
         ...initialFloor,
-        floor_number: newFloorNumber,
-        name_ar: `الطابق ${newFloorNumber}`,
-      };
+        floor_number: n,
+        name_ar: getDefaultFloorNameAr(n),
+      }));
       return {
         ...prev,
-        floors: [...prev.floors, newFloor],
+        floors: newFloors,
+        building: { ...prev.building, total_floors: newFloors.length },
+        errors: {},
+      };
+    });
+  }, []);
+
+  // Toggle basement (-1) or ground (0) floor
+  const toggleSpecialFloorAction = useCallback((type: 'basement' | 'ground', enabled: boolean) => {
+    setState(prev => {
+      const newFloors = toggleSpecialFloor(prev.floors, type, enabled, (n) => ({
+        ...initialFloor,
+        floor_number: n,
+        name_ar: getDefaultFloorNameAr(n),
+      }));
+      return {
+        ...prev,
+        floors: newFloors,
+        building: { ...prev.building, total_floors: newFloors.length },
         errors: {},
       };
     });
@@ -331,11 +357,15 @@ export const useBuildingWizard = (
 
   // Remove floor
   const removeFloor = useCallback((index: number) => {
-    setState(prev => ({
-      ...prev,
-      floors: prev.floors.filter((_, i) => i !== index),
-      errors: {},
-    }));
+    setState(prev => {
+      const newFloors = prev.floors.filter((_, i) => i !== index);
+      return {
+        ...prev,
+        floors: newFloors,
+        building: { ...prev.building, total_floors: newFloors.length },
+        errors: {},
+      };
+    });
   }, []);
 
   // Add unit to floor
@@ -393,7 +423,7 @@ export const useBuildingWizard = (
     switch (pattern.type) {
       case 'floor-unit':
         for (let i = 1; i <= unitCount; i++) {
-          numbers.push(`${floorNumber}${i.toString().padStart(2, '0')}`);
+          numbers.push(`${getUnitNumberPrefix(floorNumber)}${i.toString().padStart(2, '0')}`);
         }
         break;
         
@@ -408,7 +438,7 @@ export const useBuildingWizard = (
         if (pattern.template) {
           for (let i = 1; i <= unitCount; i++) {
             const number = pattern.template
-              .replace('{floor}', floorNumber.toString())
+              .replace('{floor}', getUnitNumberPrefix(floorNumber))
               .replace('{unit}', i.toString())
               .replace('{unit:2}', i.toString().padStart(2, '0'));
             numbers.push(number);
@@ -490,22 +520,22 @@ export const useBuildingWizard = (
       case 'duplicate-floor':
         if (action.sourceFloorIndex !== undefined) {
           const sourceFloor = state.floors[action.sourceFloorIndex];
-          const newFloorNumber = Math.max(...state.floors.map(f => f.floor_number)) + 1;
+          const newFloorNumber = getNextUpperFloorNumber(state.floors);
+          const sourcePrefix = getUnitNumberPrefix(sourceFloor.floor_number);
+          const newPrefix = getUnitNumberPrefix(newFloorNumber);
           const newFloor: WizardFloor = {
             ...sourceFloor,
             floor_number: newFloorNumber,
             name_ar: `${sourceFloor.name_ar} نسخة`,
             units: sourceFloor.units.map(unit => ({
               ...unit,
-              unit_number: unit.unit_number.replace(
-                sourceFloor.floor_number.toString(),
-                newFloorNumber.toString()
-              ),
+              unit_number: unit.unit_number.replace(sourcePrefix, newPrefix),
             })),
           };
           setState(prev => ({
             ...prev,
             floors: [...prev.floors, newFloor],
+            building: { ...prev.building, total_floors: prev.floors.length + 1 },
           }));
         }
         break;
@@ -538,25 +568,12 @@ export const useBuildingWizard = (
 
       case 3: // Floor configuration
         if (state.floors.length === 0) {
-          errors.floors = 'At least one floor is required';
+          errors.floors = 'يجب إضافة طابق واحد على الأقل';
         }
-        
-        // Check for duplicate floor numbers
-        const floorNumbers = state.floors.map(f => f.floor_number);
-        const duplicateFloors = floorNumbers.filter((num, index) => 
-          floorNumbers.indexOf(num) !== index
-        );
-        if (duplicateFloors.length > 0) {
-          errors.floor_numbers = 'Duplicate floor numbers found';
-        }
-        
-        // Check for sequential floor numbers
-        const sortedFloors = [...floorNumbers].sort((a, b) => a - b);
-        for (let i = 1; i < sortedFloors.length; i++) {
-          if (sortedFloors[i] - sortedFloors[i-1] > 1) {
-            warnings.floor_sequence = 'Floor numbers are not sequential';
-            break;
-          }
+
+        const floorValidation = validateFloorSequence(state.floors);
+        if (!floorValidation.isValid) {
+          errors.floor_numbers = floorValidation.errors[0];
         }
         break;
         
@@ -707,7 +724,7 @@ export const useBuildingWizard = (
         building: {
           name_ar: state.building.name_ar,
           address_ar: state.building.address_ar,
-          total_floors: state.building.total_floors,
+          total_floors: floorsData.length,
           total_area_sqm: state.building.total_area_sqm || undefined,
           description_ar: state.building.description_ar,
           building_number: state.building.building_number || undefined,
@@ -821,26 +838,18 @@ export const useBuildingWizard = (
     }
   }, [state, validateStep, setErrors, createBuildingMutation, onSubmitEdit]);
 
-  // Auto-generate floors when total_floors changes (create mode only)
+  // Sync floors when total_floors changes in Step 1 (create mode only)
   useEffect(() => {
     if (initialData) return;
     if (state.building.total_floors !== state.floors.length) {
-      const newFloors: WizardFloor[] = [];
-      for (let i = 1; i <= state.building.total_floors; i++) {
-        const existingFloor = state.floors.find(f => f.floor_number === i);
-        if (existingFloor) {
-          newFloors.push(existingFloor);
-        } else {
-          newFloors.push({
-            ...initialFloor,
-            floor_number: i,
-            name_ar: `الطابق ${i}`,
-          });
-        }
-      }
+      const newFloors = syncFloorsToTotalCount(state.floors, state.building.total_floors, (n) => ({
+        ...initialFloor,
+        floor_number: n,
+        name_ar: getDefaultFloorNameAr(n),
+      }));
       setState(prev => ({ ...prev, floors: newFloors }));
     }
-  }, [state.building.total_floors, state.floors, initialData]);
+  }, [state.building.total_floors, state.floors.length, initialData]);
 
   return {
     state,
@@ -848,6 +857,7 @@ export const useBuildingWizard = (
     updateFloors,
     updateFloor,
     addFloor,
+    toggleSpecialFloor: toggleSpecialFloorAction,
     removeFloor,
     addUnit,
     removeUnit,
