@@ -86,13 +86,13 @@ function PaySalaryModal({ modal, onClose, onPaid }: { modal: PayModalState; onCl
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#1a1a24] shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+      <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
-            <h3 className="text-lg font-bold text-white">دفع الراتب</h3>
+            <h3 className="text-lg font-bold text-slate-900">دفع الراتب</h3>
             <div className="mt-1.5 space-y-0.5">
               {modal.buildings.map(b => (
-                <p key={b.buildingId} className="text-sm text-white/60">
+                <p key={b.buildingId} className="text-sm text-slate-500">
                   {b.buildingName}: {b.monthlySalary.toLocaleString()}
                 </p>
               ))}
@@ -101,14 +101,14 @@ function PaySalaryModal({ modal, onClose, onPaid }: { modal: PayModalState; onCl
               )}
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white transition-colors">
+          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="space-y-4 p-6">
           <div>
-            <label className="mb-2 block text-sm font-medium text-white/80">اختر الشهر</label>
-            <div className="grid grid-cols-3 gap-2 max-h-44 overflow-y-auto rounded-xl bg-white/5 p-2">
+            <label className="mb-2 block text-sm font-medium text-slate-600">اختر الشهر</label>
+            <div className="grid grid-cols-3 gap-2 max-h-44 overflow-y-auto rounded-xl bg-slate-50 p-2">
               {months.map(({ year, month }) => {
                 const key = `${year}-${month}`;
                 const isPaid = isMonthFullyPaid(year, month);
@@ -121,29 +121,29 @@ function PaySalaryModal({ modal, onClose, onPaid }: { modal: PayModalState; onCl
                     className={`rounded-lg p-2.5 text-xs font-medium transition-all ${
                       isPaid ? 'cursor-not-allowed bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
                       isSelected ? 'bg-primary text-primary-foreground border border-primary' :
-                      'border border-white/10 bg-white/5 text-white/80 hover:border-primary/50 hover:bg-primary/10'
+                      'border border-slate-200 bg-slate-50 text-slate-600 hover:border-primary/50 hover:bg-primary/10'
                     }`}
                   >
                     {isPaid && <CheckCircle className="mx-auto mb-1 w-4 h-4" />}
                     <div>{MONTH_NAMES_AR[month]}</div>
-                    <div className="text-white/50">{year}</div>
+                    <div className="text-slate-500">{year}</div>
                   </button>
                 );
               })}
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-white/80">ملاحظات (اختياري)</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-600">ملاحظات (اختياري)</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
-              className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               placeholder="أضف ملاحظة..."
             />
           </div>
         </div>
-        <div className="flex gap-3 border-t border-white/10 p-6">
+        <div className="flex gap-3 border-t border-slate-200 p-6">
           <Button
             onClick={() => payMutation.mutate()}
             disabled={!selected || payMutation.isPending}
@@ -152,7 +152,7 @@ function PaySalaryModal({ modal, onClose, onPaid }: { modal: PayModalState; onCl
             {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
             {payMutation.isPending ? 'جاري الدفع...' : 'تأكيد الدفع'}
           </Button>
-          <Button variant="outline" onClick={onClose} className="flex-1 border-white/20 text-white hover:bg-white/10">
+          <Button variant="outline" onClick={onClose} className="flex-1 border-slate-200 text-slate-900 hover:bg-slate-100">
             إلغاء
           </Button>
         </div>
@@ -175,7 +175,7 @@ function BatchReceiptsModal({ receipts, onClose }: { receipts: BatchReceiptItem[
           <Button variant="outline" size="sm" onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0} className="bg-white/90">
             <ChevronRight className="w-4 h-4" />
           </Button>
-          <span className="text-white font-medium">إيصال {idx + 1} من {receipts.length}</span>
+          <span className="text-slate-900 font-medium">إيصال {idx + 1} من {receipts.length}</span>
           <Button variant="outline" size="sm" onClick={() => setIdx(Math.min(receipts.length - 1, idx + 1))} disabled={idx >= receipts.length - 1} className="bg-white/90">
             <ChevronLeft className="w-4 h-4" />
           </Button>
@@ -265,17 +265,17 @@ function PayBatchEmployeeModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-white/10 bg-[#1a1a24] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 shrink-0">
-          <h3 className="text-lg font-bold text-white">دفع رواتب الكل - موظفون</h3>
-          <button onClick={onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white transition-colors">
+      <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 shrink-0">
+          <h3 className="text-lg font-bold text-slate-900">دفع رواتب الكل - موظفون</h3>
+          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-white/80">اختر الشهر</label>
-            <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto rounded-xl bg-white/5 p-2">
+            <label className="mb-2 block text-sm font-medium text-slate-600">اختر الشهر</label>
+            <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto rounded-xl bg-slate-50 p-2">
               {months.map(({ year, month }) => {
                 const key = `${year}-${month}`;
                 const isSelected = selected?.year === year && selected?.month === month;
@@ -285,19 +285,19 @@ function PayBatchEmployeeModal({
                     onClick={() => setSelected({ year, month })}
                     className={`rounded-lg p-2.5 text-xs font-medium transition-all ${
                       isSelected ? 'bg-primary text-primary-foreground border border-primary' :
-                      'border border-white/10 bg-white/5 text-white/80 hover:border-primary/50 hover:bg-primary/10'
+                      'border border-slate-200 bg-slate-50 text-slate-600 hover:border-primary/50 hover:bg-primary/10'
                     }`}
                   >
                     <div>{MONTH_NAMES_AR[month]}</div>
-                    <div className="text-white/50">{year}</div>
+                    <div className="text-slate-500">{year}</div>
                   </button>
                 );
               })}
             </div>
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-white/80">اختر الموظفين (إلغاء التحديد لاستبعاد)</label>
-            <div className="max-h-48 overflow-y-auto rounded-xl bg-white/5 border border-white/10 divide-y divide-white/10">
+            <label className="mb-2 block text-sm font-medium text-slate-600">اختر الموظفين (إلغاء التحديد لاستبعاد)</label>
+            <div className="max-h-48 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200">
               {payRows.map(row => {
                 const status = getPaymentStatusForRow(row);
                 const isFullyPaid = status === 'paid';
@@ -311,8 +311,8 @@ function PayBatchEmployeeModal({
                       className="w-4 h-4 rounded border-white/30"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-white">{row.emp.name}</p>
-                      <div className="flex flex-wrap gap-2 text-xs text-white/60 mt-0.5">
+                      <p className="font-medium text-slate-900">{row.emp.name}</p>
+                      <div className="flex flex-wrap gap-2 text-xs text-slate-500 mt-0.5">
                         {row.buildings.filter(b => b.is_active && b.building_id).map(b => (
                           <span key={b.id || b.building_id}>{b.building_name}: {b.monthly_salary.toLocaleString()}</span>
                         ))}
@@ -331,17 +331,17 @@ function PayBatchEmployeeModal({
             <p className="text-sm font-semibold text-emerald-400">المبلغ الإجمالي للدفع: {totalAmount.toLocaleString()}</p>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-white/80">ملاحظات (اختياري)</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-600">ملاحظات (اختياري)</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
-              className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               placeholder="أضف ملاحظة..."
             />
           </div>
         </div>
-        <div className="flex gap-3 border-t border-white/10 p-6 shrink-0">
+        <div className="flex gap-3 border-t border-slate-200 p-6 shrink-0">
           <Button
             onClick={() => payMutation.mutate()}
             disabled={!selected || totalAmount <= 0 || payMutation.isPending}
@@ -350,7 +350,7 @@ function PayBatchEmployeeModal({
             {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
             {payMutation.isPending ? 'جاري الدفع...' : 'تأكيد الدفع'}
           </Button>
-          <Button variant="outline" onClick={onClose} className="flex-1 border-white/20 text-white hover:bg-white/10">
+          <Button variant="outline" onClick={onClose} className="flex-1 border-slate-200 text-slate-900 hover:bg-slate-100">
             إلغاء
           </Button>
         </div>
@@ -431,17 +431,17 @@ function PayBatchCollectorModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-white/10 bg-[#1a1a24] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 shrink-0">
-          <h3 className="text-lg font-bold text-white">دفع رواتب الكل - محصلون</h3>
-          <button onClick={onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white transition-colors">
+      <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 shrink-0">
+          <h3 className="text-lg font-bold text-slate-900">دفع رواتب الكل - محصلون</h3>
+          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-white/80">اختر الشهر</label>
-            <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto rounded-xl bg-white/5 p-2">
+            <label className="mb-2 block text-sm font-medium text-slate-600">اختر الشهر</label>
+            <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto rounded-xl bg-slate-50 p-2">
               {months.map(({ year, month }) => {
                 const key = `${year}-${month}`;
                 const isSelected = selected?.year === year && selected?.month === month;
@@ -451,19 +451,19 @@ function PayBatchCollectorModal({
                     onClick={() => setSelected({ year, month })}
                     className={`rounded-lg p-2.5 text-xs font-medium transition-all ${
                       isSelected ? 'bg-primary text-primary-foreground border border-primary' :
-                      'border border-white/10 bg-white/5 text-white/80 hover:border-primary/50 hover:bg-primary/10'
+                      'border border-slate-200 bg-slate-50 text-slate-600 hover:border-primary/50 hover:bg-primary/10'
                     }`}
                   >
                     <div>{MONTH_NAMES_AR[month]}</div>
-                    <div className="text-white/50">{year}</div>
+                    <div className="text-slate-500">{year}</div>
                   </button>
                 );
               })}
             </div>
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-white/80">اختر المحصلين (إلغاء التحديد لاستبعاد)</label>
-            <div className="max-h-48 overflow-y-auto rounded-xl bg-white/5 border border-white/10 divide-y divide-white/10">
+            <label className="mb-2 block text-sm font-medium text-slate-600">اختر المحصلين (إلغاء التحديد لاستبعاد)</label>
+            <div className="max-h-48 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200">
               {payRows.map(row => {
                 const status = getPaymentStatusForRow(row);
                 const isFullyPaid = status === 'paid';
@@ -477,8 +477,8 @@ function PayBatchCollectorModal({
                       className="w-4 h-4 rounded border-white/30"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-white">{row.collectorName}</p>
-                      <div className="flex flex-wrap gap-2 text-xs text-white/60 mt-0.5">
+                      <p className="font-medium text-slate-900">{row.collectorName}</p>
+                      <div className="flex flex-wrap gap-2 text-xs text-slate-500 mt-0.5">
                         {row.buildings.map(b => (
                           <span key={b.building_id}>{b.building_name_ar}: {b.monthly_salary.toLocaleString()}</span>
                         ))}
@@ -497,17 +497,17 @@ function PayBatchCollectorModal({
             <p className="text-sm font-semibold text-emerald-400">المبلغ الإجمالي للدفع: {totalAmount.toLocaleString()}</p>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-white/80">ملاحظات (اختياري)</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-600">ملاحظات (اختياري)</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
-              className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               placeholder="أضف ملاحظة..."
             />
           </div>
         </div>
-        <div className="flex gap-3 border-t border-white/10 p-6 shrink-0">
+        <div className="flex gap-3 border-t border-slate-200 p-6 shrink-0">
           <Button
             onClick={() => payMutation.mutate()}
             disabled={!selected || totalAmount <= 0 || payMutation.isPending}
@@ -516,7 +516,7 @@ function PayBatchCollectorModal({
             {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
             {payMutation.isPending ? 'جاري الدفع...' : 'تأكيد الدفع'}
           </Button>
-          <Button variant="outline" onClick={onClose} className="flex-1 border-white/20 text-white hover:bg-white/10">
+          <Button variant="outline" onClick={onClose} className="flex-1 border-slate-200 text-slate-900 hover:bg-slate-100">
             إلغاء
           </Button>
         </div>
@@ -684,16 +684,15 @@ export default function EmployeesPage() {
       <AdminLayout>
         <div className="min-h-screen" dir="rtl">
           {/* Hero Header */}
-          <div className="relative overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#1a1a2e] via-[#16213e] to-[#0f0f23] px-6 py-8 shadow-xl">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(109,22,37,0.3),transparent)]" />
+          <div className="relative overflow-hidden border-b border-slate-200 bg-white px-6 py-8">
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/20 shadow-lg">
                   <DollarSign className="h-7 w-7 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold text-white sm:text-3xl">الرواتب والموظفون</h1>
-                  <p className="mt-1 text-sm text-white/60">إدارة موظفي ومحصلي المباني ودفع الرواتب الشهرية</p>
+                  <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">الرواتب والموظفون</h1>
+                  <p className="mt-1 text-sm text-slate-500">إدارة موظفي ومحصلي المباني ودفع الرواتب الشهرية</p>
                 </div>
               </div>
             </div>
@@ -703,36 +702,36 @@ export default function EmployeesPage() {
             {/* Stats + Month-Year Filter */}
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 flex-1">
-              <Card className="glass-card-dark border-white/10 p-4 transition-all hover:border-primary/30">
+              <Card className="bg-white border-slate-200 p-4 transition-all hover:border-primary/30">
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-500/20">
                     <Briefcase className="h-6 w-6 text-blue-400" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-white">{employeeGroupedRows.length}</p>
-                    <p className="text-xs text-white/50">موظف</p>
+                    <p className="text-2xl font-bold text-slate-900">{employeeGroupedRows.length}</p>
+                    <p className="text-xs text-slate-500">موظف</p>
                   </div>
                 </div>
               </Card>
-              <Card className="glass-card-dark border-white/10 p-4 transition-all hover:border-primary/30">
+              <Card className="bg-white border-slate-200 p-4 transition-all hover:border-primary/30">
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-500/20">
                     <UserCheck className="h-6 w-6 text-violet-400" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-white">{collectorGroupedRows.length}</p>
-                    <p className="text-xs text-white/50">محصل </p>
+                    <p className="text-2xl font-bold text-slate-900">{collectorGroupedRows.length}</p>
+                    <p className="text-xs text-slate-500">محصل </p>
                   </div>
                 </div>
               </Card>
-              <Card className="glass-card-dark col-span-2 border-white/10 p-4 transition-all hover:border-emerald-500/30 lg:col-span-1">
+              <Card className="bg-white col-span-2 border-slate-200 p-4 transition-all hover:border-emerald-500/30 lg:col-span-1">
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20">
                     <DollarSign className="h-6 w-6 text-emerald-400" />
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-emerald-400">{(totalEmpSalaries + totalColSalaries).toLocaleString()}</p>
-                    <p className="text-xs text-white/50">إجمالي رواتب / شهر</p>
+                    <p className="text-xs text-slate-500">إجمالي رواتب / شهر</p>
                   </div>
                 </div>
               </Card>
@@ -756,29 +755,29 @@ export default function EmployeesPage() {
                     دفع الكل
                   </Button>
                 )}
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
-                  <Calendar className="w-4 h-4 text-white/50 shrink-0" />
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
                 <div className="flex items-center gap-1.5">
                   <select
                     value={filterMonth ?? ''}
                     onChange={e => setFilterMonth(e.target.value ? Number(e.target.value) : null)}
-                    className="text-sm bg-transparent text-white border-none focus:outline-none focus:ring-0 cursor-pointer font-medium pr-1 min-w-[90px]"
+                    className="text-sm bg-transparent text-slate-900 border-none focus:outline-none focus:ring-0 cursor-pointer font-medium pr-1 min-w-[90px]"
                     style={{ direction: 'rtl' }}
                   >
-                    <option value="" className="bg-[#1a1a24] text-white">الكل</option>
+                    <option value="" className="bg-white text-slate-900">الكل</option>
                     {MONTH_NAMES_AR.slice(1).map((name, i) => (
-                      <option key={i + 1} value={i + 1} className="bg-[#1a1a24] text-white">{name}</option>
+                      <option key={i + 1} value={i + 1} className="bg-white text-slate-900">{name}</option>
                     ))}
                   </select>
-                  <span className="text-white/40 text-sm">/</span>
+                  <span className="text-slate-400 text-sm">/</span>
                   <select
                     value={filterYear}
                     onChange={e => setFilterYear(Number(e.target.value))}
-                    className="text-sm bg-transparent text-white border-none focus:outline-none focus:ring-0 cursor-pointer font-medium pr-1 min-w-[70px]"
+                    className="text-sm bg-transparent text-slate-900 border-none focus:outline-none focus:ring-0 cursor-pointer font-medium pr-1 min-w-[70px]"
                     style={{ direction: 'rtl' }}
                   >
                     {Array.from({ length: 12 }, (_, i) => now.getFullYear() - 5 + i).map(y => (
-                      <option key={y} value={y} className="bg-[#1a1a24] text-white">{y}</option>
+                      <option key={y} value={y} className="bg-white text-slate-900">{y}</option>
                     ))}
                   </select>
                 </div>
@@ -787,19 +786,19 @@ export default function EmployeesPage() {
             </div>
 
             {/* Tabs - Pill style */}
-            <div className="mb-6 flex gap-2 rounded-xl bg-white/5 p-1.5">
+            <div className="mb-6 flex gap-2 rounded-xl bg-slate-50 p-1.5">
               <button
                 onClick={() => setTab('employees')}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all ${
                   tab === 'employees'
                     ? 'bg-primary text-primary-foreground shadow-lg'
-                    : 'text-white/60 hover:bg-white/10 hover:text-white'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Briefcase className="h-4 w-4" />
                 سجل الموظفين
                 {employeeGroupedRows.length > 0 && (
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{employeeGroupedRows.length}</span>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">{employeeGroupedRows.length}</span>
                 )}
               </button>
               <button
@@ -807,13 +806,13 @@ export default function EmployeesPage() {
                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all ${
                   tab === 'collectors'
                     ? 'bg-primary text-primary-foreground shadow-lg'
-                    : 'text-white/60 hover:bg-white/10 hover:text-white'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <UserCheck className="h-4 w-4" />
                    سجل المحصلين
                 {collectorGroupedRows.length > 0 && (
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{collectorGroupedRows.length}</span>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">{collectorGroupedRows.length}</span>
                 )}
               </button>
             </div>
@@ -821,23 +820,23 @@ export default function EmployeesPage() {
             {/* Search & Filter */}
             <div className="mb-6 flex flex-col gap-4 sm:flex-row">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+                <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   placeholder={tab === 'employees' ? 'البحث بالاسم أو رقم الهوية...' : 'البحث بالاسم أو المبنى...'}
-                  className="border-white/10 bg-white/5 pr-10 text-white placeholder:text-white/40 focus:border-primary"
+                  className="border-slate-200 bg-slate-50 pr-10 text-slate-900 placeholder:text-slate-400 focus:border-primary"
                 />
               </div>
               {tab === 'employees' && (
                 <Select value={roleFilter} onValueChange={setRoleFilter}>
-                  <SelectTrigger className="w-full border-white/10 bg-white/5 text-white sm:w-[180px]">
+                  <SelectTrigger className="w-full border-slate-200 bg-slate-50 text-slate-900 sm:w-[180px]">
                     <SelectValue placeholder="جميع الوظائف" />
                   </SelectTrigger>
-                  <SelectContent className="border-white/10 bg-[#1a1a24]">
-                    <SelectItem value="all" className="text-white focus:bg-white/10">جميع الوظائف</SelectItem>
+                  <SelectContent className="border-slate-200 bg-white">
+                    <SelectItem value="all" className="text-slate-900 focus:bg-slate-100">جميع الوظائف</SelectItem>
                     {Object.entries(ROLE_LABELS).map(([v, l]) => (
-                      <SelectItem key={v} value={v} className="text-white focus:bg-white/10">{l}</SelectItem>
+                      <SelectItem key={v} value={v} className="text-slate-900 focus:bg-slate-100">{l}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -847,36 +846,36 @@ export default function EmployeesPage() {
             {/* Content */}
             {tab === 'employees' && (
               loadingEmp ? (
-                <Card className="glass-card-dark flex flex-col items-center justify-center gap-4 border-white/10 py-20">
+                <Card className="bg-white flex flex-col items-center justify-center gap-4 border-slate-200 py-20">
                   <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p className="text-white/60">جاري التحميل...</p>
+                  <p className="text-slate-500">جاري التحميل...</p>
                 </Card>
               ) : displayedEmployeeRows.length === 0 ? (
-                <Card className="glass-card-dark flex flex-col items-center justify-center gap-4 border-white/10 py-20">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/5">
-                    <Users className="h-10 w-10 text-white/30" />
+                <Card className="bg-white flex flex-col items-center justify-center gap-4 border-slate-200 py-20">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-slate-50">
+                    <Users className="h-10 w-10 text-slate-300" />
                   </div>
-                  <p className="text-lg font-medium text-white">لا يوجد موظفون</p>
-                  <p className="text-sm text-white/50">أضف موظفين عند إنشاء مبنى جديد</p>
+                  <p className="text-lg font-medium text-slate-900">لا يوجد موظفون</p>
+                  <p className="text-sm text-slate-500">أضف موظفين عند إنشاء مبنى جديد</p>
                 </Card>
               ) : (
-                <Card className="overflow-hidden border-white/10 bg-white/5">
+                <Card className="overflow-hidden border-slate-200 bg-slate-50">
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse">
                       <thead>
-                        <tr className="border-b-2 border-primary/50 bg-white/5">
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">الموظف</th>
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">المباني</th>
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">الوظيفة</th>
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">الراتب الإجمالي</th>
+                        <tr className="border-b-2 border-primary/50 bg-slate-50">
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">الموظف</th>
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">المباني</th>
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">الوظيفة</th>
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">الراتب الإجمالي</th>
                           {filterMonth ? (
-                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">
+                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
                               {MONTH_NAMES_AR[filterMonth]} {filterYear}
                             </th>
                           ) : (
-                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">آخر دفعة</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">آخر دفعة</th>
                           )}
-                          <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-white/80">إجراءات</th>
+                          <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-slate-600">إجراءات</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -895,23 +894,23 @@ export default function EmployeesPage() {
                             });
                           const canPay = payBuildings.length > 0 && !row.emp.deleted_at;
                           return (
-                            <tr key={row.emp.id} className="border-b border-white/5 transition-colors hover:bg-white/5">
+                            <tr key={row.emp.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/20">
                                     <Briefcase className="h-5 w-5 text-primary" />
                                   </div>
                                   <div>
-                                    <p className="font-medium text-white">{row.emp.name}</p>
-                                    {row.emp.national_id && <p className="text-xs text-white/50">هوية: {row.emp.national_id}</p>}
+                                    <p className="font-medium text-slate-900">{row.emp.name}</p>
+                                    {row.emp.national_id && <p className="text-xs text-slate-500">هوية: {row.emp.national_id}</p>}
                                   </div>
                                 </div>
                               </td>
                               <td className="px-4 py-3">
                                 <div className="space-y-1">
                                   {row.buildings.map(b => (
-                                    <div key={b.id || b.building_id} className="flex items-center gap-2 text-white/80">
-                                      <Building2 className="h-4 w-4 shrink-0 text-white/40" />
+                                    <div key={b.id || b.building_id} className="flex items-center gap-2 text-slate-600">
+                                      <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
                                       <span>{b.building_name}</span>
                                       {b.monthly_salary > 0 && (
                                         <span className="text-emerald-400/80 text-xs">({b.monthly_salary.toLocaleString()})</span>
@@ -921,21 +920,21 @@ export default function EmployeesPage() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <span className="inline-flex rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-white/90">
+                                <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                                   {row.emp.role_ar || ROLE_LABELS[row.emp.role] || row.emp.role}
                                 </span>
                               </td>
                               <td className="px-4 py-3">
                                 {row.totalSalary > 0 ? (
-                                  <span className="font-semibold text-emerald-400">{row.totalSalary.toLocaleString()} <span className="text-xs text-white/40">/ شهر</span></span>
+                                  <span className="font-semibold text-emerald-400">{row.totalSalary.toLocaleString()} <span className="text-xs text-slate-400">/ شهر</span></span>
                                 ) : (
-                                  <span className="text-white/40">—</span>
+                                  <span className="text-slate-400">—</span>
                                 )}
                               </td>
                               <td className="px-4 py-3">
                                 {filterMonth ? (() => {
                                   const status = getPaymentStatusForMonth(row.buildings, filterMonth, filterYear);
-                                  if (status === 'n/a') return <span className="text-sm text-white/40">—</span>;
+                                  if (status === 'n/a') return <span className="text-sm text-slate-400">—</span>;
                                   if (status === 'paid') return (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/30">
                                       <CheckCircle className="w-3.5 h-3.5" /> مدفوع
@@ -953,11 +952,11 @@ export default function EmployeesPage() {
                                   );
                                 })() : (
                                   row.lastPayment ? (
-                                    <span className="text-sm text-white/70">
+                                    <span className="text-sm text-slate-900/70">
                                       {MONTH_NAMES_AR[row.lastPayment.month]} {row.lastPayment.year}
                                     </span>
                                   ) : (
-                                    <span className="text-sm text-white/40">—</span>
+                                    <span className="text-sm text-slate-400">—</span>
                                   )
                                 )}
                               </td>
@@ -966,7 +965,7 @@ export default function EmployeesPage() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-8 gap-1.5 text-white/80 hover:bg-white/10 hover:text-white"
+                                    className="h-8 gap-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                                     onClick={() => router.push(`/employees/${row.emp.id}`)}
                                     title="عرض التفاصيل"
                                   >
@@ -999,35 +998,35 @@ export default function EmployeesPage() {
 
             {tab === 'collectors' && (
               loadingCol ? (
-                <Card className="glass-card-dark flex flex-col items-center justify-center gap-4 border-white/10 py-20">
+                <Card className="bg-white flex flex-col items-center justify-center gap-4 border-slate-200 py-20">
                   <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p className="text-white/60">جاري التحميل...</p>
+                  <p className="text-slate-500">جاري التحميل...</p>
                 </Card>
               ) : displayedCollectorRows.length === 0 ? (
-                <Card className="glass-card-dark flex flex-col items-center justify-center gap-4 border-white/10 py-20">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/5">
-                    <UserCheck className="h-10 w-10 text-white/30" />
+                <Card className="bg-white flex flex-col items-center justify-center gap-4 border-slate-200 py-20">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-slate-50">
+                    <UserCheck className="h-10 w-10 text-slate-300" />
                   </div>
-                  <p className="text-lg font-medium text-white">لا يوجد محصلون براتب محدد</p>
-                  <p className="text-sm text-white/50">أضف راتباً للمحصل عند تعيينه في مبنى</p>
+                  <p className="text-lg font-medium text-slate-900">لا يوجد محصلون براتب محدد</p>
+                  <p className="text-sm text-slate-500">أضف راتباً للمحصل عند تعيينه في مبنى</p>
                 </Card>
               ) : (
-                <Card className="overflow-hidden border-white/10 bg-white/5">
+                <Card className="overflow-hidden border-slate-200 bg-slate-50">
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse">
                       <thead>
-                        <tr className="border-b-2 border-primary/50 bg-white/5">
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">المحصل</th>
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">المباني</th>
-                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">الراتب الإجمالي</th>
+                        <tr className="border-b-2 border-primary/50 bg-slate-50">
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">المحصل</th>
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">المباني</th>
+                          <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">الراتب الإجمالي</th>
                           {filterMonth ? (
-                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">
+                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
                               {MONTH_NAMES_AR[filterMonth]} {filterYear}
                             </th>
                           ) : (
-                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-white/80">آخر دفعة</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">آخر دفعة</th>
                           )}
-                          <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-white/80">إجراءات</th>
+                          <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-slate-600">إجراءات</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1043,20 +1042,20 @@ export default function EmployeesPage() {
                             };
                           });
                           return (
-                            <tr key={row.collectorId} className="border-b border-white/5 transition-colors hover:bg-white/5">
+                            <tr key={row.collectorId} className="border-b border-slate-100 transition-colors hover:bg-slate-50">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/20">
                                     <UserCheck className="h-5 w-5 text-violet-400" />
                                   </div>
-                                  <p className="font-medium text-white">{row.collectorName}</p>
+                                  <p className="font-medium text-slate-900">{row.collectorName}</p>
                                 </div>
                               </td>
                               <td className="px-4 py-3">
                                 <div className="space-y-1">
                                   {row.buildings.map(b => (
-                                    <div key={b.building_id} className="flex items-center gap-2 text-white/80">
-                                      <Building2 className="h-4 w-4 shrink-0 text-white/40" />
+                                    <div key={b.building_id} className="flex items-center gap-2 text-slate-600">
+                                      <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
                                       <span>{b.building_name_ar}</span>
                                       <span className="text-emerald-400/80 text-xs">({b.monthly_salary.toLocaleString()})</span>
                                     </div>
@@ -1064,12 +1063,12 @@ export default function EmployeesPage() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <span className="font-semibold text-emerald-400">{row.totalSalary.toLocaleString()} <span className="text-xs text-white/40">/ شهر</span></span>
+                                <span className="font-semibold text-emerald-400">{row.totalSalary.toLocaleString()} <span className="text-xs text-slate-400">/ شهر</span></span>
                               </td>
                               <td className="px-4 py-3">
                                 {filterMonth ? (() => {
                                   const status = getPaymentStatusForMonth(row.buildings, filterMonth, filterYear);
-                                  if (status === 'n/a') return <span className="text-sm text-white/40">—</span>;
+                                  if (status === 'n/a') return <span className="text-sm text-slate-400">—</span>;
                                   if (status === 'paid') return (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/30">
                                       <CheckCircle className="w-3.5 h-3.5" /> مدفوع
@@ -1087,11 +1086,11 @@ export default function EmployeesPage() {
                                   );
                                 })() : (
                                   row.lastPayment ? (
-                                    <span className="text-sm text-white/70">
+                                    <span className="text-sm text-slate-900/70">
                                       {MONTH_NAMES_AR[row.lastPayment.month]} {row.lastPayment.year}
                                     </span>
                                   ) : (
-                                    <span className="text-sm text-white/40">—</span>
+                                    <span className="text-sm text-slate-400">—</span>
                                   )
                                 )}
                               </td>
@@ -1100,7 +1099,7 @@ export default function EmployeesPage() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-8 gap-1.5 text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
+                                    className="h-8 gap-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                                     onClick={() => router.push(`/employees/${row.collectorId}?type=collector`)}
                                     title="عرض التفاصيل"
                                   >

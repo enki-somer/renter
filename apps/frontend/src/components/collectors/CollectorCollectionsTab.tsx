@@ -220,13 +220,13 @@ export default function CollectorCollectionsTab({
               placeholder="ابحث عن إيصال..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pr-10 h-11 text-sm bg-slate-800 text-white border-slate-600 focus:border-violet-500 rounded-xl"
+              className="pr-10 h-11 text-sm bg-white text-slate-900 border-slate-200 focus:border-violet-500 rounded-xl"
             />
           </div>
           <select
             value={buildingFilter}
             onChange={(e) => setBuildingFilter(e.target.value)}
-            className="w-full px-4 py-2.5 bg-slate-800 text-white border border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+            className="w-full px-4 py-2.5 bg-white text-slate-900 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
           >
             <option value="all">جميع المباني</option>
             {buildings.map((building) => (
@@ -245,7 +245,7 @@ export default function CollectorCollectionsTab({
                 <Receipt className="w-3.5 h-3.5 text-sky-400" />
                 <span className="text-[10px] text-slate-400">العدد</span>
               </div>
-              <div className="text-lg font-bold text-white tabular-nums">{formatNumber(filteredReceipts.length)}</div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">{formatNumber(filteredReceipts.length)}</div>
             </CardContent>
           </Card>
           <Card className="bg-slate-800/60 border-slate-700/50">
@@ -268,7 +268,7 @@ export default function CollectorCollectionsTab({
               <div className="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center mx-auto mb-4">
                 <Receipt className="w-8 h-8 text-slate-500" />
               </div>
-              <h3 className="text-base font-semibold text-white mb-2">
+              <h3 className="text-base font-semibold text-slate-900 mb-2">
                 {searchTerm || buildingFilter !== 'all' ? 'لا توجد نتائج' : 'لا توجد إيصالات'}
               </h3>
               <p className="text-sm text-slate-400">
@@ -293,7 +293,7 @@ export default function CollectorCollectionsTab({
                       <div>
                         <div className="flex items-center gap-2 mb-1">
                           <Receipt className="w-4 h-4 text-violet-400" />
-                          <span className="text-sm font-semibold text-white">
+                          <span className="text-sm font-semibold text-slate-900">
                             {receipt.receipt_number}
                           </span>
                         </div>
@@ -325,7 +325,7 @@ export default function CollectorCollectionsTab({
                           onClick={() => handleViewReceipt(receipt)}
                           variant="outline"
                           size="sm"
-                          className="w-full h-10 bg-slate-700 hover:bg-slate-600 text-white border-slate-600"
+                          className="w-full h-10 bg-white hover:bg-slate-50 text-slate-800 border-slate-200"
                         >
                           <Eye className="w-4 h-4 ml-2" />
                           عرض الإيصال

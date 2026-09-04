@@ -13,7 +13,6 @@ import { type CollectorTabType } from './types';
 import { formatNumber } from '../../utils/formatters';
 import { StatusPill } from './design-primitives';
 import { cn } from '../../lib/utils';
-import { glassStyles } from './tokens';
 
 interface MobileCollectorDetailProps {
   collector: Collector | null;
@@ -39,16 +38,16 @@ export default function MobileCollectorDetail({
 
   if (!collector) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+      <div className="flex-1 flex items-center justify-center bg-slate-50">
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           className="text-center px-6"
         >
-          <div className="w-20 h-20 rounded-2xl bg-slate-800/60 flex items-center justify-center mx-auto mb-4 border border-slate-700/50">
+          <div className="w-20 h-20 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4 border border-slate-200">
             <Users className="w-10 h-10 text-slate-500" />
           </div>
-          <h3 className="text-lg font-bold text-white mb-2">
+          <h3 className="text-lg font-bold text-slate-900 mb-2">
             اختر محصل لعرض التفاصيل
           </h3>
           <p className="text-sm text-slate-400">
@@ -65,56 +64,48 @@ export default function MobileCollectorDetail({
     : 0;
 
   return (
-    <div className="flex-1 flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden">
+    <div className="flex-1 flex flex-col bg-slate-50 overflow-hidden">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex-shrink-0 z-30"
-        style={{
-          ...glassStyles.frostDark,
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-        }}
+        className="flex-shrink-0 z-30 bg-white border-b border-slate-200"
       >
         <div className="px-4 py-3.5 ios-safe-area">
           {/* Top Row: Back, Info, Month Selector */}
           <div className="flex items-center justify-between gap-3 mb-3">
             <button
               onClick={onBack}
-              className="h-10 w-10 flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-all active:scale-95"
+              className="h-10 w-10 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all active:scale-95"
             >
               <ArrowRight className="w-5 h-5" />
             </button>
             
             <div className="flex-1 text-center">
-              <h2 className="text-lg font-bold text-white tracking-tight truncate">{collector.name}</h2>
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight truncate">{collector.name}</h2>
             </div>
 
             {/* Month/Year Selector */}
             <div 
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border"
-              style={{
-                background: 'rgba(255, 255, 255, 0.05)',
-                borderColor: 'rgba(255, 255, 255, 0.1)',
-              }}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50"
             >
               <select
                 value={selectedMonth}
                 onChange={(e) => onMonthChange(Number(e.target.value))}
-                className="text-xs bg-transparent text-white border-none focus:outline-none focus:ring-0 min-h-[36px] cursor-pointer font-medium"
+                className="text-xs bg-transparent text-slate-900 border-none focus:outline-none focus:ring-0 min-h-[36px] cursor-pointer font-medium"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
-                  <option key={month} value={month} className="bg-slate-800">{month}</option>
+                  <option key={month} value={month} className="bg-white text-slate-900">{month}</option>
                 ))}
               </select>
               <span className="text-slate-500 text-xs">/</span>
               <select
                 value={selectedYear}
                 onChange={(e) => onYearChange(Number(e.target.value))}
-                className="text-xs bg-transparent text-white border-none focus:outline-none focus:ring-0 min-h-[36px] cursor-pointer font-medium"
+                className="text-xs bg-transparent text-slate-900 border-none focus:outline-none focus:ring-0 min-h-[36px] cursor-pointer font-medium"
               >
                 {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i).map(year => (
-                  <option key={year} value={year} className="bg-slate-800">{year}</option>
+                  <option key={year} value={year} className="bg-white text-slate-900">{year}</option>
                 ))}
               </select>
             </div>

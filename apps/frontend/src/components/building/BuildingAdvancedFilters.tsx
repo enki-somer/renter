@@ -76,9 +76,9 @@ export default function BuildingAdvancedFilters({
   };
 
   return (
-    <Card className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 rounded-xl">
+    <Card className="bg-white border-slate-200 rounded-xl shadow-sm">
       <CardHeader className="pb-3">
-        <CardTitle className="text-white flex items-center gap-2 text-lg">
+        <CardTitle className="text-slate-900 flex items-center gap-2 text-lg">
           <Filter className="w-5 h-5" />
           فلترة المباني
         </CardTitle>
@@ -87,8 +87,8 @@ export default function BuildingAdvancedFilters({
         {/* Quick Presets */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-white/80" />
-            <span className="text-white/80 text-sm font-medium">فلتر سريع</span>
+            <Building2 className="w-4 h-4 text-slate-500" />
+            <span className="text-slate-600 text-sm font-medium">فلتر سريع</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {FILTER_PRESETS.map((preset) => (
@@ -97,7 +97,7 @@ export default function BuildingAdvancedFilters({
                 variant="outline"
                 size="sm"
                 onClick={() => handlePresetApply(preset.filters)}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 text-xs h-8"
+                className="bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 text-xs h-8"
               >
                 {preset.name_ar}
               </Button>
@@ -110,8 +110,8 @@ export default function BuildingAdvancedFilters({
           {/* Occupancy Filter */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-white/80" />
-              <span className="text-white/80 text-sm font-medium">معدل الإشغال</span>
+              <Building2 className="w-4 h-4 text-slate-600" />
+              <span className="text-slate-600 text-sm font-medium">معدل الإشغال</span>
             </div>
             <Select
               value={localFilters.occupancyRange ? 
@@ -127,7 +127,7 @@ export default function BuildingAdvancedFilters({
                 }
               }}
             >
-              <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-10">
+              <SelectTrigger className="bg-white border-slate-200 text-slate-800 h-10">
                 <SelectValue placeholder="اختر معدل الإشغال" />
               </SelectTrigger>
               <SelectContent className="bg-white/95 backdrop-blur-md border-white/20 animate-none">
@@ -143,8 +143,8 @@ export default function BuildingAdvancedFilters({
           {/* Revenue Filter */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-white/80" />
-              <span className="text-white/80 text-sm font-medium">الإيراد الشهري</span>
+              <DollarSign className="w-4 h-4 text-slate-600" />
+              <span className="text-slate-600 text-sm font-medium">الإيراد الشهري</span>
             </div>
             <Select
               value={localFilters.revenueRange ? 
@@ -160,7 +160,7 @@ export default function BuildingAdvancedFilters({
                 }
               }}
             >
-              <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-10">
+              <SelectTrigger className="bg-white border-slate-200 text-slate-800 h-10">
                 <SelectValue placeholder="اختر الإيراد" />
               </SelectTrigger>
               <SelectContent className="bg-white/95 backdrop-blur-md border-white/20 animate-none">
@@ -176,8 +176,8 @@ export default function BuildingAdvancedFilters({
           {/* Sort */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-white/80" />
-              <span className="text-white/80 text-sm font-medium">الترتيب</span>
+              <Search className="w-4 h-4 text-slate-600" />
+              <span className="text-slate-600 text-sm font-medium">الترتيب</span>
             </div>
             <Select
               value={SORT_OPTIONS.find(opt => 
@@ -185,7 +185,7 @@ export default function BuildingAdvancedFilters({
               )?.value || 'name_ar_asc'}
               onValueChange={handleSortChange}
             >
-              <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-10">
+              <SelectTrigger className="bg-white border-slate-200 text-slate-800 h-10">
                 <SelectValue placeholder="اختر الترتيب" />
               </SelectTrigger>
               <SelectContent className="bg-white/95 backdrop-blur-md border-white/20 animate-none">
@@ -210,8 +210,8 @@ export default function BuildingAdvancedFilters({
           {/* Unit Count Range */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Home className="w-4 h-4 text-white/80" />
-              <span className="text-white/80 text-sm font-medium">عدد الوحدات</span>
+              <Home className="w-4 h-4 text-slate-600" />
+              <span className="text-slate-600 text-sm font-medium">عدد الوحدات</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Input
@@ -226,7 +226,7 @@ export default function BuildingAdvancedFilters({
                     min !== undefined || max !== undefined ? { min, max } : undefined
                   );
                 }}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 h-10 text-sm"
+                className="bg-white border-slate-200 text-slate-800 placeholder:text-slate-400 h-10 text-sm"
               />
               <Input
                 type="number"
@@ -240,7 +240,7 @@ export default function BuildingAdvancedFilters({
                     min !== undefined || max !== undefined ? { min, max } : undefined
                   );
                 }}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 h-10 text-sm"
+                className="bg-white border-slate-200 text-slate-800 placeholder:text-slate-400 h-10 text-sm"
               />
             </div>
           </div>
@@ -248,8 +248,8 @@ export default function BuildingAdvancedFilters({
           {/* Floor Count Range */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-white/80" />
-              <span className="text-white/80 text-sm font-medium">عدد الطوابق</span>
+              <Layers className="w-4 h-4 text-slate-600" />
+              <span className="text-slate-600 text-sm font-medium">عدد الطوابق</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Input
@@ -264,7 +264,7 @@ export default function BuildingAdvancedFilters({
                     min !== undefined || max !== undefined ? { min, max } : undefined
                   );
                 }}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 h-10 text-sm"
+                className="bg-white border-slate-200 text-slate-800 placeholder:text-slate-400 h-10 text-sm"
               />
               <Input
                 type="number"
@@ -278,7 +278,7 @@ export default function BuildingAdvancedFilters({
                     min !== undefined || max !== undefined ? { min, max } : undefined
                   );
                 }}
-                className="bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 h-10 text-sm"
+                className="bg-white border-slate-200 text-slate-800 placeholder:text-slate-400 h-10 text-sm"
               />
             </div>
           </div>
@@ -288,7 +288,7 @@ export default function BuildingAdvancedFilters({
         <div className="flex gap-3 pt-2">
           <Button
             onClick={handleApply}
-            className="bg-white text-primary hover:bg-white/90 h-9 px-4 text-sm font-medium"
+            className="bg-primary text-white hover:bg-primary/90 h-9 px-4 text-sm font-medium"
           >
             <Check className="w-4 h-4 ml-2" />
             تطبيق الفلاتر
@@ -296,7 +296,7 @@ export default function BuildingAdvancedFilters({
           <Button
             variant="outline"
             onClick={handleReset}
-            className="bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 h-9 px-4 text-sm"
+            className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 h-9 px-4 text-sm"
           >
             <RotateCcw className="w-4 h-4 ml-2" />
             إعادة تعيين

@@ -528,10 +528,9 @@ export default function BuildingsPage() {
         <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
           {/* Hero Section Skeleton */}
           <div className="relative overflow-hidden">
-            <div className="absolute inset-0 gradient-hero" />
             <div className="relative z-10 px-6 py-8">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                <div className="text-white">
+                <div className="text-slate-900">
                   <div className="h-12 skeleton rounded-lg mb-2 w-64" />
                   <div className="h-6 skeleton rounded-lg w-80" />
                 </div>

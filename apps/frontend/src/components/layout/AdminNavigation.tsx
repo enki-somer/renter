@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { 
   Building2, 
   Users, 
@@ -10,7 +10,6 @@ import {
   X,
   Sparkles,
   LogOut,
-  Bell,
   ChevronRight,
   Briefcase,
   Settings,
@@ -106,10 +105,8 @@ interface AdminNavigationProps {
 
 export default function AdminNavigation({ compact }: AdminNavigationProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { user, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const isHomeScreen = pathname === '/';
 
   const handleLogout = async () => {
     try {
@@ -123,26 +120,20 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
   return (
     <>
       {/* Desktop Sidebar Navigation */}
-      <aside className={`fixed right-0 top-0 bottom-0 z-50 hidden lg:flex flex-col pt-4 pb-4 ${
+      <aside className={`fixed right-0 top-0 bottom-0 z-50 hidden isolate overflow-hidden bg-white lg:flex flex-col pt-4 pb-4 ${
         compact ? 'w-16 pr-2' : 'w-80 pr-4'
       }`}>
         <div 
-          className={`h-full flex flex-col rounded-2xl shadow-2xl ${compact ? 'mx-1' : 'ml-4'} ${
-            isHomeScreen ? 'border border-white/10' : 'border border-black/5'
-          }`}
+          className={`h-full flex flex-col rounded-2xl shadow-2xl border border-black/5 ${compact ? 'mx-1' : 'ml-4'}`}
           style={{
-            background: isHomeScreen ? 'rgba(15, 15, 23, 0.98)' : 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            boxShadow: isHomeScreen 
-              ? '0 8px 32px rgba(0, 0, 0, 0.4), inset -1px 0 0 0 rgba(255, 255, 255, 0.05)'
-              : '0 8px 32px rgba(0, 0, 0, 0.1), inset -1px 0 0 0 rgba(0, 0, 0, 0.05)'
+            background: '#ffffff',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1), inset -1px 0 0 0 rgba(0, 0, 0, 0.05)'
           }}
         >
           {/* Logo Section */}
-          <div className={`flex items-center border-b ${
+          <div className={`flex items-center border-b border-black/5 ${
             compact ? 'justify-center px-2 py-4' : 'gap-3 px-6 py-5'
-          } ${isHomeScreen ? 'border-white/5' : 'border-black/5'}`}>
+          }`}>
             <div className="relative flex-shrink-0">
               <QueenLogo 
                 size={compact ? 28 : 32}
@@ -152,12 +143,8 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
             </div>
             {!compact && (
               <div className="flex flex-col">
-                <span className={`text-sm font-semibold leading-tight ${
-                  isHomeScreen ? 'text-white' : 'text-black'
-                }`}>الملكية</span>
-                <span className={`text-[10px] leading-tight ${
-                  isHomeScreen ? 'text-gray-400' : 'text-black/60'
-                }`}>AL-MALAKYA</span>
+                <span className="text-sm font-semibold leading-tight text-black">الملكية</span>
+                <span className="text-[10px] leading-tight text-black/60">AL-MALAKYA</span>
               </div>
             )}
           </div>
@@ -179,14 +166,10 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
                       }`}
                       title={item.description}
                     >
-                      <Icon className={`h-5 w-5 flex-shrink-0 ${
-                        isHomeScreen ? 'text-gray-400' : 'text-black/40'
-                      }`} />
+                      <Icon className="h-5 w-5 flex-shrink-0 text-black/40" />
                       {!compact && (
                         <>
-                          <span className={`text-base ${
-                            isHomeScreen ? 'text-gray-400' : 'text-black/40'
-                          }`}>{item.name}</span>
+                          <span className="text-base text-black/40">{item.name}</span>
                           <Sparkles className="h-3 w-3 text-amber-400 mr-auto" />
                         </>
                       )}
@@ -202,44 +185,32 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
                       compact ? 'justify-center p-3' : 'gap-3 px-4 py-3'
                     } ${
                       isActive
-                        ? isHomeScreen 
-                          ? 'bg-white/10 text-white'
-                          : 'bg-black/10 text-black'
-                        : isHomeScreen
-                          ? 'text-gray-400 hover:text-white hover:bg-white/5'
-                          : 'text-black/70 hover:text-black hover:bg-black/5'
+                        ? 'bg-black/10 text-black'
+                        : 'text-black/70 hover:text-black hover:bg-black/5'
                     }`}
                     title={compact ? item.name : item.description}
                   >
-                    {/* Active Indicator */}
                     {isActive && (
                       <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-gradient-to-b from-blue-500 via-purple-500 to-pink-500 rounded-l-full" />
                     )}
                     
                     <Icon className={`h-5 w-5 flex-shrink-0 transition-colors ${
                       isActive 
-                        ? isHomeScreen ? 'text-white' : 'text-black'
-                        : isHomeScreen 
-                          ? 'text-gray-400 group-hover:text-white'
-                          : 'text-black/70 group-hover:text-black'
+                        ? 'text-black'
+                        : 'text-black/70 group-hover:text-black'
                     }`} />
                     {!compact && (
                       <span className={`text-base font-medium transition-colors ${
                         isActive 
-                          ? isHomeScreen ? 'text-white' : 'text-black'
-                          : isHomeScreen 
-                            ? 'text-gray-400 group-hover:text-white'
-                            : 'text-black/70 group-hover:text-black'
+                          ? 'text-black'
+                          : 'text-black/70 group-hover:text-black'
                       }`}>
                         {item.name}
                       </span>
                     )}
                     
-                    {/* Hover Background */}
                     {!isActive && (
-                      <div className={`absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-200 ${
-                        isHomeScreen ? 'bg-white/5' : 'bg-black/5'
-                      }`} />
+                      <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/5" />
                     )}
                   </Link>
                 );
@@ -248,10 +219,9 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
           </nav>
 
           {/* Bottom Actions */}
-          <div className={`border-t space-y-1 ${
+          <div className={`border-t border-black/5 space-y-1 ${
             compact ? 'p-1' : 'p-4 space-y-2'
-          } ${isHomeScreen ? 'border-white/5' : 'border-black/5'}`}>
-            {/* Notification Bell */}
+          }`}>
             {!compact && (
               <div className="px-4 py-2">
                 <NotificationPanelDesktop user={user} />
@@ -262,11 +232,7 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
               onClick={handleLogout}
               className={`flex items-center rounded-xl transition-all duration-200 ${
                 compact ? 'w-full justify-center p-3' : 'w-full gap-3 px-4 py-3'
-              } ${
-                isHomeScreen
-                  ? 'text-gray-400 hover:text-red-400 hover:bg-red-500/10'
-                  : 'text-black/70 hover:text-red-600 hover:bg-red-500/10'
-              }`}
+              } text-black/70 hover:text-red-600 hover:bg-red-500/10`}
               title="تسجيل الخروج"
             >
               <LogOut className="h-5 w-5" />
@@ -279,52 +245,36 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
       {/* Mobile Navigation - Compact System Style */}
       <nav className="lg:hidden fixed top-0 left-0 right-0 z-50">
         <div 
-          className={`h-12 border-b ml-4 ${
-            isHomeScreen ? 'border-white/5' : 'border-black/5'
-          }`}
+          className="h-12 border-b border-black/5 ml-4"
           style={{
-            background: isHomeScreen ? 'rgba(15, 15, 23, 0.98)' : 'rgba(255, 255, 255, 0.95)',
+            background: 'rgba(255, 255, 255, 0.95)',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            boxShadow: isHomeScreen
-              ? '0 1px 0 0 rgba(255, 255, 255, 0.05) inset, 0 1px 3px rgba(0, 0, 0, 0.3)'
-              : '0 1px 0 0 rgba(0, 0, 0, 0.05) inset, 0 1px 3px rgba(0, 0, 0, 0.1)'
+            boxShadow: '0 1px 0 0 rgba(0, 0, 0, 0.05) inset, 0 1px 3px rgba(0, 0, 0, 0.1)'
           }}
         >
           <div className="h-full flex items-center justify-between px-3">
-            {/* Left: Logo + App Name */}
             <div className="flex items-center gap-2 flex-shrink-0">
               <QueenLogo 
                 size={24}
                 color="#6d1625" 
                 className="drop-shadow-lg" 
               />
-              <span className={`text-sm font-semibold ${
-                isHomeScreen ? 'text-white' : 'text-black'
-              }`}>الملكية</span>
+              <span className="text-sm font-semibold text-black">الملكية</span>
             </div>
             
-            {/* Right: Actions */}
             <div className="flex items-center gap-1 flex-shrink-0">
               <NotificationPanel user={user} />
               <button
                 onClick={handleLogout}
-                className={`p-1.5 rounded-md transition-all ${
-                  isHomeScreen
-                    ? 'text-gray-400 hover:text-red-400 hover:bg-red-500/10'
-                    : 'text-black/70 hover:text-red-600 hover:bg-red-500/10'
-                }`}
+                className="p-1.5 rounded-md transition-all text-black/70 hover:text-red-600 hover:bg-red-500/10"
                 title="تسجيل الخروج"
               >
                 <LogOut className="h-4 w-4" />
               </button>
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className={`p-1.5 rounded-md transition-all ${
-                  isHomeScreen
-                    ? 'text-gray-400 hover:text-white hover:bg-white/5'
-                    : 'text-black/70 hover:text-black hover:bg-black/5'
-                }`}
+                className="p-1.5 rounded-md transition-all text-black/70 hover:text-black hover:bg-black/5"
                 aria-label="Toggle menu"
               >
                 {isMobileMenuOpen ? (
@@ -336,14 +286,11 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
             </div>
           </div>
 
-          {/* Mobile Menu Panel */}
           {isMobileMenuOpen && (
             <div 
-              className={`border-t ${
-                isHomeScreen ? 'border-white/5' : 'border-black/5'
-              }`}
+              className="border-t border-black/5"
               style={{
-                background: isHomeScreen ? 'rgba(15, 15, 23, 0.98)' : 'rgba(255, 255, 255, 0.95)',
+                background: 'rgba(255, 255, 255, 0.95)',
                 backdropFilter: 'blur(20px)',
                 WebkitBackdropFilter: 'blur(20px)',
               }}
@@ -360,12 +307,8 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
                         key={item.name}
                         className="flex items-center gap-3 px-3 py-2.5 rounded-md cursor-not-allowed opacity-40"
                       >
-                        <Icon className={`h-4 w-4 ${
-                          isHomeScreen ? 'text-gray-400' : 'text-black/40'
-                        }`} />
-                        <span className={`text-sm ${
-                          isHomeScreen ? 'text-gray-400' : 'text-black/40'
-                        }`}>{item.name}</span>
+                        <Icon className="h-4 w-4 text-black/40" />
+                        <span className="text-sm text-black/40">{item.name}</span>
                         <Sparkles className="h-3 w-3 text-amber-400 ml-auto" />
                       </div>
                     );
@@ -377,31 +320,21 @@ export default function AdminNavigation({ compact }: AdminNavigationProps) {
                       href={item.href}
                       className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-all duration-200 ${
                         isActive
-                          ? isHomeScreen
-                            ? 'bg-white/10 text-white'
-                            : 'bg-black/10 text-black'
-                          : isHomeScreen
-                            ? 'text-gray-400 hover:text-white hover:bg-white/5'
-                            : 'text-black/70 hover:text-black hover:bg-black/5'
+                          ? 'bg-black/10 text-black'
+                          : 'text-black/70 hover:text-black hover:bg-black/5'
                       }`}
                       onClick={() => setIsMobileMenuOpen(false)}
                     >
                       <Icon className={`h-4 w-4 ${
-                        isActive 
-                          ? isHomeScreen ? 'text-white' : 'text-black'
-                          : isHomeScreen ? 'text-gray-400' : 'text-black/70'
+                        isActive ? 'text-black' : 'text-black/70'
                       }`} />
                       <span className={`text-sm font-medium ${
-                        isActive 
-                          ? isHomeScreen ? 'text-white' : 'text-black'
-                          : isHomeScreen ? 'text-gray-400' : 'text-black/70'
+                        isActive ? 'text-black' : 'text-black/70'
                       }`}>
                         {item.name}
                       </span>
                       {isActive && (
-                        <ChevronRight className={`h-4 w-4 ml-auto ${
-                          isHomeScreen ? 'text-white' : 'text-black'
-                        }`} />
+                        <ChevronRight className="h-4 w-4 ml-auto text-black" />
                       )}
                     </Link>
                   );

@@ -8,7 +8,7 @@ import {
   Building2, Users, Briefcase, Home as HomeIcon, Square
 } from 'lucide-react';
 import AdminLayout from '../components/layout/AdminLayout';
-import { FullPageLoading } from '../components/ui/UnifiedLoadingSystem';
+import { LoadingSpinner } from '../components/ui/UnifiedLoadingSystem';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import { useAuth } from '../hooks/useAuth';
@@ -55,65 +55,73 @@ interface StatCardProps {
 }
 
 function StatCard({ title, value, icon: Icon, gradient, iconBg, iconColor, delay = 0 }: StatCardProps) {
+  const isUnitCard = title.includes('مستاجره') || title.includes('فارغه');
   const occupancyRate = title.includes('مستاجره') && value > 0 ? 100 : title.includes('فارغه') ? 0 : undefined;
-  const totalUnits = title.includes('مستاجره') || title.includes('فارغه') ? value : undefined;
 
   return (
     <div
-      className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white/10 via-white/5 to-transparent backdrop-blur-xl border border-white/10 p-6 shadow-2xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_20px_50px_rgba(0,0,0,0.3)] hover:border-white/20"
+      className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white/80 backdrop-blur-sm border border-slate-200/80 p-6 shadow-sm transition-all duration-500 hover:scale-[1.02] hover:shadow-lg hover:border-slate-300"
       style={{
         animationDelay: `${delay}ms`,
         animation: 'fadeInUp 0.6s ease-out forwards',
         opacity: 0,
       }}
     >
-      {/* Animated gradient background */}
-      <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+      <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-[0.07] transition-opacity duration-500`} />
       
-      {/* Glowing effect */}
-      <div className="absolute -inset-1 bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 blur-xl transition-opacity duration-500" />
-      
-      {/* Content */}
-      <div className="relative z-10">
-        {/* Icon */}
+      <div className="relative z-10 flex h-full flex-col">
         <div className="flex items-center justify-between mb-6">
-          <div className={`relative p-4 rounded-2xl ${iconBg} shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-            <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl" />
-            <Icon className={`relative h-7 w-7 ${iconColor} drop-shadow-lg`} />
+          <div className={`relative p-4 rounded-2xl ${iconBg} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
+            <Icon className={`relative h-7 w-7 ${iconColor}`} />
           </div>
           {occupancyRate !== undefined && (
-            <div className="text-xs font-semibold text-gray-300 bg-white/5 px-3 py-1.5 rounded-full border border-white/10">
+            <div className="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
               {occupancyRate}%
             </div>
           )}
         </div>
 
-        {/* Value */}
         <div className="mb-2">
-          <div className="text-4xl lg:text-5xl font-bold text-white mb-1 tracking-tight">
+          <div className="text-4xl lg:text-5xl font-bold text-slate-900 mb-1 tracking-tight">
             <AnimatedNumber value={value} />
           </div>
         </div>
 
-        {/* Title */}
-        <div className="text-sm font-medium text-gray-300 group-hover:text-white transition-colors duration-300">
+        <div className="text-sm font-medium text-slate-500 group-hover:text-slate-700 transition-colors duration-300">
           {title}
         </div>
 
-        {/* Progress bar for units */}
-        {(title.includes('مستاجره') || title.includes('فارغه')) && totalUnits !== undefined && (
-          <div className="mt-4 pt-4 border-t border-white/10">
-            <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+        <div className="mt-auto pt-4 border-t border-slate-100">
+          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            {isUnitCard ? (
               <div
                 className={`h-full bg-gradient-to-r ${gradient} rounded-full transition-all duration-1000 ease-out`}
                 style={{
                   width: occupancyRate !== undefined ? `${occupancyRate}%` : '0%',
                 }}
               />
-            </div>
+            ) : (
+              <div className={`h-full bg-gradient-to-r ${gradient} rounded-full w-1/3 opacity-40`} />
+            )}
           </div>
-        )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function DashboardBackdrop() {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-hidden isolate"
+      style={{ contain: 'paint', transform: 'translateZ(0)' }}
+    >
+      <div className="dashboard-mesh absolute inset-0" />
+      <div className="dashboard-blob dashboard-blob-1 top-[-12%] left-[8%] h-[28rem] w-[28rem] bg-blue-400/45" />
+      <div className="dashboard-blob dashboard-blob-2 top-[18%] left-[-10%] h-[24rem] w-[24rem] bg-emerald-400/40" />
+      <div className="dashboard-blob dashboard-blob-3 bottom-[-14%] left-[28%] h-[26rem] w-[26rem] bg-violet-400/40" />
+      <div className="dashboard-blob dashboard-blob-4 bottom-[8%] left-[12%] h-[22rem] w-[22rem] bg-rose-400/35" />
+      <div className="dashboard-blob dashboard-blob-5 top-[42%] left-[42%] h-[20rem] w-[20rem] bg-amber-300/35" />
     </div>
   );
 }
@@ -207,7 +215,18 @@ export default function Home() {
   const isLoading = isLoadingBuildings || isLoadingRenters || isLoadingOwners;
 
   if (isLoading) {
-    return <FullPageLoading text="جاري تحميل البيانات..." />;
+    return (
+      <ProtectedRoute allowedRoles={['admin']}>
+        <AdminLayout>
+          <div className="relative flex h-[100dvh] max-h-[100dvh] items-center justify-center overflow-hidden">
+            <DashboardBackdrop />
+            <div className="relative z-10 [&_p]:text-slate-600">
+              <LoadingSpinner size="xl" text="جاري تحميل البيانات..." />
+            </div>
+          </div>
+        </AdminLayout>
+      </ProtectedRoute>
+    );
   }
 
   const occupancyRate = stats.totalUnits > 0 ? Math.round((stats.rentedUnits / stats.totalUnits) * 100) : 0;
@@ -215,123 +234,119 @@ export default function Home() {
   return (
     <ProtectedRoute allowedRoles={['admin']}>
       <AdminLayout>
-        <div className="relative min-h-screen p-6 lg:p-10 overflow-hidden">
-          {/* Animated background elements */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="absolute top-0 -left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
-            <div className="absolute bottom-0 -right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-red-500/5 rounded-full blur-3xl" />
-          </div>
+        <div className="relative flex min-h-[100dvh] flex-col overflow-x-hidden xl:h-[100dvh] xl:max-h-[100dvh] xl:overflow-hidden">
+          <DashboardBackdrop />
 
-          <div className="relative z-10 max-w-7xl mx-auto">
-            {/* Page Header */}
-            <div className="mb-10 lg:mb-12">
-              <div className="inline-block mb-4">
-                <h1 className="text-4xl lg:text-5xl xl:text-6xl font-bold text-white mb-3 bg-gradient-to-r from-white via-gray-100 to-gray-300 bg-clip-text text-transparent">
+          <div className="relative z-10 flex min-h-0 flex-1 items-center px-6 py-8 lg:px-12">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 lg:gap-7">
+              <div className="shrink-0">
+                <h1 className="mb-3 text-4xl font-bold text-slate-900 lg:text-5xl">
                   لوحة التحكم الرئيسية
                 </h1>
-                <div className="h-1 w-24 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-full" />
+                <div className="h-1 w-24 rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
+                <p className="mt-4 text-lg text-slate-500">
+                  نظرة شاملة على إحصائيات وإدارة النظام
+                </p>
               </div>
-              <p className="text-lg text-gray-400 mt-4">
-                نظرة شاملة على إحصائيات وإدارة النظام
-              </p>
-            </div>
 
-            {/* Statistics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 lg:gap-8">
-              <StatCard
-                title="عدد المباني"
-                value={stats.totalBuildings}
-                icon={Building2}
-                gradient="from-blue-500 to-cyan-500"
-                iconBg="bg-gradient-to-br from-blue-500/30 to-cyan-500/20"
-                iconColor="text-blue-300"
-                delay={0}
-              />
+              <div className="grid shrink-0 grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 xl:grid-cols-5">
+                <StatCard
+                  title="عدد المباني"
+                  value={stats.totalBuildings}
+                  icon={Building2}
+                  gradient="from-blue-500 to-cyan-500"
+                  iconBg="bg-gradient-to-br from-blue-50 to-cyan-50"
+                  iconColor="text-blue-600"
+                  delay={0}
+                />
 
-              <StatCard
-                title="كم مستاجر"
-                value={stats.totalRenters}
-                icon={Users}
-                gradient="from-green-500 to-emerald-500"
-                iconBg="bg-gradient-to-br from-green-500/30 to-emerald-500/20"
-                iconColor="text-green-300"
-                delay={100}
-              />
+                <StatCard
+                  title="كم مستاجر"
+                  value={stats.totalRenters}
+                  icon={Users}
+                  gradient="from-green-500 to-emerald-500"
+                  iconBg="bg-gradient-to-br from-green-50 to-emerald-50"
+                  iconColor="text-green-600"
+                  delay={100}
+                />
 
-              <StatCard
-                title="كم مالك"
-                value={stats.totalOwners}
-                icon={Briefcase}
-                gradient="from-orange-500 to-amber-500"
-                iconBg="bg-gradient-to-br from-orange-500/30 to-amber-500/20"
-                iconColor="text-orange-300"
-                delay={200}
-              />
+                <StatCard
+                  title="كم مالك"
+                  value={stats.totalOwners}
+                  icon={Briefcase}
+                  gradient="from-orange-500 to-amber-500"
+                  iconBg="bg-gradient-to-br from-orange-50 to-amber-50"
+                  iconColor="text-orange-600"
+                  delay={200}
+                />
 
-              <StatCard
-                title="كم وحده مستاجره"
-                value={stats.rentedUnits}
-                icon={HomeIcon}
-                gradient="from-purple-500 to-pink-500"
-                iconBg="bg-gradient-to-br from-purple-500/30 to-pink-500/20"
-                iconColor="text-purple-300"
-                delay={300}
-              />
+                <StatCard
+                  title="كم وحده مستاجره"
+                  value={stats.rentedUnits}
+                  icon={HomeIcon}
+                  gradient="from-purple-500 to-pink-500"
+                  iconBg="bg-gradient-to-br from-purple-50 to-pink-50"
+                  iconColor="text-purple-600"
+                  delay={300}
+                />
 
-              <StatCard
-                title="كم وحده فارغه"
-                value={stats.emptyUnits}
-                icon={Square}
-                gradient="from-red-500 to-rose-500"
-                iconBg="bg-gradient-to-br from-red-500/30 to-rose-500/20"
-                iconColor="text-red-300"
-                delay={400}
-              />
-            </div>
+                <StatCard
+                  title="كم وحده فارغه"
+                  value={stats.emptyUnits}
+                  icon={Square}
+                  gradient="from-red-500 to-rose-500"
+                  iconBg="bg-gradient-to-br from-red-50 to-rose-50"
+                  iconColor="text-red-600"
+                  delay={400}
+                />
+              </div>
 
-            {/* Summary Card */}
-            {stats.totalUnits > 0 && (
-              <div className="mt-10 lg:mt-12 rounded-2xl bg-gradient-to-br from-white/10 via-white/5 to-transparent backdrop-blur-xl border border-white/10 p-8 shadow-2xl">
-                <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                  <div className="flex-1">
-                    <h3 className="text-xl font-bold text-white mb-2">نسبة الإشغال الإجمالية</h3>
-                    <p className="text-gray-400 text-sm">
+              <div className="shrink-0 rounded-2xl border border-slate-200/80 bg-white/80 px-8 py-6 shadow-sm backdrop-blur-sm">
+                <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
+                  <div className="w-full min-w-0 flex-1">
+                    <h3 className="mb-1 text-xl font-bold text-slate-900">نسبة الإشغال الإجمالية</h3>
+                    <p className="mb-4 text-sm text-slate-500">
                       {stats.rentedUnits} من {stats.totalUnits} وحدة مستأجرة
                     </p>
+                    <div className="h-2.5 w-full max-w-xl overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 transition-all duration-1000 ease-out"
+                        style={{ width: `${occupancyRate}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-6">
+                  <div className="flex shrink-0 items-center gap-6">
                     <div className="text-right">
-                      <div className="text-4xl font-bold text-white mb-1">
+                      <div className="mb-1 text-4xl font-bold tabular-nums text-slate-900">
                         {occupancyRate}%
                       </div>
-                      <div className="text-sm text-gray-400">نسبة الإشغال</div>
+                      <div className="text-sm text-slate-500">نسبة الإشغال</div>
                     </div>
-                    <div className="w-32 h-32 relative">
-                      <svg className="transform -rotate-90 w-32 h-32">
+                    <div className="relative h-28 w-28">
+                      <svg className="h-28 w-28 -rotate-90 transform" viewBox="0 0 112 112">
                         <circle
-                          cx="64"
-                          cy="64"
-                          r="56"
+                          cx="56"
+                          cy="56"
+                          r="48"
                           stroke="currentColor"
                           strokeWidth="8"
                           fill="none"
-                          className="text-white/10"
+                          className="text-slate-200"
                         />
                         <circle
-                          cx="64"
-                          cy="64"
-                          r="56"
-                          stroke="url(#gradient)"
+                          cx="56"
+                          cy="56"
+                          r="48"
+                          stroke="url(#occupancy-gradient)"
                           strokeWidth="8"
                           fill="none"
-                          strokeDasharray={`${2 * Math.PI * 56}`}
-                          strokeDashoffset={`${2 * Math.PI * 56 * (1 - occupancyRate / 100)}`}
+                          strokeDasharray={`${2 * Math.PI * 48}`}
+                          strokeDashoffset={`${2 * Math.PI * 48 * (1 - occupancyRate / 100)}`}
                           className="transition-all duration-1000 ease-out"
                           strokeLinecap="round"
                         />
                         <defs>
-                          <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <linearGradient id="occupancy-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
                             <stop offset="0%" stopColor="#3b82f6" />
                             <stop offset="50%" stopColor="#a855f7" />
                             <stop offset="100%" stopColor="#ec4899" />
@@ -342,21 +357,8 @@ export default function Home() {
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
-
-          <style jsx>{`
-            @keyframes fadeInUp {
-              from {
-                opacity: 0;
-                transform: translateY(20px);
-              }
-              to {
-                opacity: 1;
-                transform: translateY(0);
-              }
-            }
-          `}</style>
         </div>
       </AdminLayout>
     </ProtectedRoute>

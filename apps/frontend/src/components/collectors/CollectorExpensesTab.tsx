@@ -317,7 +317,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
           <Card className="bg-slate-800/60 border-slate-700/50">
             <CardContent className="p-3">
               <div className="text-[10px] text-slate-400 mb-1">العدد</div>
-              <div className="text-lg font-bold text-white tabular-nums">
+              <div className="text-lg font-bold text-slate-900 tabular-nums">
                 {expenseGroups.reduce((sum: number, group: any) => sum + group.expenses.length, 0)}
               </div>
             </CardContent>
@@ -360,7 +360,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
               <div className="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center mx-auto mb-4">
                 <DollarSign className="w-8 h-8 text-slate-500" />
               </div>
-              <h3 className="text-base font-semibold text-white mb-2">
+              <h3 className="text-base font-semibold text-slate-900 mb-2">
                 {statusFilter === 'all' ? 'لا توجد مصروفات' : `لا توجد مصروفات ${statusFilter === 'pending' ? 'قيد المراجعة' : statusFilter === 'approved' ? 'معتمدة' : 'مرفوضة'}`}
               </h3>
               <p className="text-sm text-slate-400">
@@ -383,7 +383,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
                       <Building2 className="w-5 h-5 text-violet-400" />
                     </div>
                     <div className="text-right flex-1 min-w-0">
-                      <h3 className="font-semibold text-white truncate">{group.building_name_ar}</h3>
+                      <h3 className="font-semibold text-slate-900 truncate">{group.building_name_ar}</h3>
                       <p className="text-xs text-slate-400">
                         {group.expenses.length} مصروف • {formatCurrency(group.total_amount)} د.ع
                       </p>
@@ -417,7 +417,7 @@ export default function CollectorExpensesTab({ collectorId, month, year }: Colle
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                                   {getStatusBadge(expense.status)}
-                                  <span className="font-bold text-lg text-white tabular-nums">
+                                  <span className="font-bold text-lg text-slate-900 tabular-nums">
                                     {formatCurrency(expense.amount)} د.ع
                                   </span>
                                 </div>

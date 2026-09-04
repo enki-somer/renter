@@ -760,17 +760,17 @@ export default function EmployeeDetailPage() {
           {/* ═══════════════════════════════════════════════════════════════
               HERO HEADER
           ═══════════════════════════════════════════════════════════════ */}
-          <div className="bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900">
+          <div className="bg-white border-b border-slate-200">
             <div className="max-w-[1440px] mx-auto px-6 lg:px-10 py-4">
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => router.push('/employees')}
-                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-slate-100 text-sm transition-colors duration-150 shrink-0"
+                  className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 text-sm transition-colors duration-150 shrink-0"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   العودة
                 </button>
-                <h1 className="text-xl font-bold text-slate-100 leading-none">{emp.name}</h1>
+                <h1 className="text-xl font-bold text-slate-900 leading-none">{emp.name}</h1>
               </div>
             </div>
           </div>

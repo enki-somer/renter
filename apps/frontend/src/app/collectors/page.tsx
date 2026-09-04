@@ -194,16 +194,15 @@ function CollectorsPageContent() {
   // Mobile Layout
   if (isMobile) {
     return (
-      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
-          {/* Top Header - Enhanced */}
-          <div className="sticky top-0 z-30 bg-gradient-to-r from-gray-900/98 via-gray-800/98 to-gray-900/98 backdrop-blur-xl border-b border-gray-700/50 ios-safe-area shadow-xl">
+      <div className="bg-slate-50 min-h-screen ios-safe-area flex flex-col pb-20 md:pb-24" dir="rtl">
+          <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200 ios-safe-area shadow-sm">
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
                     <Users className="w-5 h-5 text-primary" />
                   </div>
-                  <h1 className="text-xl font-bold text-white tracking-tight"> ادارة المحصلين</h1>
+                  <h1 className="text-xl font-bold text-slate-900 tracking-tight"> ادارة المحصلين</h1>
                 </div>
                 <div className="flex items-center gap-2">
                   <NotificationPanel user={user} />
@@ -371,18 +370,18 @@ function CollectorsPageContent() {
   // Desktop Layout
   return (
     <AdminLayout>
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
         {/* Header */}
-        <div className="bg-gradient-to-r from-gray-800 to-gray-900 shadow-2xl border-b-4 border-primary">
+        <div className="bg-white border-b border-slate-200 shadow-sm">
           <div className="max-w-full mx-auto px-6 py-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center">
-                <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center ml-4 shadow-lg">
-                  <Users className="w-8 h-8 text-white" />
+                <div className="w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center ml-4">
+                  <Users className="w-8 h-8 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-white">لوحة تحكم المحصلين</h1>
-                  <p className="text-gray-300 mt-1 text-lg">
+                  <h1 className="text-3xl font-bold text-slate-900">لوحة تحكم المحصلين</h1>
+                  <p className="text-slate-500 mt-1 text-lg">
                     إدارة المحصلين والمباني المخصصة والأنشطة
                   </p>
                 </div>

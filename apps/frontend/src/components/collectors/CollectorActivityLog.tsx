@@ -165,12 +165,12 @@ export default function CollectorActivityLog({
       >
         {activities.length === 0 ? (
           <motion.div variants={itemVariants}>
-            <Card className="bg-slate-800/60 border-slate-700/50">
+            <Card className="bg-white border-slate-200">
               <CardContent className="p-8 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center mx-auto mb-4">
-                  <Clock className="w-8 h-8 text-slate-500" />
+                <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+                  <Clock className="w-8 h-8 text-slate-400" />
                 </div>
-                <h3 className="text-base font-semibold text-white mb-2">لا توجد أنشطة</h3>
+                <h3 className="text-base font-semibold text-slate-900 mb-2">لا توجد أنشطة</h3>
                 <p className="text-sm text-slate-400">لا توجد أنشطة مسجلة لهذا المحصل في الفترة المحددة</p>
               </CardContent>
             </Card>
@@ -219,7 +219,7 @@ export default function CollectorActivityLog({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <h4 className="font-semibold text-white text-sm truncate">{activity.action_ar}</h4>
+                          <h4 className="font-semibold text-slate-900 text-sm truncate">{activity.action_ar}</h4>
                           <span className="text-[10px] text-slate-400 whitespace-nowrap">{formatShortTime(activity.timestamp)}</span>
                         </div>
 

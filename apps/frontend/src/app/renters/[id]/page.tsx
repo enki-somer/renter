@@ -131,21 +131,21 @@ function InfoField({ icon: Icon, label, value, mono = false }: {
 function StatChip({ icon: Icon, label, value, compact }: { icon: React.ElementType; label: string; value: React.ReactNode; compact?: boolean }) {
   if (compact) {
     return (
-      <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
-        <Icon className="w-3.5 h-3.5 text-[#e8dcc8]/70 shrink-0" />
-        <span className="text-[#e8dcc8] text-sm font-bold">{value}</span>
-        <span className="text-[#e8dcc8]/50 text-[10px]">{label}</span>
+      <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+        <Icon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+        <span className="text-slate-900 text-sm font-bold">{value}</span>
+        <span className="text-slate-500 text-[10px]">{label}</span>
       </div>
     );
   }
   return (
-    <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl px-4 py-3 flex items-center gap-3 min-w-[150px]">
-      <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-        <Icon className="w-4 h-4 text-[#e8dcc8]/70" />
+    <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3 min-w-[150px] shadow-sm">
+      <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center shrink-0">
+        <Icon className="w-4 h-4 text-slate-500" />
       </div>
       <div>
-        <div className="text-[#e8dcc8]/50 text-[10px] uppercase tracking-wider leading-none mb-1">{label}</div>
-        <div className="text-[#e8dcc8] text-lg font-bold leading-none">{value}</div>
+        <div className="text-slate-500 text-[10px] uppercase tracking-wider leading-none mb-1">{label}</div>
+        <div className="text-slate-900 text-lg font-bold leading-none">{value}</div>
       </div>
     </div>
   );
@@ -320,32 +320,32 @@ export default function RenterDetailPage() {
         {/* ═══════════════════════════════════════════════════════════════
             HERO HEADER (compact)
         ═══════════════════════════════════════════════════════════════ */}
-        <div className="bg-gradient-to-br from-[#6d1625] via-[#7d1a2a] to-[#3d0c15]">
+        <div className="bg-white border-b border-slate-200">
           <div className="max-w-[1440px] mx-auto px-6 lg:px-10 py-4">
 
             <div className="flex flex-wrap items-center gap-4">
               <button
                 onClick={() => router.push('/renters')}
-                className="inline-flex items-center gap-1.5 text-[#e8dcc8]/60 hover:text-[#e8dcc8] text-sm transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 text-sm transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
                 العودة
               </button>
 
-              <div className="w-10 h-10 rounded-full border-2 border-[#e8dcc8]/25 bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-10 h-10 rounded-full border-2 border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
                 {renter.profile_picture ? (
                   <img src={renter.profile_picture} alt={renter.name} className="w-full h-full object-cover" />
                 ) : (
-                  <User className="w-5 h-5 text-[#e8dcc8]/50" />
+                  <User className="w-5 h-5 text-slate-400" />
                 )}
               </div>
 
-              <h1 className="text-xl font-bold text-[#e8dcc8] leading-none">{renter.name}</h1>
+              <h1 className="text-xl font-bold text-slate-900 leading-none">{renter.name}</h1>
 
               <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                 activeLease
-                  ? 'bg-green-500/20 text-green-200 border-green-400/30'
-                  : 'bg-white/10 text-[#e8dcc8]/50 border-white/10'
+                  ? 'bg-green-50 text-green-700 border-green-200'
+                  : 'bg-slate-50 text-slate-500 border-slate-200'
               }`}>
                 {activeLease ? 'مستأجر نشط' : 'غير نشط'}
               </span>

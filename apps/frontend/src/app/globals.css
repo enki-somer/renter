@@ -116,25 +116,25 @@
 
 :root {
   --primary: #6d1625;
-  --primary-foreground: #e8dcc8;
-  --secondary: #1e1e1e;
-  --secondary-foreground: #e8dcc8;
-  --accent: #e8dcc8;
-  --accent-foreground: #141414;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --accent: #6d1625;
+  --accent-foreground: #ffffff;
   --destructive: #dc2626;
-  --destructive-foreground: #e8dcc8;
-  --muted: #1a1a1a;
-  --muted-foreground: #a3a3a3;
-  --border: rgba(109, 22, 37, 0.2);
-  --input: #1a1a1a;
+  --destructive-foreground: #ffffff;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: rgba(15, 23, 42, 0.12);
+  --input: #ffffff;
   --ring: #6d1625;
   --radius: 0.5rem;
-  --card: rgba(30, 30, 30, 0.6);
-  --card-foreground: #e8dcc8;
-  --background: #141414;
-  --foreground: #e8dcc8;
-  --popover: #1a1a1a;
-  --popover-foreground: #e8dcc8;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -190,28 +190,6 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Dark theme is now the default, so we keep the same values */
-@media (prefers-color-scheme: light) {
-  :root {
-    --background: #fafafa;
-    --foreground: #1a1a1a;
-    --primary: #6d1625;
-    --primary-foreground: #e8dcc8;
-    --secondary: #f5f5f5;
-    --secondary-foreground: #1a1a1a;
-    --accent: #6d1625;
-    --accent-foreground: #e8dcc8;
-    --destructive: #dc2626;
-    --destructive-foreground: #ffffff;
-    --muted: #f5f5f5;
-    --muted-foreground: #737373;
-    --border: rgba(109, 22, 37, 0.1);
-    --input: #ffffff;
-    --ring: #6d1625;
-    --card: rgba(255, 255, 255, 0.8);
-    --card-foreground: #1a1a1a;
-  }
-}
 
 body {
   font-family: var(--font-changa), 'Changa', sans-serif;
@@ -246,12 +224,12 @@ body {
 
 /* Glassmorphism effect with maroon tint */
 .glass-maroon {
-  background: rgba(30, 30, 30, 0.6);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(109, 22, 37, 0.2);
+  border: 1px solid rgba(109, 22, 37, 0.12);
   box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(232, 220, 200, 0.1);
+    0 8px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 /* RTL Support */
@@ -672,10 +650,10 @@ body {
 }
 
 .glass-card-dark {
-  background: rgba(30, 30, 30, 0.8);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(109, 22, 37, 0.2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
 /* Smooth animations */
@@ -749,7 +727,7 @@ body {
 }
 
 .skeleton-dark {
-  background: linear-gradient(90deg, #2a2a2a 25%, #3a3a3a 50%, #2a2a2a 75%);
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
   background-size: 200px 100%;
   animation: shimmer 1.5s infinite;
 }
@@ -768,7 +746,7 @@ body {
 }
 
 .gradient-card-dark {
-  background: linear-gradient(135deg, rgba(30, 30, 30, 0.9) 0%, rgba(40, 40, 40, 0.7) 100%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
 }
 
 /* Status indicators */
@@ -1574,6 +1552,73 @@ body {
   .owner-aurora-blob-2,
   .owner-aurora-blob-3,
   .owner-aurora-blob-4 {
+    animation: none;
+  }
+}
+
+/* Admin dashboard — moving pastel mesh related to stat card colors */
+.dashboard-mesh {
+  background:
+    radial-gradient(ellipse 80% 60% at 12% 18%, rgba(59, 130, 246, 0.28), transparent 55%),
+    radial-gradient(ellipse 70% 55% at 88% 12%, rgba(168, 85, 247, 0.24), transparent 52%),
+    radial-gradient(ellipse 75% 60% at 78% 88%, rgba(244, 63, 94, 0.22), transparent 55%),
+    radial-gradient(ellipse 65% 50% at 8% 82%, rgba(16, 185, 129, 0.22), transparent 50%),
+    radial-gradient(ellipse 60% 45% at 50% 50%, rgba(251, 146, 60, 0.18), transparent 48%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2ff 45%, #f8fafc 100%);
+  background-size: 180% 180%;
+}
+
+.dashboard-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes dashboard-mesh-drift {
+    0%, 100% { background-position: 0% 40%, 100% 20%, 80% 100%, 0% 90%, 50% 50%, 0% 0%; }
+    33% { background-position: 40% 8%, 60% 70%, 30% 70%, 25% 35%, 75% 25%, 0% 0%; }
+    66% { background-position: 85% 75%, 15% 25%, 95% 15%, 65% 85%, 25% 80%, 0% 0%; }
+  }
+
+  @keyframes dashboard-blob-a {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    40% { transform: translate3d(22%, 16%, 0) scale(1.22); }
+    70% { transform: translate3d(-14%, 20%, 0) scale(0.88); }
+  }
+
+  @keyframes dashboard-blob-b {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1.08); }
+    35% { transform: translate3d(-22%, 12%, 0) scale(0.9); }
+    65% { transform: translate3d(16%, -18%, 0) scale(1.2); }
+  }
+
+  @keyframes dashboard-blob-c {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(-18%, -14%, 0) scale(1.16); }
+    55% { transform: translate3d(18%, 12%, 0) scale(0.86); }
+    80% { transform: translate3d(8%, -20%, 0) scale(1.12); }
+  }
+
+  .dashboard-mesh {
+    animation: dashboard-mesh-drift 16s ease-in-out infinite;
+  }
+
+  .dashboard-blob-1 { animation: dashboard-blob-a 12s ease-in-out infinite; }
+  .dashboard-blob-2 { animation: dashboard-blob-b 14s ease-in-out infinite; animation-delay: -4s; }
+  .dashboard-blob-3 { animation: dashboard-blob-c 11s ease-in-out infinite; animation-delay: -7s; }
+  .dashboard-blob-4 { animation: dashboard-blob-a 13s ease-in-out infinite reverse; animation-delay: -3s; }
+  .dashboard-blob-5 { animation: dashboard-blob-b 15s ease-in-out infinite reverse; animation-delay: -8s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-mesh,
+  .dashboard-blob-1,
+  .dashboard-blob-2,
+  .dashboard-blob-3,
+  .dashboard-blob-4,
+  .dashboard-blob-5 {
     animation: none;
   }
 }

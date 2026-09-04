@@ -37,8 +37,8 @@ export default function CollectorBottomNav({
       <div 
         className="mx-3 mb-3 rounded-2xl overflow-hidden"
         style={{
-          ...glassStyles.frost,
-          boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+          ...glassStyles.card,
+          boxShadow: '0 -4px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
         }}
       >
         <div className="flex items-center justify-around h-16 px-1">

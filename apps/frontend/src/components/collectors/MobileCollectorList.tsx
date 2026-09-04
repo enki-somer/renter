@@ -25,7 +25,6 @@ import { Card, CardContent } from '../ui/card';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { ProgressBar, StatusPill } from './design-primitives';
 import { cn } from '../../lib/utils';
-import { glassStyles } from './tokens';
 
 interface MobileCollectorListProps {
   collectors: Collector[];
@@ -142,7 +141,7 @@ export default function MobileCollectorList({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto mobile-scroll bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
+    <div className="flex-1 overflow-y-auto mobile-scroll bg-slate-50">
       {/* Hero Stats Section */}
       <div className="p-4 pb-0">
         {/* Overall Progress Card */}
@@ -152,17 +151,13 @@ export default function MobileCollectorList({
           className="mb-4"
         >
           <Card 
-            className="border-0 overflow-hidden"
-            style={{
-              ...glassStyles.frostDark,
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)'
-            }}
+            className="border border-slate-200 overflow-hidden bg-white shadow-sm"
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">نسبة التحصيل الإجمالية</p>
-                  <p className="text-2xl font-bold text-white tabular-nums">{overallStats.overallRate.toFixed(1)}%</p>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums">{overallStats.overallRate.toFixed(1)}%</p>
                 </div>
                 <div className="relative w-16 h-16">
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
@@ -173,7 +168,7 @@ export default function MobileCollectorList({
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="3"
-                      className="text-slate-700"
+                      className="text-slate-200"
                     />
                     <motion.circle
                       cx="18"
@@ -218,7 +213,7 @@ export default function MobileCollectorList({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 mb-1">المحصل</p>
-                    <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(overallStats.totalCollected)}</p>
+                    <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(overallStats.totalCollected)}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
@@ -235,7 +230,7 @@ export default function MobileCollectorList({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-400 mb-1">المتوقع</p>
-                    <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(overallStats.totalExpected)}</p>
+                    <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(overallStats.totalExpected)}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-sky-500/20 flex items-center justify-center">
@@ -252,7 +247,7 @@ export default function MobileCollectorList({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-400 mb-1">المتبقي</p>
-                    <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(overallStats.totalRemaining)}</p>
+                    <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(overallStats.totalRemaining)}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
@@ -269,7 +264,7 @@ export default function MobileCollectorList({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 mb-1">التحصيلات</p>
-                    <p className="text-lg font-bold text-white tabular-nums">{formatNumber(overallStats.totalCount)}</p>
+                    <p className="text-lg font-bold text-slate-900 tabular-nums">{formatNumber(overallStats.totalCount)}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5">إيصال</p>
                   </div>
                   <div className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
@@ -291,7 +286,7 @@ export default function MobileCollectorList({
             placeholder="بحث بالاسم، اسم المستخدم، أو الهاتف..."
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pr-10 h-11 text-sm bg-slate-800/80 text-white border-slate-700 focus:border-violet-500 focus:ring-violet-500/20 rounded-xl placeholder:text-slate-500"
+            className="pr-10 h-11 text-sm bg-white text-slate-900 border-slate-200 focus:border-violet-500 focus:ring-violet-500/20 rounded-xl placeholder:text-slate-400"
           />
         </div>
         <div className="flex items-center justify-between mt-2.5">
@@ -323,10 +318,10 @@ export default function MobileCollectorList({
               animate={{ opacity: 1 }}
               className="text-center py-12"
             >
-              <div className="w-16 h-16 rounded-2xl bg-slate-800/60 flex items-center justify-center mx-auto mb-4">
-                <User className="w-8 h-8 text-slate-500" />
+              <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
+                <User className="w-8 h-8 text-slate-400" />
               </div>
-              <p className="text-base font-semibold text-white mb-1">لا توجد نتائج</p>
+              <p className="text-base font-semibold text-slate-900 mb-1">لا توجد نتائج</p>
               <p className="text-sm text-slate-500">جرب تغيير البحث</p>
             </motion.div>
           ) : (
@@ -351,8 +346,8 @@ export default function MobileCollectorList({
                   className={cn(
                     'relative rounded-2xl overflow-hidden border backdrop-blur-sm',
                     isSelected 
-                      ? 'border-violet-500/50 bg-gradient-to-br from-violet-500/10 to-violet-500/5' 
-                      : 'border-slate-700/50 bg-slate-800/60'
+                      ? 'border-violet-300 bg-violet-50' 
+                      : 'border-slate-200 bg-white'
                   )}
                   style={{
                     transform: swipeOffset !== 0 ? `translateX(${clampedOffset}px)` : undefined,
@@ -390,7 +385,7 @@ export default function MobileCollectorList({
                         'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 transition-all',
                         isSelected
                           ? 'bg-gradient-to-br from-violet-500 to-violet-600 text-white'
-                          : 'bg-slate-700/50 text-slate-400 border border-slate-600/50'
+                          : 'bg-slate-100 text-slate-500 border border-slate-200'
                       )}>
                         <User className="w-5 h-5" />
                       </div>
@@ -402,7 +397,7 @@ export default function MobileCollectorList({
                           <div className="flex-1 min-w-0">
                             <h3 className={cn(
                               'text-sm font-bold truncate',
-                              isSelected ? 'text-violet-300' : 'text-white'
+                              isSelected ? 'text-violet-700' : 'text-slate-900'
                             )}>
                               {collector.name}
                             </h3>
@@ -447,7 +442,7 @@ export default function MobileCollectorList({
                               {collectionRate.toFixed(1)}%
                             </span>
                           </div>
-                          <div className="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+                          <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${Math.min(collectionRate, 100)}%` }}
@@ -472,7 +467,7 @@ export default function MobileCollectorList({
                     </div>
 
                     {/* Actions Row */}
-                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-700/50">
+                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
                       <Button
                         onClick={() => onSelectCollector(collector.id)}
                         size="sm"
@@ -480,7 +475,7 @@ export default function MobileCollectorList({
                           'flex-1 h-9 text-xs font-semibold rounded-lg transition-all',
                           isSelected
                             ? 'bg-violet-600 hover:bg-violet-700 text-white'
-                            : 'bg-slate-700 hover:bg-slate-600 text-white'
+                            : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200'
                         )}
                       >
                         <ChevronLeft className="w-3.5 h-3.5 ml-1" />

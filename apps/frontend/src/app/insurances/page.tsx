@@ -264,30 +264,25 @@ export default function InsurancesPage() {
   return (
     <ProtectedRoute allowedRoles={['admin']}>
       <AdminLayout>
-        <div className="min-h-screen bg-[#FFF5F7]">
-          {/* Premium Header with Glassmorphism */}
-          <div className="relative bg-gradient-to-r from-[#732C3F] to-[#1A0B12] shadow-lg overflow-hidden">
-            {/* Animated background elements */}
-            <div className="absolute inset-0">
-              <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-[#C57C8A] opacity-20 blur-3xl"></div>
-            </div>
-            
+        <div className="min-h-screen">
+          <div className="relative overflow-hidden border-b border-slate-200/80 bg-white/70">
             <div className="relative max-w-7xl mx-auto px-6 py-10">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                 <div className="flex items-center gap-4 text-right">
                   <div className="flex flex-col items-end">
-                    <h1 className="text-2xl font-bold flex items-center gap-2 text-white">
+                    <h1 className="text-2xl lg:text-4xl font-bold flex items-center gap-2 text-slate-900">
                       إدارة التأمينات
                     </h1>
-                    <div className="flex items-center gap-2 text-sm text-pink-100/80">
+                    <div className="h-1 w-20 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-full mt-2 mb-2" />
+                    <div className="flex items-center gap-2 text-sm text-slate-500">
                       <span>إدارة تأمينات الوحدات وإيداعها للملاك</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-0 px-2 py-0.5 rounded text-xs">
+                      <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-0 px-2 py-0.5 rounded text-xs">
                         {filteredInsurances.length} تأمين
                       </Badge>
                     </div>
                   </div>
-                  <div className="bg-white/10 p-3 rounded-xl backdrop-blur-md border border-white/20 shadow-inner">
-                    <Shield className="w-8 h-8 text-white" />
+                  <div className="bg-rose-50 p-3 rounded-xl border border-rose-100">
+                    <Shield className="w-8 h-8 text-primary" />
                   </div>
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
@@ -295,7 +290,7 @@ export default function InsurancesPage() {
                     variant="secondary"
                     size="sm"
                     onClick={handleRefresh}
-                    className="bg-white/10 hover:bg-white/20 text-white border border-white/10 backdrop-blur-sm transition-colors px-4 py-2 rounded-lg text-sm"
+                    className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors px-4 py-2 rounded-lg text-sm"
                   >
                     <RefreshCw className="w-4 h-4 ml-2" />
                     تحديث
@@ -303,7 +298,7 @@ export default function InsurancesPage() {
                   {selectedBuilding !== 'all' && (
                     <Button
                       onClick={() => setDepositBuildingId(selectedBuilding)}
-                      className="bg-white text-[#732C3F] hover:bg-[#F7E8EC] shadow-xl font-semibold"
+                      className="bg-primary text-white hover:bg-primary/90 shadow-sm font-semibold"
                     >
                       <ArrowUpCircle className="w-4 h-4 ml-2" />
                       إيداع جميع تأمينات المبنى
@@ -318,92 +313,88 @@ export default function InsurancesPage() {
             {/* Premium Summary Cards */}
             {summary && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#1A0B12] to-[#3a1520] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
-                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
+                <Card className="group border border-slate-200/80 shadow-sm bg-white overflow-hidden relative hover:scale-[1.02] hover:shadow-md transition-all duration-300">
                   <CardHeader className="pb-3 relative z-10">
                     <div className="flex justify-between items-start mb-4">
-                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
-                        <DollarSign className="w-4 h-4" />
+                      <div className="p-2 bg-blue-50 rounded-lg">
+                        <DollarSign className="w-4 h-4 text-blue-600" />
                       </div>
-                      <CardTitle className="text-sm font-semibold text-pink-100">
+                      <CardTitle className="text-sm font-semibold text-slate-500">
                         إجمالي التأمينات
                       </CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.total_amount)}</div>
-                    <div className="flex justify-between items-center text-xs text-pink-200">
+                    <div className="text-3xl font-bold mb-1 text-slate-900" dir="ltr">{formatCurrency(summary.total_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-slate-500">
                       <span>دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
+                      <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.total_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#732C3F] to-[#8f364e] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
-                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
+                <Card className="group border border-slate-200/80 shadow-sm bg-white overflow-hidden relative hover:scale-[1.02] hover:shadow-md transition-all duration-300">
                   <CardHeader className="pb-3 relative z-10">
                     <div className="flex justify-between items-start mb-4">
-                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
-                        <TrendingUp className="w-4 h-4" />
+                      <div className="p-2 bg-emerald-50 rounded-lg">
+                        <TrendingUp className="w-4 h-4 text-emerald-600" />
                       </div>
-                      <CardTitle className="text-sm font-semibold text-pink-100">
+                      <CardTitle className="text-sm font-semibold text-slate-500">
                         مدفوع
                       </CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.paid_amount)}</div>
-                    <div className="flex justify-between items-center text-xs text-pink-200">
+                    <div className="text-3xl font-bold mb-1 text-slate-900" dir="ltr">{formatCurrency(summary.paid_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-slate-500">
                       <span>دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
+                      <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.paid_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#d64545] to-[#f06565] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
-                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
+                <Card className="group border border-slate-200/80 shadow-sm bg-white overflow-hidden relative hover:scale-[1.02] hover:shadow-md transition-all duration-300">
                   <CardHeader className="pb-3 relative z-10">
                     <div className="flex justify-between items-start mb-4">
-                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
-                        <TrendingDown className="w-4 h-4" />
+                      <div className="p-2 bg-red-50 rounded-lg">
+                        <TrendingDown className="w-4 h-4 text-red-600" />
                       </div>
-                      <CardTitle className="text-sm font-semibold text-red-100">
+                      <CardTitle className="text-sm font-semibold text-slate-500">
                         غير مدفوع
                       </CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.unpaid_amount)}</div>
-                    <div className="flex justify-between items-center text-xs text-red-100">
+                    <div className="text-3xl font-bold mb-1 text-slate-900" dir="ltr">{formatCurrency(summary.unpaid_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-slate-500">
                       <span>دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
+                      <Badge variant="secondary" className="bg-red-50 text-red-700 border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.unpaid_count} وحدة
                       </Badge>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="group border-0 shadow-lg bg-gradient-to-br from-[#C57C8A] to-[#a66371] text-white overflow-hidden relative hover:scale-[1.02] transition-transform duration-300">
-                  <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all"></div>
+                <Card className="group border border-slate-200/80 shadow-sm bg-white overflow-hidden relative hover:scale-[1.02] hover:shadow-md transition-all duration-300">
                   <CardHeader className="pb-3 relative z-10">
                     <div className="flex justify-between items-start mb-4">
-                      <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
-                        <ArrowUpCircle className="w-4 h-4" />
+                      <div className="p-2 bg-rose-50 rounded-lg">
+                        <ArrowUpCircle className="w-4 h-4 text-rose-600" />
                       </div>
-                      <CardTitle className="text-sm font-semibold text-pink-50">
+                      <CardTitle className="text-sm font-semibold text-slate-500">
                         مودع للمالك
                       </CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="relative z-10">
-                    <div className="text-3xl font-bold mb-1" dir="ltr">{formatCurrency(summary.deposited_amount)}</div>
-                    <div className="flex justify-between items-center text-xs text-pink-100">
+                    <div className="text-3xl font-bold mb-1 text-slate-900" dir="ltr">{formatCurrency(summary.deposited_amount)}</div>
+                    <div className="flex justify-between items-center text-xs text-slate-500">
                       <span>دينار عراقي</span>
-                      <Badge variant="secondary" className="bg-white/20 text-white border-0 text-xs px-2 py-0.5 rounded-full">
+                      <Badge variant="secondary" className="bg-rose-50 text-rose-700 border-0 text-xs px-2 py-0.5 rounded-full">
                         {summary.deposited_count} وحدة
                       </Badge>
                     </div>

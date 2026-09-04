@@ -116,7 +116,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       
       {/* Loading Text */}
       <div className={`text-center ${textSize[size]}`}>
-        <p className="text-white font-medium mb-1">{text}</p>
+        <p className="text-slate-700 font-medium mb-1">{text}</p>
         {!config.prefersReducedMotion && (
           <div className="flex items-center justify-center space-x-1 space-x-reverse">
             <div className="w-1 h-1 bg-red-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
@@ -137,7 +137,7 @@ export const FullPageLoading: React.FC<{ text?: string }> = ({ text = 'جاري 
     <div 
       className="fixed inset-0 z-50 flex items-center justify-center"
       style={{
-        background: 'linear-gradient(135deg, #141414 0%, #1a1a1a 50%, #1e1e1e 100%)'
+        background: 'linear-gradient(180deg, #f8fafc 0%, #f1f5f9 55%, #eef2ff 100%)'
       }}
     >
       {/* Background Pattern */}

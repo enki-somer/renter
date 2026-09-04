@@ -70,7 +70,7 @@ export default function SettingsPage() {
 
           <div className="relative z-10 max-w-xl mx-auto">
             <div className="mb-8">
-              <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">الإعدادات</h1>
+              <h1 className="text-3xl lg:text-4xl font-bold text-slate-900 mb-2">الإعدادات</h1>
               <div className="h-1 w-20 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-full" />
             </div>
 

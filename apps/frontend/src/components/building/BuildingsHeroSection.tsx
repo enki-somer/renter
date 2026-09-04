@@ -52,7 +52,6 @@ export default function BuildingsHeroSection({
     totalRevenue: 0,
     averageOccupancy: 0
   });
-  // Calculate stats from buildings data
   const stats = useMemo(() => {
     if (!buildings.length) {
       return {
@@ -63,21 +62,14 @@ export default function BuildingsHeroSection({
       };
     }
 
-    // Calculate total units across all buildings using real data
     const totalUnits = allUnits.length;
-
-    // Calculate occupied units for all buildings
     const totalOccupiedUnits = occupiedUnits.length;
-
-    // Calculate total monthly revenue
     const totalRevenue = occupiedUnits.reduce((total, unit) => {
       const monthlyAmount = unit.rent_type === 'annual' 
         ? unit.rent_amount / 12 
         : unit.rent_amount;
       return total + monthlyAmount;
     }, 0);
-
-    // Calculate average occupancy rate
     const averageOccupancy = totalUnits > 0 ? (totalOccupiedUnits / totalUnits) * 100 : 0;
     
     return {
@@ -88,7 +80,6 @@ export default function BuildingsHeroSection({
     };
   }, [buildings, occupiedUnits, allUnits]);
 
-  // Animate stats on mount
   useEffect(() => {
     const duration = 2000;
     const steps = 60;
@@ -141,109 +132,95 @@ export default function BuildingsHeroSection({
     onFiltersChange(newFilters);
   };
 
+  const statCards = [
+    {
+      label: 'إجمالي المباني',
+      value: animatedStats.totalBuildings,
+      icon: Building2,
+      iconBg: 'bg-blue-50',
+      iconColor: 'text-blue-600',
+      trend: 'text-green-500',
+    },
+    {
+      label: 'إجمالي الوحدات',
+      value: animatedStats.totalUnits.toLocaleString(),
+      icon: Home,
+      iconBg: 'bg-cyan-50',
+      iconColor: 'text-cyan-600',
+      trend: 'text-blue-500',
+    },
+    {
+      label: 'الإيراد الشهري',
+      value: formatCurrency(animatedStats.totalRevenue),
+      icon: DollarSign,
+      iconBg: 'bg-violet-50',
+      iconColor: 'text-violet-600',
+      trend: 'text-purple-500',
+      compact: true,
+    },
+    {
+      label: 'متوسط الإشغال',
+      value: `${animatedStats.averageOccupancy}%`,
+      icon: Users,
+      iconBg: 'bg-orange-50',
+      iconColor: 'text-orange-600',
+      trend: 'text-orange-500',
+    },
+  ];
+
   return (
     <div className="relative overflow-hidden">
-      {/* Background Gradient */}
-      <div className="absolute inset-0 gradient-hero" />
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-accent/20" />
-      
-      {/* Decorative Elements */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full -translate-y-48 translate-x-48" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-accent/10 rounded-full translate-y-32 -translate-x-32" />
-      
       <div className="relative z-10">
-        {/* Main Header */}
         <div className="px-6 py-8">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            {/* Title Section */}
-            <div className="text-white">
-              <h1 className="text-4xl lg:text-5xl font-bold mb-2">
+            <div>
+              <h1 className="text-4xl lg:text-5xl font-bold mb-2 text-slate-900">
                 إدارة المباني
               </h1>
-            
+              <div className="h-1 w-24 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-full" />
             </div>
-
           </div>
         </div>
 
-        {/* Statistics Dashboard */}
         <div className="px-6 pb-8">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Total Buildings */}
-            <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 p-6 rounded-2xl">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-white" />
+            {statCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.label}
+                  className="bg-white border border-slate-200/80 p-6 rounded-2xl shadow-sm"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={`w-12 h-12 ${card.iconBg} rounded-xl flex items-center justify-center`}>
+                      <Icon className={`w-6 h-6 ${card.iconColor}`} />
+                    </div>
+                    <TrendingUp className={`w-5 h-5 ${card.trend}`} />
+                  </div>
+                  <p className="text-sm text-slate-500 mb-1">{card.label}</p>
+                  <p className={`${card.compact ? 'text-2xl' : 'text-3xl'} font-bold text-slate-900`}>
+                    {card.value}
+                  </p>
                 </div>
-                <TrendingUp className="w-5 h-5 text-green-400" />
-              </div>
-              <div className="text-white">
-                <p className="text-sm text-white/70 mb-1">إجمالي المباني</p>
-                <p className="text-3xl font-bold">{animatedStats.totalBuildings}</p>
-              </div>
-            </div>
-
-            {/* Total Units */}
-            <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 p-6 rounded-2xl">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <Home className="w-6 h-6 text-white" />
-                </div>
-                <TrendingUp className="w-5 h-5 text-blue-400" />
-              </div>
-              <div className="text-white">
-                <p className="text-sm text-white/70 mb-1">إجمالي الوحدات</p>
-                <p className="text-3xl font-bold">{animatedStats.totalUnits.toLocaleString()}</p>
-              </div>
-            </div>
-
-            {/* Total Revenue */}
-            <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 p-6 rounded-2xl">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <DollarSign className="w-6 h-6 text-white" />
-                </div>
-                <TrendingUp className="w-5 h-5 text-purple-400" />
-              </div>
-              <div className="text-white">
-                <p className="text-sm text-white/70 mb-1">الإيراد الشهري</p>
-                <p className="text-2xl font-bold">{formatCurrency(animatedStats.totalRevenue)}</p>
-              </div>
-            </div>
-
-            {/* Average Occupancy */}
-            <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 p-6 rounded-2xl">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <Users className="w-6 h-6 text-white" />
-                </div>
-                <TrendingUp className="w-5 h-5 text-orange-400" />
-              </div>
-              <div className="text-white">
-                <p className="text-sm text-white/70 mb-1">متوسط الإشغال</p>
-                <p className="text-3xl font-bold">{animatedStats.averageOccupancy}%</p>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Search and Filter Bar */}
         <div className="px-6 pb-6">
-          <div className="glass-card-dark bg-white/10 backdrop-blur-md border-white/20 rounded-2xl p-6">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
             <div className="flex flex-col lg:flex-row gap-4 items-stretch">
-              {/* Search Input */}
               <div className="flex-[2] min-w-[200px] relative">
-                <Search className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white/60 w-5 h-5" />
+                <Search className="absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
                 <Input
                   type="text"
                   placeholder="البحث في المباني..."
                   value={searchTerm}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  className="pr-12 text-right bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/60 focus:border-white/40 focus:ring-white/20 h-12 w-full"
+                  className="pr-12 text-right bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-primary/40 focus:ring-primary/20 h-12 w-full"
                 />
               </div>
 
-              {/* Building Select */}
               <Select
                 value={filters.buildingId || 'all'}
                 onValueChange={(value) => {
@@ -253,10 +230,10 @@ export default function BuildingsHeroSection({
                   onFiltersChange(newFilters);
                 }}
               >
-                <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-12 w-[150px] shrink-0">
+                <SelectTrigger className="bg-white border-slate-200 text-slate-800 h-12 w-[150px] shrink-0">
                   <SelectValue placeholder="اختر المبنى" />
                 </SelectTrigger>
-                <SelectContent className="bg-white/95 backdrop-blur-md border-white/20">
+                <SelectContent className="bg-white border-slate-200">
                   <SelectItem value="all" className="text-gray-900">جميع المباني</SelectItem>
                   {buildings.map((b) => (
                     <SelectItem key={b.id} value={b.id} className="text-gray-900">
@@ -266,25 +243,23 @@ export default function BuildingsHeroSection({
                 </SelectContent>
               </Select>
 
-              {/* Vacant / Occupied Filter */}
               <Select
                 value={occupancyFilterValue === 'mixed' ? 'all' : occupancyFilterValue}
                 onValueChange={(v) => handleOccupancyFilter(v as 'all' | 'vacant' | 'occupied')}
               >
-                <SelectTrigger className="bg-white/10 backdrop-blur-sm border-white/20 text-white h-12 w-[110px] shrink-0">
+                <SelectTrigger className="bg-white border-slate-200 text-slate-800 h-12 w-[110px] shrink-0">
                   <SelectValue placeholder="حالة الإشغال" />
                 </SelectTrigger>
-                <SelectContent className="bg-white/95 backdrop-blur-md border-white/20">
+                <SelectContent className="bg-white border-slate-200">
                   <SelectItem value="all" className="text-gray-900">الكل</SelectItem>
                   <SelectItem value="vacant" className="text-gray-900">فارغ</SelectItem>
                   <SelectItem value="occupied" className="text-gray-900">مشغول</SelectItem>
                 </SelectContent>
               </Select>
 
-              {/* Create Building Button */}
               <Button
                 onClick={onCreateBuilding}
-                className="bg-white text-primary hover:bg-white/90 h-12 px-5 font-semibold shadow-lg shrink-0 whitespace-nowrap"
+                className="bg-primary text-white hover:bg-primary/90 h-12 px-5 font-semibold shadow-sm shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4 ml-2 shrink-0" />
                 <span>إنشاء مبنى جديد</span>

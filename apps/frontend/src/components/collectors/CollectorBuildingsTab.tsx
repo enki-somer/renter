@@ -120,25 +120,25 @@ export default function CollectorBuildingsTab({
           <Card className="bg-gradient-to-br from-sky-500/10 to-sky-500/5 border-sky-500/20">
             <CardContent className="p-3">
               <div className="text-[10px] text-sky-400 mb-1 font-medium">المتوقع</div>
-              <div className="text-lg font-bold text-white tabular-nums">{formatCurrency(totalExpected)} <span className="text-xs text-slate-400">د.ع</span></div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(totalExpected)} <span className="text-xs text-slate-400">د.ع</span></div>
             </CardContent>
           </Card>
           <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 border-emerald-500/20">
             <CardContent className="p-3">
               <div className="text-[10px] text-emerald-400 mb-1 font-medium">المحصّل</div>
-              <div className="text-lg font-bold text-white tabular-nums">{formatCurrency(totalCollected)} <span className="text-xs text-slate-400">د.ع</span></div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(totalCollected)} <span className="text-xs text-slate-400">د.ع</span></div>
             </CardContent>
           </Card>
           <Card className="bg-gradient-to-br from-rose-500/10 to-rose-500/5 border-rose-500/20">
             <CardContent className="p-3">
               <div className="text-[10px] text-rose-400 mb-1 font-medium">المصروفات</div>
-              <div className="text-lg font-bold text-white tabular-nums">{formatCurrency(totalExpenses)} <span className="text-xs text-slate-400">د.ع</span></div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(totalExpenses)} <span className="text-xs text-slate-400">د.ع</span></div>
             </CardContent>
           </Card>
           <Card className="bg-gradient-to-br from-violet-500/10 to-violet-500/5 border-violet-500/20">
             <CardContent className="p-3">
               <div className="text-[10px] text-violet-400 mb-1 font-medium">صافي الإيرادات</div>
-              <div className="text-lg font-bold text-white tabular-nums">{formatCurrency(totalNetRevenue)} <span className="text-xs text-slate-400">د.ع</span></div>
+              <div className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(totalNetRevenue)} <span className="text-xs text-slate-400">د.ع</span></div>
             </CardContent>
           </Card>
         </motion.div>
@@ -146,12 +146,12 @@ export default function CollectorBuildingsTab({
         {/* Building Cards */}
         {buildingStats.length === 0 ? (
           <motion.div variants={itemVariants}>
-            <Card className="bg-slate-800/60 border-slate-700/50">
+          <Card className="bg-white border-slate-200">
               <CardContent className="p-8 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center mx-auto mb-4">
                   <Building2 className="w-8 h-8 text-slate-500" />
                 </div>
-                <h3 className="text-base font-semibold text-white mb-2">لا توجد مباني</h3>
+                <h3 className="text-base font-semibold text-slate-900 mb-2">لا توجد مباني</h3>
                 <p className="text-sm text-slate-400">لا توجد مباني مخصصة لهذا المحصل</p>
               </CardContent>
             </Card>
@@ -163,7 +163,7 @@ export default function CollectorBuildingsTab({
                 key={stat.building_id}
                 variants={itemVariants}
               >
-                <Card className="bg-slate-800/60 border-slate-700/50 overflow-hidden">
+                <Card className="bg-white border-slate-200 overflow-hidden">
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3 mb-4">
                       <div className={cn(
@@ -178,7 +178,7 @@ export default function CollectorBuildingsTab({
                         )} />
                       </div>
                       <div className="flex-1">
-                        <h3 className="text-base font-bold text-white">{stat.building_name_ar}</h3>
+                        <h3 className="text-base font-bold text-slate-900">{stat.building_name_ar}</h3>
                         <p className="text-xs text-slate-400">نسبة التحصيل: {stat.collection_rate.toFixed(1)}%</p>
                       </div>
                     </div>
@@ -186,25 +186,25 @@ export default function CollectorBuildingsTab({
                     <div className="grid grid-cols-2 gap-2 mb-3">
                       <div className="p-2.5 bg-sky-500/10 rounded-lg border border-sky-500/20">
                         <span className="text-[10px] text-sky-400 block mb-0.5">المتوقع</span>
-                        <span className="text-sm font-bold text-white tabular-nums">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {formatCurrency(stat.expected_rent)} د.ع
                         </span>
                       </div>
                       <div className="p-2.5 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
                         <span className="text-[10px] text-emerald-400 block mb-0.5">المحصّل</span>
-                        <span className="text-sm font-bold text-white tabular-nums">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {formatCurrency(stat.collected_amount)} د.ع
                         </span>
                       </div>
                       <div className="p-2.5 bg-rose-500/10 rounded-lg border border-rose-500/20">
                         <span className="text-[10px] text-rose-400 block mb-0.5">المصروفات</span>
-                        <span className="text-sm font-bold text-white tabular-nums">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {formatCurrency(stat.expenses)} د.ع
                         </span>
                       </div>
                       <div className="p-2.5 bg-violet-500/10 rounded-lg border border-violet-500/20">
                         <span className="text-[10px] text-violet-400 block mb-0.5">الصافي</span>
-                        <span className="text-sm font-bold text-white tabular-nums">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {formatCurrency(stat.net_revenue)} د.ع
                         </span>
                       </div>
@@ -213,7 +213,7 @@ export default function CollectorBuildingsTab({
                     <div className="pt-3 border-t border-slate-700">
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-[10px] text-slate-400">نسبة التحصيل</span>
-                        <span className="text-xs font-semibold text-white tabular-nums">
+                        <span className="text-xs font-semibold text-slate-900 tabular-nums">
                           {stat.collection_rate.toFixed(1)}%
                         </span>
                       </div>

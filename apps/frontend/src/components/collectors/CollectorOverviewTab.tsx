@@ -82,12 +82,12 @@ export default function CollectorOverviewTab({
       >
         {/* Hero Progress Ring */}
         <motion.div variants={itemVariants}>
-          <Card className="bg-gradient-to-br from-slate-800 via-slate-800 to-slate-900 border-slate-700/50 overflow-hidden">
+          <Card className="bg-white border-slate-200 overflow-hidden shadow-sm">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
                   <p className="text-xs text-slate-400 mb-1 font-medium">نسبة التحصيل</p>
-                  <p className="text-3xl font-bold text-white mb-1 tabular-nums">
+                  <p className="text-3xl font-bold text-slate-900 mb-1 tabular-nums">
                     {collectionRate.toFixed(1)}%
                   </p>
                   <p className="text-xs text-slate-500">
@@ -103,7 +103,7 @@ export default function CollectorOverviewTab({
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="8"
-                      className="text-slate-700"
+                      className="text-slate-200"
                     />
                     <motion.circle
                       cx="40"
@@ -139,7 +139,7 @@ export default function CollectorOverviewTab({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-400 mb-1">المتوقع</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(expectedCollection)}</p>
+                  <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(expectedCollection)}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-sky-500/20 flex items-center justify-center">
@@ -154,7 +154,7 @@ export default function CollectorOverviewTab({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 mb-1">المحصّل</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(collectedAmount)}</p>
+                  <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(collectedAmount)}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
@@ -169,7 +169,7 @@ export default function CollectorOverviewTab({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-400 mb-1">المتبقي</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(Math.max(remainingAmount, 0))}</p>
+                  <p className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(Math.max(remainingAmount, 0))}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">د.ع</p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
@@ -184,7 +184,7 @@ export default function CollectorOverviewTab({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-400 mb-1">التحصيلات</p>
-                  <p className="text-lg font-bold text-white tabular-nums">{formatNumber(collectionCount)}</p>
+                  <p className="text-lg font-bold text-slate-900 tabular-nums">{formatNumber(collectionCount)}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">إيصال</p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
@@ -197,14 +197,14 @@ export default function CollectorOverviewTab({
 
         {/* Progress Bar Card */}
         <motion.div variants={itemVariants}>
-          <Card className="bg-slate-800/60 border-slate-700/50">
+          <Card className="bg-white border-slate-200">
             <CardContent className="p-4">
-              <h3 className="text-sm font-bold text-white mb-3">تقدم التحصيل</h3>
+              <h3 className="text-sm font-bold text-slate-900 mb-3">تقدم التحصيل</h3>
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs text-slate-400">نسبة الإنجاز</span>
-                    <span className="text-xs font-semibold text-white tabular-nums">
+                    <span className="text-xs font-semibold text-slate-900 tabular-nums">
                       {collectionRate.toFixed(1)}%
                     </span>
                   </div>
@@ -223,17 +223,17 @@ export default function CollectorOverviewTab({
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-700">
                   <div className="text-center">
-                    <div className="text-lg font-bold text-white">{formatNumber(collectionCount)}</div>
+                    <div className="text-lg font-bold text-slate-900">{formatNumber(collectionCount)}</div>
                     <div className="text-[10px] text-slate-400">التحصيلات</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-lg font-bold text-white">
+                    <div className="text-lg font-bold text-slate-900">
                       {formatNumber(collector.buildings?.length || 0)}
                     </div>
                     <div className="text-[10px] text-slate-400">المباني</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-lg font-bold text-white">
+                    <div className="text-lg font-bold text-slate-900">
                       {formatNumber(collector.units?.length || 0)}
                     </div>
                     <div className="text-[10px] text-slate-400">الوحدات</div>
@@ -246,11 +246,11 @@ export default function CollectorOverviewTab({
 
         {/* Buildings Card */}
         <motion.div variants={itemVariants}>
-          <Card className="bg-slate-800/60 border-slate-700/50">
+          <Card className="bg-white border-slate-200">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Building2 className="w-4 h-4 text-violet-400" />
-                <h3 className="text-sm font-bold text-white">المباني المخصصة</h3>
+                <h3 className="text-sm font-bold text-slate-900">المباني المخصصة</h3>
               </div>
               {collector.buildings && collector.buildings.length > 0 ? (
                 <div className="space-y-2">
@@ -259,7 +259,7 @@ export default function CollectorOverviewTab({
                       key={building.id}
                       className="p-2.5 bg-slate-700/50 rounded-lg border border-slate-600/50"
                     >
-                      <div className="font-medium text-white text-sm">{building.name_ar}</div>
+                      <div className="font-medium text-slate-900 text-sm">{building.name_ar}</div>
                     </div>
                   ))}
                 </div>
@@ -272,21 +272,21 @@ export default function CollectorOverviewTab({
 
         {/* Collector Info Card */}
         <motion.div variants={itemVariants}>
-          <Card className="bg-slate-800/60 border-slate-700/50">
+          <Card className="bg-white border-slate-200">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
                 <User className="w-4 h-4 text-violet-400" />
-                <h3 className="text-sm font-bold text-white">معلومات المحصل</h3>
+                <h3 className="text-sm font-bold text-slate-900">معلومات المحصل</h3>
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-400">اسم المستخدم:</span>
-                  <span className="font-medium text-white">{collector.username}</span>
+                  <span className="font-medium text-slate-900">{collector.username}</span>
                 </div>
                 {collector.phone && (
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-400">الهاتف:</span>
-                    <span className="font-medium text-white" dir="ltr">
+                    <span className="font-medium text-slate-900" dir="ltr">
                       {collector.phone}
                     </span>
                   </div>
@@ -303,7 +303,7 @@ export default function CollectorOverviewTab({
                 {collector.owners && collector.owners.length > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-400">المالكون:</span>
-                    <span className="font-medium text-white text-left">
+                    <span className="font-medium text-slate-900 text-left">
                       {collector.owners.map((o) => o.name).join('، ')}
                     </span>
                   </div>
