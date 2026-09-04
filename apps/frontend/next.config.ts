@@ -152,9 +152,6 @@ const pwaConfig = withPWA({
       },
     },
   ],
-  fallbacks: {
-    document: '/offline.html',
-  },
 });
 
 export default pwaConfig(nextConfig);
